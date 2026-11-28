@@ -1,6 +1,6 @@
 # X-M4 task list — xyce transistors
 
-> **Status:** COMPLETE (2026-11-23) — approved by the maintainer as #34 (merged once CI is green); the outcome is [decision 0031](../../../decisions/0031-xyce-transistors.md)
+> **Status:** COMPLETE (2026-11-23) — approved by the maintainer and merged as #34; the outcome is [decision 0031](../../../decisions/0031-xyce-transistors.md)
 > **Follows:** [X-M3](./xm3-tasks.md) (merged as #32) and decisions [0026](../../../decisions/0026-the-xyce-dialect.md) to [0030](../../../decisions/0030-xyce-stimulus-and-port.md). Plan: [xyce-plan.md](../../xyce-plan.md) sections 3, 8 and 8.1. Governed by [architecture.md](../../../architecture.md) (§2, §6, §7, §9.3, §10, §11, §12) and [decision 0014](../../../decisions/0014-transistors.md).
 
 ## 1. Scope
