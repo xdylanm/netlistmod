@@ -53,7 +53,7 @@ X-M5 makes the hidden xyce dialect read E, F, G, H, B, S and W, which it refuses
 
 ### Stage 2
 
-- [ ] **B1 — Decision record** for the G1 decisions.
+- [x] **B1 — Decision record** for the G1 decisions.
 - [ ] **B2 — E, F, G and H** in `xyce.lark` and the controlled-source rules.
 - [ ] **B3 — B and the expression scan.**
 - [ ] **B4 — S and W,** with the switch model types.
@@ -167,7 +167,7 @@ Probes: `scratchpad/xm5-a3` (about 160).
 **Maintainer's decisions at G1 (2026-11-28):**
 
 - **7 with 11, 23 and 43 (delimiters):** braced, quoted, or bare without blanks (X-D5's `BARE_FORMULA`), with `=` required, on B `V=`/`I=`, E and G `VALUE=`/`VOL=`/`CUR=` and the TABLE expression, and S `CONTROL=`; a bare text with blanks is refused with a brace hint. Rows: no `=` `refuses/runs`, `manual`; bare on E, G and S `reads/runs`, `imprecise`.
-- **2:** (c), a bare parameter name as the gain is refused on all four letters (decision 0015 item 6 stands); row for F and H `refuses/runs`, `library-limit`.
+- **2:** (c), a bare parameter name as the gain is refused on all four letters (decision 0015 item 6 stands); Xyce runs it on all four, so one row `refuses/runs`, `library-limit`.
 - **3:** (a), `V()`/`I()` in E's and G's gain refused, with the hint `VALUE={…}`.
 - **15:** (a), POLY coefficients are numbers only.
 - **26:** (a), B's parameters of the other quantity are refused.
@@ -188,3 +188,4 @@ Probes: `scratchpad/xm5-a3` (about 160).
 - 2026-11-28: the maintainer kept X-M5 as one pull request (the plan sizes it L); A2 answers the expression-scan points 1 to 7; A1 to A3 relocate the section 8.1 sites; A3 finds W's manual section.
 - 2026-11-28: A1, A2 and A3 done (section 5.1, points 1 to 49; about 230, 200 and 160 probes); G1 questions on points 2, 3, 7 with 43 (one delimiter rule), 15, 26, 29, 32 to 35, 38, 43 (a constant `CONTROL=`), 46 and 49 for the maintainer.
 - 2026-11-28: G1: the maintainer decided the 14 questions one by one (section 5.1); the rest as recommended.
+- 2026-11-28: B1 done: [decision 0032](../decisions/0032-xyce-controlled-sources-and-switches.md).
