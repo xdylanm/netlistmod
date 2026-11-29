@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, fields, is_dataclass
 from dataclasses import field as dataclass_field
 
@@ -18,6 +18,7 @@ from netlistmod.model.nodes import (
     Capacitor,
     CommentLine,
     Component,
+    ControlledSource,
     CurrentSource,
     DcDirective,
     Diode,
@@ -42,11 +43,14 @@ from netlistmod.model.nodes import (
     Resistor,
     SourceSpec,
     SubcktDefinition,
+    Switch,
     TempDirective,
     Title,
     TitleDirective,
     TranDirective,
     UnknownDirective,
+    Vccs,
+    Vcvs,
     VoltageSource,
     element_name,
     element_phrase,
@@ -150,6 +154,42 @@ _RCL_FORMS: dict[Dialect, _RclForm] = {
     Dialect.NGSPICE: _RclForm(no_model=None, model_first=False),
     Dialect.LTSPICE: _RclForm(no_model=_NO_LTSPICE_MODEL, model_first=False),
     _XYCE: _RclForm(no_model=None, model_first=True),
+}
+
+
+# The expression forms of a G that take `M=`, and of an E that take RCCONST and SMOOTHBSRC.
+_G_FORMS = ("value", "cur")
+_E_FORMS = ("value", "vol")
+
+
+def _xyce_dependent_params(element: ControlledSource | Switch) -> tuple[str, ...]:
+    """The closed list of instance parameters of an xyce E, F, G, H, S or W line, by form
+    (decision 0032 items 2 and 8): a linear G and a G with ``VALUE=`` or ``CUR=`` take ``M``, an
+    E with ``VALUE=`` or ``VOL=`` takes ``RCCONST`` and ``SMOOTHBSRC``, every other form none."""
+    if isinstance(element, Vccs) and (element.value is not None or element.form in _G_FORMS):
+        return ("m",)
+    if isinstance(element, Vcvs) and element.form in _E_FORMS:
+        return ("rcconst", "smoothbsrc")
+    return ()
+
+
+# The instance parameters that set_param writes on an E, F, G, H, S or W line, by dialect, from
+# the line; None: the dialect's own rule in set_param (ngspice's `m=` on F and G, LTspice's
+# Laplace parameters), unchanged by X-M5.
+_DEPENDENT_PARAMS: dict[Dialect, Callable[[ControlledSource | Switch], tuple[str, ...]] | None] = {
+    Dialect.NGSPICE: None,
+    Dialect.LTSPICE: None,
+    _XYCE: _xyce_dependent_params,
+}
+
+
+# Whether a bare formula ends at a blank, so that set_expression refuses new text with one on a
+# bare expression (decision 0032 item 2; X-D5's BARE_FORMULA). ngspice and LTspice leave it to
+# verification.
+_BARE_ENDS_AT_BLANK: dict[Dialect, bool] = {
+    Dialect.NGSPICE: False,
+    Dialect.LTSPICE: False,
+    _XYCE: True,
 }
 
 

@@ -341,6 +341,20 @@ verification and placement. The dialect branches of the operations are tables ke
   Xyce stops, with the VDMOS hint on M (`models.model_type_outcome`). `set_model_param` on a set
   name is an `EditError` that asks for the bin. `tests/edits/test_xyce_transistor_edits.py`
   holds their golden diffs and refusals.
+- **Dependent and behavioural sources, switches** (X-M5 B5; decision 0032 items 2 to 4 and 8 to
+  10; per-dialect tables `_DEPENDENT_PARAMS` and `_BARE_ENDS_AT_BLANK` in `_ops_common.py`,
+  `_MIN_COEFFICIENTS`, `_NUMBER_COEFFICIENTS` and `_TABLE_VALUES` in `_ops_nonlinear.py`):
+  `set_param` on E, F, G and H takes the closed list of the form (linear G and G `VALUE=`/`CUR=`
+  `M=`; E `VALUE=`/`VOL=` `RCCONST=` and `SMOOTHBSRC=`; nothing on F, H, TABLE, POLY or linear E),
+  so `M=` on F is an `EditError`, unlike ngspice; B's parameters are checked by the reparse. S and
+  W take no parameters; `control` on S points to `set_expression`, and no operation adds or
+  removes `CONTROL=` or changes W's source. `set_poly_coefficients` writes numbers only, at least
+  one; `set_table` writes `(x,y)` pairs whose values are numbers, `{...}` or `'...'`.
+  `set_expression` reaches S's `CONTROL=` and, on any bare xyce expression, refuses new text with
+  a blank (a bare expression ends there). `set_value` on B is an `EditError` naming
+  `set_expression`; B's quantity is not editable. `set_model` takes VSWITCH, ISWITCH or SWITCH on
+  every switch form; `set_switch_state` puts a new state right after the model, before
+  `CONTROL=`. `tests/edits/test_xyce_controlled_edits.py` holds their golden diffs and refusals.
 
 `tests/edits/test_xyce_edits.py` holds the golden diffs and refusals, and
 `tests/solver/test_xyce_edit_results.py` checks that edited netlists still run in Xyce with the

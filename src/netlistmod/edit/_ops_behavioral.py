@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from netlistmod.document import ScopePath
 from netlistmod.document.document import Netlist
-from netlistmod.edit._ops_common import _TWO_TERMINAL, _a_kind, _element
+from netlistmod.edit._ops_common import _BARE_ENDS_AT_BLANK, _TWO_TERMINAL, _a_kind, _element
 from netlistmod.edit._ops_nonlinear import use_instead
 from netlistmod.edit.plan import Edit, SlotCheck
 from netlistmod.errors import EditError
@@ -13,6 +13,7 @@ from netlistmod.model.nodes import (
     Capacitor,
     Component,
     ControlledSource,
+    ExpressionSwitch,
     Inductor,
 )
 from netlistmod.model.values import Formula
@@ -32,20 +33,32 @@ def set_expression(
     quotes or none).
 
     The expression is a B line's, the expression form of an E, F, G or H line, a C line's
-    charge (``q=``, ``Q=``), an LTspice L line's ``Flux=``, or an R, C or L value written as a
-    formula. The quantity (``V=``) and the form (``vol=``) are not changed. Text that would
-    change the delimiter is refused: a brace or quote that closes it early, or a whole
-    ``{...}`` or ``'...'`` in place of a bare expression.
+    charge (``q=``, ``Q=``), an LTspice L line's ``Flux=``, an xyce S line's ``CONTROL=``
+    (decision 0032 item 10), or an R, C or L value written as a formula. The quantity (``V=``)
+    and the form (``vol=``) are not changed. Text that would change the delimiter is refused: a
+    brace or quote that closes it early, or a whole ``{...}`` or ``'...'`` in place of a bare
+    expression. On xyce a bare expression ends at a blank, so new text with one is refused there
+    (decision 0032 item 2).
     """
     element = _element(netlist, designator, scope, in_definition)
     formula = _expression_of(element, designator)
+    if (
+        _BARE_ENDS_AT_BLANK[netlist.dialect]
+        and not formula.delimiter
+        and any(blank in text for blank in " \t")
+    ):
+        raise EditError(
+            f"`{text}` holds a blank, but the expression of `{designator}` is written without "
+            f"braces or quotes, and {netlist.dialect.display_name} ends such an expression at the "
+            "first blank; write it without blanks, or put the expression in braces by hand first"
+        )
     replacement = f"{formula.delimiter}{text}{_CLOSING[formula.delimiter]}"
     slot = SlotCheck((Formula,), "an expression", delimiter=formula.delimiter)
     return [Edit(formula.span, replacement, f"set_expression {designator}", (slot,))]
 
 
 def _expression_of(element: Component, designator: str) -> Formula:
-    if isinstance(element, BehavioralSource):
+    if isinstance(element, BehavioralSource | ExpressionSwitch):
         return element.expression
     if isinstance(element, ControlledSource):
         if element.expression is None:

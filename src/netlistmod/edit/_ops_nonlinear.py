@@ -3,9 +3,9 @@ coefficients of POLY (decision 0017 item 6)."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
-from netlistmod.dialects import Dialect
+from netlistmod.dialects import _XYCE, Dialect
 from netlistmod.document import ScopePath
 from netlistmod.document.document import Netlist
 from netlistmod.edit._ops_common import _VALUE, _a_kind, _element
@@ -19,8 +19,36 @@ from netlistmod.source import Span
 _TABLE = SlotCheck((Table,), "a table")
 _NEWLINE = "\n"
 # The fewest coefficients a polynomial takes, by dialect: ngspice stops with fewer than two,
-# LTspice runs one (the constant).
-_MIN_COEFFICIENTS = {Dialect.NGSPICE: 2, Dialect.LTSPICE: 1}
+# LTspice and Xyce run one (the constant; decision 0032 item 4).
+_MIN_COEFFICIENTS = {Dialect.NGSPICE: 2, Dialect.LTSPICE: 1, _XYCE: 1}
+# Whether the coefficients of a polynomial are numbers only, checked before verification: Xyce
+# stops on a braced or quoted coefficient and runs a bare name (decision 0032 item 4, G1 point
+# 15). ngspice and LTspice leave the coefficient to the reparse.
+_NUMBER_COEFFICIENTS = {Dialect.NGSPICE: False, Dialect.LTSPICE: False, _XYCE: True}
+
+
+def _number_or_delimited(text: str) -> bool:
+    """Whether ``text`` is a number, ``{...}`` or ``'...'``: an xyce TABLE point value."""
+    delimited = len(text) >= 2 and (text[0], text[-1]) in (("{", "}"), ("'", "'"))
+    return reads_as_number(text) or delimited
+
+
+# What a point value of a TABLE line may be, by dialect, and why another is refused before
+# verification: numbers on ngspice (decision 0017 item 6); a number, `{...}` or `'...'` on Xyce,
+# which runs a bare value the manual does not give (decision 0032 item 3). LTspice's `table=`
+# is left to the reparse.
+_TABLE_VALUES: dict[Dialect, tuple[Callable[[str], bool], str] | None] = {
+    Dialect.NGSPICE: (
+        reads_as_number,
+        "is not a number: the points of an ngspice TABLE are numbers (parameters are not allowed)",
+    ),
+    Dialect.LTSPICE: None,
+    _XYCE: (
+        _number_or_delimited,
+        "is not a number, `{...}` or `'...'`: a point value of a Xyce TABLE is one of these "
+        "(Xyce reference manual §2.3.12 p232); write a parameter as `{name}`",
+    ),
+}
 
 
 def use_instead(element: ControlledSource) -> str:
@@ -51,8 +79,9 @@ def set_table(
     count is the same, only the values are replaced. A count change is refused over a comment
     among the points, and over several lines unless each point is on a line of its own. The
     other refusals are made before verification: a point of the wrong width, fewer points than
-    the form takes (two for a gate or ``table=``, one for ngspice TABLE and FREQ), and a value
-    that is not a number on ngspice TABLE.
+    the form takes (two for a gate or ``table=``, one for TABLE and FREQ), a value that is not a
+    number on ngspice TABLE, and on xyce TABLE one that is not a number, ``{...}`` or ``'...'``
+    (decision 0032 item 3).
     """
     element = _element(netlist, designator, scope, in_definition)
     if not isinstance(element, ControlledSource) or element.table is None:
@@ -102,14 +131,13 @@ def _check_points(dialect: Dialect, element: ControlledSource, rows: list[tuple[
         raise EditError(f"`table=` takes at least two points; `{designator}` was given {len(rows)}")
     if not rows:
         raise EditError(f"`{designator}` takes at least one point")
-    if element.form == "table" and dialect is Dialect.NGSPICE:
+    rule = _TABLE_VALUES[dialect]
+    if element.form == "table" and rule is not None:
+        allowed, why = rule
         for row in rows:
             for value in row:
-                if not reads_as_number(value):
-                    raise EditError(
-                        f"`{value}` is not a number: the points of an ngspice TABLE are numbers "
-                        "(parameters are not allowed)"
-                    )
+                if not allowed(value):
+                    raise EditError(f"`{value}` {why}")
 
 
 def _write_table(text: str, table: Table, rows: list[tuple[str, ...]], designator: str) -> str:
@@ -170,9 +198,10 @@ def set_poly_coefficients(
 ) -> list[Edit]:
     """Replace the coefficients of a POLY line, from the first to the last.
 
-    The count may change, down to the fewest the dialect takes (two on ngspice, one on LTspice),
-    and the separator already between the coefficients is kept; with the same count only the
-    values are replaced. The dimension, the control nodes and sources, and ``m=`` are not edited.
+    The count may change, down to the fewest the dialect takes (two on ngspice, one on LTspice
+    and xyce), and the separator already between the coefficients is kept; with the same count
+    only the values are replaced. On xyce a coefficient is a number (decision 0032 item 4). The
+    dimension, the control nodes and sources, and ``m=`` are not edited.
     """
     element = _element(netlist, designator, scope, in_definition)
     if not isinstance(element, ControlledSource) or element.form != "poly":
@@ -184,6 +213,14 @@ def set_poly_coefficients(
             f"a POLY line takes at least {minimum} coefficient{'s' if minimum > 1 else ''} on "
             f"{netlist.dialect.display_name}; `{designator}` was given {len(texts)}"
         )
+    if _NUMBER_COEFFICIENTS[netlist.dialect]:
+        for item in texts:
+            if not reads_as_number(item):
+                raise EditError(
+                    f"`{item}` is not a number: the coefficients of a POLY line are numbers on "
+                    f"{netlist.dialect.display_name} (Xyce reference manual §2.2.5 p174); "
+                    "a parameter or expression is not allowed"
+                )
     reason = f"set_poly_coefficients {designator}"
     old = element.coefficients
     if len(texts) == len(old):

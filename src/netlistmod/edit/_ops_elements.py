@@ -14,6 +14,7 @@ from netlistmod.document.models import (
 )
 from netlistmod.edit import conventions
 from netlistmod.edit._ops_common import (
+    _DEPENDENT_PARAMS,
     _LTSPICE_FORMS,
     _MODEL,
     _NAMED_AREA_ADDED,
@@ -46,9 +47,13 @@ from netlistmod.model.nodes import (
     BipolarTransistor,
     Capacitor,
     Cccs,
+    Ccvs,
     CodeModelDevice,
+    Component,
     ControlledSource,
+    CurrentSwitch,
     Diode,
+    ExpressionSwitch,
     FraProbe,
     FrequencyAnalyzer,
     Inductor,
@@ -67,6 +72,7 @@ from netlistmod.model.nodes import (
     Vccs,
     Vcvs,
     VoltageSource,
+    VoltageSwitch,
 )
 from netlistmod.model.values import (
     Flag,
@@ -167,7 +173,13 @@ def set_param(
     ``area`` goes in the positional slot where the dialect writes one (decision 0014 item 5),
     unless the line already writes ``area=``; an xyce Q, J or Z without an area gets ``area=v``
     at the end of the line, and an xyce M, which has no area, refuses it (decision 0031 item
-    9)."""
+    9).
+
+    On xyce the dependent sources take closed lists by form (decision 0032 item 2): ``M=`` on
+    a linear G and a G with ``VALUE=`` or ``CUR=``, ``RCCONST=`` and ``SMOOTHBSRC=`` on an E with
+    ``VALUE=`` or ``VOL=``, nothing on F, H or the other forms; B's parameters are checked by the
+    reparse against its list. S and W take none, and ``control`` on S points to
+    ``set_expression`` (decision 0032 item 10)."""
     element = _element(netlist, designator, scope, in_definition)
     reason = f"set_param {designator} {name}"
     found_fold = netlist.scope(scope).fold
@@ -175,6 +187,13 @@ def set_param(
     ltspice = _LTSPICE_FORMS[netlist.dialect]
     if isinstance(element, SubcktInstance):
         raise EditError(f"`{designator}` is a subcircuit call; use set_instance_param")
+    dependent = _DEPENDENT_PARAMS[netlist.dialect]
+    if isinstance(element, ControlledSource | Switch) and dependent is not None:
+        listed = dependent(element)
+        if folded not in {found_fold(word) for word in listed}:
+            raise _no_dependent_param(element, name, listed, found_fold)
+        assert isinstance(element, ControlledSource)  # a switch lists none
+        return _assign(element.params, element, name, value, reason, folded=found_fold)
     if isinstance(element, ControlledSource | Switch):
         # An ngspice F or G takes m= (decision 0015 item 7), and an LTspice E or G with Laplace=
         # takes window=, nfft= and mtol= (decision 0017).
@@ -291,6 +310,63 @@ def set_param(
     return _assign(element.params, element, name, value, reason, folded=found_fold)
 
 
+# Where the Xyce reference manual gives each dependent source's and switch's line.
+_XYCE_DEPENDENT_CITED: dict[type[Component], str] = {
+    Vcvs: "Xyce reference manual §2.3.12 p232",
+    Cccs: "Xyce reference manual §2.3.13 p234",
+    Vccs: "Xyce reference manual §2.3.14 p235",
+    Ccvs: "Xyce reference manual §2.3.15 p237",
+    VoltageSwitch: "Xyce reference manual §2.3.22 p762",
+    CurrentSwitch: "Xyce reference manual §2.3.22 p762",
+    ExpressionSwitch: "Xyce reference manual §2.3.23 p766",
+}
+
+
+def _no_dependent_param(
+    element: ControlledSource | Switch,
+    name: str,
+    listed: tuple[str, ...],
+    fold: Callable[[str], str],
+) -> EditError:
+    """The refusal of a parameter outside an xyce E, F, G, H, S or W line's closed list
+    (decision 0032 items 2, 8 and 10): ``control`` names S's ``CONTROL=``, which set_expression
+    edits; no operation adds ``CONTROL=`` or changes W's source."""
+    designator = element.designator
+    cited = _XYCE_DEPENDENT_CITED[type(element)]
+    if isinstance(element, Switch) and fold(name) == fold("control"):
+        if isinstance(element, ExpressionSwitch):
+            return EditError(
+                f"`{name}` names the `CONTROL=` expression of `{designator}`, not a parameter; "
+                "use set_expression to change it"
+            )
+        what = (
+            "its controlling source is topology and is not edited"
+            if isinstance(element, CurrentSwitch)
+            else "only the generic S writes `CONTROL=`, and no operation adds one"
+        )
+        return EditError(
+            f"`{designator}` is {_a_kind(element)} line and has no `CONTROL=` ({cited}): {what}; "
+            "edit the line by hand to change its form"
+        )
+    if isinstance(element, Switch):
+        return EditError(
+            f"`{designator}` is {_a_kind(element)} line, which takes no instance parameters on "
+            f"Xyce ({cited}); its model's parameters are on its `.model` line (use "
+            "set_model_param)"
+        )
+    form = "linear" if element.form is None else f"`{element.form.upper()}`"
+    takes = " and ".join(f"`{word.upper()}=`" for word in listed) or "no instance parameters"
+    ignored = (
+        "; Xyce silently ignores anything after the gain"
+        if isinstance(element, Cccs | Ccvs) and element.value is not None
+        else ""
+    )
+    return EditError(
+        f"`{designator}` takes no parameter `{name}`: on Xyce the {form} form of "
+        f"{_a_kind(element)} takes {takes} ({cited}){ignored}"
+    )
+
+
 # The parameters of an xyce P line (decision 0030 item 6).
 _PORT_LINE_PARAMS = ("port", "z0")
 
@@ -397,8 +473,10 @@ def set_model(
 ) -> list[Edit]:
     """Replace the model name of an R, C, L, D, Q, M, J, Z, S, W, O, U, Y, P, ngspice A or N line,
     or add one after the value of an R, C or L line that has none (decision 0007 item 3; review
-    round 1; decisions 0014 and 0015: S takes an SW model and W a CSW model; decision 0019: O takes
-    LTRA, U URC, Y TXL and P CPL; decision 0020: A and N take any type that is not built in). On
+    round 1; decision 0019: O takes LTRA, U URC, Y TXL and P CPL; decision 0020: A and N take any
+    type that is not built in). The switch types are the dialect's: on ngspice and LTspice S takes
+    an SW model and W a CSW model (decisions 0014 and 0015); on xyce every form of S and W takes
+    VSWITCH, ISWITCH or SWITCH (decision 0032 item 9). On
     xyce the model of an R, C or L goes right after the nodes, also beside a value written ``R=``,
     ``C=`` or ``L=`` (decision 0027 item 5). An xyce M may take the name of a set of bins
     (``nch`` for ``nch.1``, ``nch.2``), resolved as the index resolves it; a set with a bin whose

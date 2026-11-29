@@ -207,6 +207,14 @@ _ACCESSOR_STOPS: dict[Dialect, bool] = {
     Dialect.LTSPICE: False,
     _XYCE: True,
 }
+# Whether an undefined controlling source of an F, H or W line stops the solver, said in the
+# message (decision 0032 item 5; X-M5 B5 probes: Xyce 7.10 aborts, "refers to unknown solution
+# node"). ngspice and LTspice keep the plain message.
+_CONTROL_SOURCE_STOPS: dict[Dialect, bool] = {
+    Dialect.NGSPICE: False,
+    Dialect.LTSPICE: False,
+    _XYCE: True,
+}
 # Whether a numeric value is checked against the dialect's number rules (ngspice only).
 _VALUE_CHECKS: dict[Dialect, bool] = {Dialect.NGSPICE: True, Dialect.LTSPICE: False, _XYCE: False}
 # What a repeated `.param`, `.model`, `.subckt` or (xyce) function in one scope stops the solver.
@@ -408,9 +416,18 @@ def _reference_findings(
                 "is not read"
             )
         message += _model_place_note(index, scope, reference)
-        if severity == "warning" and (sweep is not None or reference.kind == "data" or read):
+        control = (
+            _CONTROL_SOURCE_STOPS[index.dialect]
+            and reference.kind == "element"
+            and isinstance(reference.owner, Cccs | Ccvs | CurrentSwitch)
+            and any(reference.span == source.span for source in reference.owner.control)
+        )
+        if severity == "warning" and (
+            sweep is not None or reference.kind == "data" or read or control
+        ):
             # Observed (X-M2 B5 probes): an undefined sweep target or table stops Xyce 7.10, and
-            # so does an expression's read of an undefined node or source (decision 0032 item 7).
+            # so does an expression's read of an undefined node or source (decision 0032 item 7)
+            # and an undefined controlling source of an F, H or W (item 5; X-M5 B5 probes).
             message += f"; {_SOLVER[index.dialect]} stops on it"
         if sweep is not None and sweep.device:
             message += f"; write `{reference.name}:<param>`"
