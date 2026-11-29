@@ -400,16 +400,20 @@ def test_a_node_read_in_a_condition_value_is_an_expression_node_on_xyce() -> Non
     netlist = _netlist(".ic V(2)={V(99)}\n")
     (finding,) = netlist.diagnostics
     assert (finding.code, finding.severity) == (DiagnosticCode.UNRESOLVED_NODE, "warning")
-    assert finding.message == "node `99` is not defined (searched: top level)"
+    # An expression's read of an unconnected node stops Xyce (decision 0032 item 7).
+    assert (
+        finding.message == "node `99` is not defined (searched: top level); Xyce 7.10 stops on it"
+    )
 
 
 def test_a_path_read_in_a_condition_value_is_an_expression_path_on_xyce() -> None:
+    # Classified as a condition's node is (decision 0032 item 7): an internal node.
     netlist = _netlist(f"X1 1 0 div\n{_DIV}.ic V(2)={{V(X1:m)}}\n")
     (finding,) = netlist.diagnostics
-    assert (finding.code, finding.severity) == (DiagnosticCode.UNRESOLVED_NODE, "info")
+    assert (finding.code, finding.severity) == (DiagnosticCode.NODE_INTO_INSTANCE, "warning")
     assert finding.message == (
-        "node `X1:m` is not defined (searched: top level); it names a node inside instance "
-        "`X1`, which Xyce 7.10 reads and the library does not resolve"
+        "node `X1:m` names an instance; Xyce 7.10 reads that node inside the instance "
+        "(Xyce reference manual §2.3.1.2 p182), and the library does not resolve it"
     )
 
 

@@ -1,0 +1,31 @@
+id: XY-BEH-001
+dialect: xyce
+construct: B behavioural source lines (V= or I= and an expression; M, RCCONST, SMOOTHBSRC, TEMP)
+manual_ref:
+- '[xyce-ref] §2.3.16 p238–240 "Nonlinear Dependent Source (B Source)"'
+status: documented
+validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032); the solver tests that compare it with XyceNF 7.10 come with X-M5 B6.
+grammar:
+- behavioral
+- _b_expr
+- b_quantity
+- b_param
+- b_lt_quantity
+- b_early
+- b_no_quantity
+- b_blank
+- b_again
+- b_unlisted
+- B_QUANTITY_KW
+- B_LT_QUANTITY_KW
+- B_PARAM_KW
+- B_BRACE_FORMULA
+- B_BARE_FORMULA
+- B_NAME
+tests:
+- tests/grammar/xyce/test_xyce_behavioral.py::test_the_b_forms
+- tests/grammar/xyce/test_xyce_behavioral.py::test_the_listed_parameters_are_read
+- tests/grammar/xyce/test_xyce_behavioral.py::test_b_forms_are_refused
+- tests/grammar/xyce/test_xyce_behavioral.py::test_other_b_texts_are_refused
+- tests/grammar/xyce/test_xyce_behavioral.py::test_the_other_dialects_keep_their_b_lines
+notes: 'Decision 0032 items 2 and 6: exactly two nodes, then `V=` or `I=` (a `BehavioralSource` of quantity `"v"` or `"i"`) and its expression, braced, quoted, or bare without blanks (a `Formula` with delimiter `""`, a number included). B''s braces hold one level of nested braces (the manual''s inline `V={Table {V(in)}=(0,0) (1,2)}`), and its bare expression may hold a `"..."` without blanks inside parentheses (`V=tablefile("f")`); neither applies elsewhere. The parameters are the closed list of Table 2-66: `M` (on `I=` only), `RCCONST` and `SMOOTHBSRC` (on `V=` only), `TEMP`. Refused: LTspice''s `R=` and `P=`, `VALUE=`, no quantity, an empty `V=`, a quantity without `=`, a third node, a second quantity, `V=` twice, a parameter before the quantity, another quantity''s parameter (naming its quantity), a name outside the list, a parameter written twice, a bare text with blanks (brace hint), a comma, and a braced or quoted expression over a `+` line.'

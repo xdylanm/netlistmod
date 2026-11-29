@@ -104,11 +104,12 @@ def test_a_path_into_an_included_definition_is_info() -> None:
     assert "if the included definition has it as an internal node" in found[0].message
 
 
-def test_an_expression_read_into_an_instance_is_info() -> None:
+def test_an_expression_read_of_an_internal_node_is_node_into_instance() -> None:
+    # Decision 0032 item 7: classified as an `.IC` condition's node is.
     netlist = _netlist(f"V1 1 0 1\nX1 1 0 div\n{_DIV}R3 b 0 {{V(X1:m)*1k}}\nR4 b 0 1\n")
     (finding,) = netlist.diagnostics
-    assert (finding.code, finding.severity) == (DiagnosticCode.UNRESOLVED_NODE, "info")
-    assert "inside instance `X1`" in finding.message
+    assert (finding.code, finding.severity) == (DiagnosticCode.NODE_INTO_INSTANCE, "warning")
+    assert "reads that node inside the instance" in finding.message
 
 
 def test_ltspice_keeps_its_reading_of_a_port_path() -> None:

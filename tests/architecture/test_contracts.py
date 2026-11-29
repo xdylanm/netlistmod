@@ -308,6 +308,7 @@ UNCHECKED_TERMINALS = {
     _XYCE: frozenset(
         {
             "BARE_FORMULA",
+            "B_BARE_FORMULA",
             "BLANK_TAIL",
             "BLOCK_TEXT",
             "COMMENT_LINE",

@@ -142,11 +142,11 @@ def test_every_element_line_is_unsupported(letter: str) -> None:
 def test_the_x_m1_to_x_m5_letters_are_supported_and_the_rest_planned() -> None:
     matrix = device_matrix(_XYCE)
     supported = {letter for letter, entry in matrix.items() if entry["status"] == "supported"}
-    assert supported == set("CDIKLRVXPQMJZEFGH")
-    assert all(matrix[letter]["milestone"] == "X-M1" for letter in supported - set("PQMJZEFGH"))
+    assert supported == set("CDIKLRVXPQMJZEFGHB")
+    assert all(matrix[letter]["milestone"] == "X-M1" for letter in supported - set("PQMJZEFGHB"))
     assert matrix["P"]["milestone"] == "X-M3"
     assert all(matrix[letter]["milestone"] == "X-M4" for letter in "QMJZ")
-    assert all(matrix[letter]["milestone"] == "X-M5" for letter in "EFGH")
+    assert all(matrix[letter]["milestone"] == "X-M5" for letter in "EFGHB")
     assert {entry["status"] for entry in matrix.values()} == {"planned", "supported"}
     # A and N are not Xyce letters ([xyce-ref] Table 2-35 p177–178).
     assert "A" not in matrix

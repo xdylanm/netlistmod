@@ -1,0 +1,23 @@
+id: XY-FML-002
+dialect: xyce
+construct: the POLY(n) and inline TABLE atoms of the formula scan (formula_xyce.lark)
+manual_ref:
+- '[xyce-ref] §2.2.5 p174–176 "POLY"'
+- '[xyce-ref] §2.3.16 p238–240 "Nonlinear Dependent Source (B Source)"'
+status: documented
+validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032, xm5-tasks 5.1 points 28 and 29); the solver tests come with X-M5 B6.
+grammar:
+- poly_item
+- table_pair
+- POLY_HEAD
+- SIGNED_NUMBER
+- TABLE_KW
+- LBRACE
+- RBRACE
+- EQUALS
+tests:
+- tests/grammar/xyce/test_xyce_behavioral.py::test_the_formula_grammar_reads_the_poly_and_table_atoms
+- tests/grammar/xyce/test_xyce_behavioral.py::test_the_formula_grammar_refuses_an_incomplete_atom
+- tests/document/test_xyce_expression_reads.py::test_an_unconnected_node_read_stops_xyce
+- tests/document/test_xyce_expression_reads.py::test_the_scan_reads_e_and_g_expressions
+notes: 'Decision 0032 items 6 and 7, scan only (decision 0027 item 11: not a validator): `POLY(n)` with an integer dimension, then a flat list of `V(...)`, `I(...)`, names and signed numbers separated by blanks (a sign belongs to the number after it, so the list ends where no item follows); `TABLE {expr} = (x,y) ...`, the keyword before a `{`, with expressions as the point values. `poly(x)` and `table(...)` stay calls. Their names are read as everywhere else: `V()` nodes, `I()` sources, other names parameters.'
