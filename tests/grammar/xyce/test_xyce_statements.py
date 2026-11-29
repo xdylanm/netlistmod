@@ -299,12 +299,15 @@ def test_xyce_has_its_own_model_types() -> None:
     assert table["MutualCoupling"] == {"core"}
     assert table["Diode"] == {"d"}
     # The xyce list replaces the shared one: X-M4's transistors have no VDMOS type (decision 0031
-    # item 6), and the switches and lines of later milestones are not listed yet.
+    # item 6), every switch form takes Xyce's three switch types (decision 0032 item 9), and the
+    # lines of later milestones are not listed yet.
     assert table["BipolarTransistor"] == {"npn", "pnp"}
     assert table["Mosfet"] == {"nmos", "pmos"}
     assert table["Jfet"] == {"njf", "pjf"}
     assert table["Mesfet"] == {"nmf", "pmf"}
-    assert "VoltageSwitch" not in table
+    for switch in ("VoltageSwitch", "CurrentSwitch", "ExpressionSwitch"):
+        assert table[switch] == {"vswitch", "iswitch", "switch"}
+    assert "LossyLine" not in table
 
 
 # .INC, .INCL, .INCLUDE

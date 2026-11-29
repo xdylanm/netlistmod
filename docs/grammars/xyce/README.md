@@ -198,8 +198,8 @@ X-M4 ([decision 0031](../../decisions/0031-xyce-transistors.md)) reads the trans
   rows of [discrepancies.md](./discrepancies.md).
 
 X-M5 ([decision 0032](../../decisions/0032-xyce-controlled-sources-and-switches.md)) reads the
-dependent sources E, F, G and H (B2) and the behavioural source B with the expression scan
-(B3; S and W follow in B4):
+dependent sources E, F, G and H (B2), the behavioural source B with the expression scan (B3) and
+the switches S and W (B4):
 
 - **The shape** (`XY-CTL-001`, `XY-VCV-001`, `XY-VCC-001`, `XY-CCC-001`, `XY-CCV-001`): E and G
   write the output pair, the control pair and the gain; F and H the output pair, a controlling
@@ -226,6 +226,14 @@ dependent sources E, F, G and H (B2) and the behavioural source B with the expre
   instance is classified as an `.IC` condition's node is; an `I()` of an element outside the
   shared current table is a `CONTROL_SOURCE_MISMATCH`; a device accessor (`R1:R`) is an
   `UNRESOLVED_PARAM` warning; a `.FUNC` body gives no reads.
+- **S and W** (`XY-SWV-001`, `XY-SWC-001`, `XY-SWG-001`): S writes four nodes and the model
+  (`VoltageSwitch`), or two nodes, the model and `CONTROL=` with a braced, quoted or bare
+  expression (`ExpressionSwitch`, whose reads join the scan); W two nodes, a controlling source
+  (`X1:Vq` kept as text) and the model; each then `ON` or `OFF`. A model named `on` or `control`
+  is the model. Another node count, both states or one twice, `ON=v`, a state after `CONTROL=`,
+  `CONTROL=` twice, on W or on the four-node form, and any trailing field (no instance
+  parameters) are refused. Every form takes a VSWITCH, ISWITCH or SWITCH model; another type,
+  ngspice's SW and CSW included, is a `MODEL_TYPE_MISMATCH` that says Xyce stops.
 
 Every other line is refused (`XY-UNS-001`): an element line of another letter is
 `UnsupportedConstruct`, naming the milestone of its letter ([devices.md](./devices.md)); A and N, not Xyce letters, are a
@@ -265,8 +273,7 @@ express or check the form). Its sections sort the rows by what the library does 
   resolves to the first definition, and two `.OPTIONS OUTPUT` lines both apply.
 - **The manual is silent or imprecise** (`imprecise`): the readings that rest on Xyce alone.
 
-The rest is planned by milestone in the xyce plan, section 8: S and W (X-M5 B4) and the
-remaining devices.
+The rest is planned by milestone in the xyce plan, section 8: the remaining devices.
 The records of X-M1, X-M2, X-M2.1, X-M3 and X-M4 are
 [archive/xyce/xm1-tasks.md](../../design/archive/xyce/xm1-tasks.md),
 [archive/xyce/xm2-tasks.md](../../design/archive/xyce/xm2-tasks.md),
@@ -347,6 +354,9 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-STP-002](./specs/XY-STP-002.yaml) | sweep targets of .DC and .STEP (names, `dev:param`, `model:param`, paths, TEMP) | validated | 4 + 5 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-STR-001](./specs/XY-STR-001.yaml) | netlist structure (title line, body lines, blank lines, final .END) | validated | 8 + 6 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-SUB-001](./specs/XY-SUB-001.yaml) | X subcircuit calls (nodes, optional `PARAMS`, `M=`) | validated | 4 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
+| [XY-SWC-001](./specs/XY-SWC-001.yaml) | W current-controlled switch lines (two nodes, a controlling source, a model and an optional ON or OFF) | documented | 5 + 0 solver |  |
+| [XY-SWG-001](./specs/XY-SWG-001.yaml) | the generic S switch (two nodes, a model, an optional ON or OFF and CONTROL=) | documented | 5 + 0 solver |  |
+| [XY-SWV-001](./specs/XY-SWV-001.yaml) | S voltage-controlled switch lines (four nodes, a model and an optional ON or OFF) | documented | 5 + 0 solver |  |
 | [XY-TBL-001](./specs/XY-TBL-001.yaml) | TABLE on E and G (a braced, quoted or bare expression, =, then (x,y) pairs) | documented | 5 + 0 solver |  |
 | [XY-TRN-001](./specs/XY-TRN-001.yaml) | .TRAN transient analysis (NOOP, UIC and a schedule) | validated | 10 + 9 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-TTL-001](./specs/XY-TTL-001.yaml) | first-line title | validated | 1 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
@@ -356,7 +366,7 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-VCV-001](./specs/XY-VCV-001.yaml) | E voltage-controlled voltage source lines (gain, VALUE=, VOL=, TABLE, POLY) | documented | 4 + 0 solver |  |
 | [XY-XTR-001](./specs/XY-XTR-001.yaml) | shared transistor line shape (Q, M, J, Z), with the model types, binned M models, the node count against the model's LEVEL and the area edits | validated | 31 + 25 solver | xyce XyceNF Release 7.10.0 (2026-11-23) |
 
-67 entries: 50 validated, 6 observed, 0 disputed, 11 documented.
+70 entries: 50 validated, 6 observed, 0 disputed, 14 documented.
 
 ## Lookaround terminals
 
@@ -400,4 +410,5 @@ parse states. The blocks are a `.LIB` definition (B4) and a `.DATA` table (X-M2 
 | `E_FORM_KW.4`, `G_FORM_KW.4`, `TABLE_KW.4`, `POLY_WORD.4`, `POLY_KW.5` | `value` or `vol` (E), `value` or `cur` (G), when blanks and a `=`, `{` or `'` follow; `table` when a blank, `;`, `{`, `'` or a line end follows; `poly` when a blank, `;` or a line end follows; `poly` and blanks when a `(` follows (lookaheads; X-M5 B2) | the third field of E and G (`POLY_KW` also F's and H's) | `NODE_WORD.2`, `INST_KEY.3`; at their priority each other | They outrank `NODE_WORD`, and their lookaheads leave `value`, `vol`, `cur`, `table` and `poly` nets when a node follows them (`tablex` and `values` are nets); `INST_KEY` takes `cur=` on E and `table=`, refused. Their words differ, so they never match the same text; `POLY_KW` outranks `POLY_WORD`, so `poly (` is the keyword. E's and G's keywords are offered on their own letters only. |
 | `EV_PARAM_KW.4`, `G_PARAM_KW.4` | `rcconst` or `smoothbsrc` (E's expression forms), `m` (G), in any case, when blanks and a `=` follow (a lookahead; X-M5 B2) | after E's expression; after G's gain or expression | `INST_KEY.3`, `REST_TEXT.2` | They outrank `INST_KEY`, so a listed name is a parameter and any other is `INST_KEY`, refused; the lookahead makes `m` never take the start of `mult=`. |
 | `B_BARE_FORMULA.5` | `BARE_FORMULA`'s expression, whose parentheses may also hold a `"..."` without blanks (X-M5 B3) | B's expression after `V=` or `I=` | `NUMBER.3`, `B_BRACE_FORMULA.4`, `QUOTE_FORMULA.3` | As `BARE_FORMULA`, which is not offered there: its lookahead leaves a number to `NUMBER`, and braces and quotes cannot begin it. `B_BRACE_FORMULA` (a brace with one level of nested braces, no lookaround) is offered there in place of `BRACE_FORMULA`. |
+| `CONTROL_KW.4` | `control` in any case, when blanks and a `=`, `{` or `'` follow (a lookahead; X-M5 B4) | after an S or W line's two nodes, wherever a name may stand | `NODE_WORD.2`, `INST_KEY.3`, `BRACE_FORMULA.3`, `QUOTE_FORMULA.3` | It outranks `NODE_WORD` and `INST_KEY`, so `CONTROL=` is the keyword, and its lookahead leaves a model named `control` a name; the expressions start with `{` or `'`. On W and the four-node S it is offered only to be refused. |
 | `B_QUANTITY_KW.4`, `B_LT_QUANTITY_KW.4`, `B_PARAM_KW.4` | `v` or `i`; `r` or `p`; `m`, `rcconst`, `smoothbsrc` or `temp`; in any case, when blanks and a `=` follow (lookaheads; X-M5 B3) | after B's nodes (the quantities); after B's expression (`B_QUANTITY_KW`, refused, and `B_PARAM_KW`) | `INST_KEY.3`, `REST_TEXT.2` | They outrank `INST_KEY`, so a quantity or a listed name is read and any other `name=` is `INST_KEY`, refused; their words differ, and the lookahead makes `m` never take the start of `mult=` or `v` that of `value=`. |

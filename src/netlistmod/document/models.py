@@ -15,7 +15,7 @@ from netlistmod.model.model_types import (
     model_type_table,
     takes_any_other_type,
 )
-from netlistmod.model.nodes import Component, Mosfet, Transistor
+from netlistmod.model.nodes import Component, Mosfet, Switch, Transistor
 
 
 def allowed_model_types(element: Component, dialect: Dialect) -> frozenset[str]:
@@ -50,14 +50,16 @@ def model_type_requirement(element: Component, dialect: Dialect) -> str:
 
 # What a wrong model type does to the solver, where it was observed: Xyce 7.10 stops on a Q, M,
 # J or Z line whose model has another type, as it does on a missing model (decision 0031 item 6;
-# xm4-tasks 5.1 point 14). The other dialects' messages state no outcome.
+# xm4-tasks 5.1 point 14), and on an S or W line (decision 0032 item 9; xm5-tasks 5.1 point 46).
+# The other dialects' messages state no outcome.
 _MISMATCH_STOPS: dict[Dialect, tuple[type[Component], ...]] = {
     Dialect.NGSPICE: (),
     Dialect.LTSPICE: (),
-    _XYCE: (Transistor,),
+    _XYCE: (Transistor, Switch),
 }
 # The hint for an element class whose dialect has no type of a name users may expect: Xyce's
-# VDMOS is an NMOS or PMOS model at LEVEL=18 ([xyce-ref] Table 2-36 p180, §2.3.20.8 p377).
+# VDMOS is an NMOS or PMOS model at LEVEL=18 ([xyce-ref] Table 2-36 p180, §2.3.20.8 p377), and
+# ngspice's switch types SW and CSW are not Xyce's ([xyce-ref] Table 2-151 p764).
 _TYPE_HINTS: dict[Dialect, dict[type[Component], str]] = {
     Dialect.NGSPICE: {},
     Dialect.LTSPICE: {},
@@ -65,14 +67,19 @@ _TYPE_HINTS: dict[Dialect, dict[type[Component], str]] = {
         Mosfet: (
             "a VDMOS is an `NMOS` or `PMOS` model with `LEVEL=18` (Xyce reference manual "
             "Table 2-36 p180)"
-        )
+        ),
+        Switch: (
+            "ngspice's `SW` and `CSW` are not Xyce switch types (Xyce reference manual Table "
+            "2-151 p764)"
+        ),
     },
 }
 
 
 def model_type_outcome(element: Component, dialect: Dialect) -> str:
-    """What a message about a model of the wrong type adds: on xyce, for a transistor, that Xyce
-    7.10 stops and, on an M, the VDMOS hint; empty elsewhere. Starts with ``; `` when not
+    """What a message about a model of the wrong type adds: on xyce, for a transistor or a switch,
+    that Xyce 7.10 stops and, on an M, the VDMOS hint, on a switch the switch types; empty
+    elsewhere. Starts with ``; `` when not
     empty."""
     parts = []
     if isinstance(element, _MISMATCH_STOPS[dialect]):

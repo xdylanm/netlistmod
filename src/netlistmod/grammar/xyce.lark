@@ -9,7 +9,8 @@
 //
 // The element lines of B5 are R, C, L, K, V and I (DC and AC parts), D and X; X-M3 adds P and the
 // transient functions (decision 0030), X-M4 the transistors Q, M, J and Z (decision 0031), X-M5
-// the dependent sources E, F, G and H and the behavioural source B (decision 0032). X-M2
+// the dependent sources E, F, G and H, the behavioural source B and the switches S and W
+// (decision 0032). X-M2
 // (decision 0028) reads the directives, and closes the list of dot-commands (B4, decision 0028 item 1): the
 // typed ones, the untyped ones read as UnknownDirective (DOT_NAME), and `.PREPROCESS ADDRESISTORS`;
 // any other dot-command has no terminal, so the parser stops at its first character and the
@@ -110,6 +111,8 @@ first_line: TITLE_TEXT LINE_END             -> implicit_title
                | cccs
                | ccvs
                | behavioral
+               | vswitch
+               | cswitch
                | xy_ic_stmt
                | xy_nodeset_stmt
                | stray_enddata
@@ -1202,3 +1205,41 @@ B_PARAM_KW.4: /(?:m|rcconst|smoothbsrc|temp)(?=[ \t]*=)/i
 B_BRACE_FORMULA.4: /\{(?:[^{};\r\n]|\{[^{};\r\n]*\})+\}/
 B_BARE_FORMULA.5: /(?![+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?[A-Za-z0-9.]*(?:[ \t\r\n,;]|$))(?:[<>!=]=|[^ \t\r\n=,;(){}'"\x80-\U0010ffff]|\((?:[^() \t\r\n;{}'"\x80-\U0010ffff]|"[^" \t\r\n;{}'"\x80-\U0010ffff]*"|\((?:[^() \t\r\n;{}'"\x80-\U0010ffff]|"[^" \t\r\n;{}'"\x80-\U0010ffff]*"|\((?:[^() \t\r\n;{}'"\x80-\U0010ffff]|"[^" \t\r\n;{}'"\x80-\U0010ffff]*")*\))*\))*\))+/
 B_NAME.4: /[Bb]/ _XY_CHAR*
+
+// S and W ([xyce-ref] §2.3.22 p762–763, §2.3.23 p766; decision 0032 items 8 and 9): S writes four
+// nodes and the model, or two nodes, the model and `CONTROL=`; W two nodes, the controlling
+// source and the model; each then an optional `ON` or `OFF`, and nothing else. After the
+// designator's two nodes every name is one field (sw_word, a NODE_WORD, so `X1:Vq` is one), which
+// the transformer classifies by its place: the node count, the model (`on` or `control` there is
+// the model), the state (`ON` or `OFF`, in any case) and W's source. `CONTROL` (any case) is the
+// keyword only when a `=`, `{` or `'` follows it (CONTROL_KW), so a model named `control` stays a
+// name; its expression is braced, quoted, or bare without blanks (decision 0032 item 2), a number
+// included, and may be empty only to be refused. The transformer refuses every other shape: a
+// node count other than four (two with `CONTROL=`), `CONTROL=` on W or on the four-node form, or
+// twice, both states or one twice, a state after `CONTROL=`, and any word after the state.
+// Recognised with the rest of the line only to be refused: `CONTROL` without `=` (sw_noeq), a
+// `name=` (sw_key: `ON=v`, and any instance parameter, since there are none) and a braced or
+// quoted field (sw_extra).
+// spec: XY-SWV-001
+vswitch: S_NAME node node _sw_field* (sw_key | sw_extra | sw_noeq | NL | eol)
+_sw_field: sw_word | sw_control
+sw_word: SEP NODE_WORD
+       | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) sw_word
+sw_key: SEP INST_KEY REST_TEXT* NL
+      | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) sw_key
+sw_extra: SEP (BRACE_FORMULA | QUOTE_FORMULA) REST_TEXT* NL
+        | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) sw_extra
+S_NAME.4: /[Ss]/ _XY_CHAR*
+
+// W (§2.3.22 p762): the two nodes, then sw_word's source, model and state.
+// spec: XY-SWC-001
+cswitch: W_NAME node node _sw_field* (sw_key | sw_extra | sw_noeq | NL | eol)
+W_NAME.4: /[Ww]/ _XY_CHAR*
+
+// The generic S (§2.3.23 p766): `CONTROL=` and its expression, or `CONTROL` without `=`.
+// spec: XY-SWG-001
+sw_control: SEP CONTROL_KW EQ (BRACE_FORMULA | QUOTE_FORMULA | BARE_FORMULA | NUMBER)?
+          | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) sw_control
+sw_noeq: SEP CONTROL_KW REST_TEXT* NL
+       | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) sw_noeq
+CONTROL_KW.4: /control(?=[ \t]*[={'])/i

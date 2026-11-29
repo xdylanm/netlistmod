@@ -439,6 +439,15 @@ class CurrentSwitch(Switch):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class ExpressionSwitch(Switch):
+    """An xyce ``S`` line of the generic form (decision 0032 item 11): ``nodes`` are the switch
+    pair, and ``expression`` is the ``CONTROL=`` formula that controls it, which a ``Formula``
+    with delimiter ``""`` holds when it is bare. Only an xyce parse produces it."""
+
+    expression: Formula
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class TransmissionLine(Component):
     """Base of the transmission lines T, O, U, Y and P (decision 0019), for ``isinstance``.
 
@@ -1092,6 +1101,7 @@ BodyItem: TypeAlias = (
     | Ccvs
     | VoltageSwitch
     | CurrentSwitch
+    | ExpressionSwitch
     | BehavioralSource
     | LosslessLine
     | LossyLine
@@ -1177,6 +1187,7 @@ ELEMENT_NAMES: dict[type[Component], str] = {
     Ccvs: "current-controlled voltage source",
     VoltageSwitch: "voltage-controlled switch",
     CurrentSwitch: "current-controlled switch",
+    ExpressionSwitch: "expression-controlled switch",
     BehavioralSource: "behavioral source",
     LosslessLine: "lossless transmission line",
     LossyLine: "lossy transmission line",

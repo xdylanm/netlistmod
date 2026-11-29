@@ -1,5 +1,5 @@
 """Rules for the linear dependent sources and switches, E, F, G, H, S and W (decision 0015), with
-xyce's E, F, G and H (decision 0032 items 1, 2 and 5)."""
+xyce's E, F, G and H (decision 0032 items 1, 2 and 5) and S and W (items 8 and 11)."""
 
 from __future__ import annotations
 
@@ -14,10 +14,12 @@ from netlistmod.model._rules_base import _first_reference
 from netlistmod.model._rules_elements import _EXPRESSION_TOKENS, ElementsRules
 from netlistmod.model._tree import (
     _BARE_FORMULA,
+    _comment_spans,
     _common,
     _Element,
     _Field,
     _field_token,
+    _field_tokens,
     _Item,
     _span,
 )
@@ -25,6 +27,7 @@ from netlistmod.model.nodes import (
     Cccs,
     Ccvs,
     CurrentSwitch,
+    ExpressionSwitch,
     Node,
     Vccs,
     Vcvs,
@@ -101,6 +104,16 @@ _BAD_FORM_HINTS = {
 }
 
 
+# xyce's S and W (decision 0032 item 8): where the manual writes each form.
+_XY_SW_REF = "Xyce reference manual §2.3.22 p762"
+_XY_SWG_REF = "Xyce reference manual §2.3.23 p766"
+_XY_SW_FORMS = (
+    "an S line takes four nodes and a model, or two nodes, a model and `CONTROL=` "
+    f"({_XY_SW_REF}, {_XY_SWG_REF}), each then an optional `ON` or `OFF`"
+)
+_XY_SW_STATES = frozenset({"on", "off"})
+
+
 def _assigns(text: str, at: int) -> bool:
     """Whether ``=`` follows ``text[at:]``, after blanks."""
     return text[at:].lstrip(" \t").startswith("=")
@@ -115,6 +128,32 @@ def _has_laplace(text: str) -> bool:
             return True
         start = lowered.find("laplace", start + 1)
     return False
+
+
+def _has_control(text: str) -> bool:
+    """Whether ``text`` holds the keyword ``CONTROL`` (any case) before a ``=``, ``{`` or ``'``."""
+    lowered = text.lower()
+    start = lowered.find("control")
+    while start >= 0:
+        if lowered[start + len("control") :].lstrip(" \t")[:1] in ("=", "{", "'"):
+            return True
+        start = lowered.find("control", start + 1)
+    return False
+
+
+@dataclass(frozen=True, slots=True)
+class _SwWord:
+    """A name after the two nodes of an xyce S or W line, classified by its place."""
+
+    token: Token
+
+
+@dataclass(frozen=True, slots=True)
+class _SwControl:
+    """The ``CONTROL=`` of an xyce S line: its keyword and its expression, if any."""
+
+    keyword: Token
+    expression: Token | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -194,6 +233,8 @@ class ControlledRules(ElementsRules):
         return self._current_controlled(Ccvs, _Element(children), children)
 
     def vswitch(self, children: list[Any]) -> _Item:
+        if self._dialect is _XYCE:
+            return self._xy_switch(children, current=False)
         element = _Element(children)
         model = self._model_not_number(
             element.all(ModelReference)[0], "the name after the four nodes"
@@ -206,6 +247,8 @@ class ControlledRules(ElementsRules):
         )
 
     def cswitch(self, children: list[Any]) -> _Item:
+        if self._dialect is _XYCE:
+            return self._xy_switch(children, current=True)
         element = _Element(children)
         model = self._model_not_number(
             element.all(ModelReference)[0], "the name after the controlling source"
@@ -379,6 +422,222 @@ class ControlledRules(ElementsRules):
             f"`{name}=` is not a parameter of {line}, and {outcome}. The reference guide lists "
             f"{names} ({section})",
         )
+
+    # xyce's S and W (X-M5 B4; decision 0032 items 8 and 11). Only xyce.lark produces these rules.
+
+    def sw_word(self, children: list[Any]) -> _Field:
+        return self._field(children, _SwWord)
+
+    def sw_control(self, children: list[Any]) -> _Field:
+        if isinstance(children[-1], _Field):
+            # A gap, then the nested sw_control: _field keeps its node and adds the comments.
+            return self._field(children, lambda token: token)
+        tokens = _field_tokens(children)
+        expression = tokens[1] if len(tokens) > 1 else None
+        return _Field(_SwControl(tokens[0], expression), _comment_spans(children))
+
+    def sw_noeq(self, children: list[Any]) -> NoReturn:
+        keyword = _field_token(children)
+        raise self._parse_error(
+            keyword,
+            f"`{keyword}` without `=`: the reference manual writes `{keyword}={{...}}` "
+            f"({_XY_SWG_REF}); Xyce runs it, but write the `=`",
+        )
+
+    def sw_key(self, children: list[Any]) -> NoReturn:
+        key = _field_token(children)
+        if fold_name(str(key), self._dialect) in _XY_SW_STATES:
+            raise self._parse_error(
+                key,
+                f"`{key}=`: the state of a switch is a bare keyword, and Xyce reads `{key}=` as "
+                f"`{key}` whatever its value ({_XY_SW_REF}); write `ON` or `OFF`",
+            )
+        raise self._parse_error(key, f"`{key}=` after the model: {self._sw_rest(children, key)}")
+
+    def sw_extra(self, children: list[Any]) -> NoReturn:
+        field = _field_token(children)
+        raise self._parse_error(
+            field, f"`{field}` after the model: {self._sw_rest(children, field)}"
+        )
+
+    def _sw_rest(self, children: list[Any], field: Token) -> str:
+        """Why a field that ends a switch line is refused, with what Xyce does: it ignores what
+        follows the model, the state or `CONTROL=`, but stops on a field before `CONTROL=`."""
+        rest = self._source.text[_span(field).start : _span(children[-1]).start]
+        outcome = (
+            "Xyce stops on a field before `CONTROL=`"
+            if _has_control(rest)
+            else "Xyce silently ignores it"
+        )
+        return (
+            f"a Xyce switch takes no instance parameters ({_XY_SW_REF}), and {outcome}; its "
+            "parameters are on its `.model` line"
+        )
+
+    def _xy_switch(self, children: list[Any], *, current: bool) -> _Item:
+        """xyce's S and W (decision 0032 item 8): the names after the two nodes, classified by
+        place; the node count, the model, the state and `CONTROL=` are checked here."""
+        element = _Element(children)
+        nodes = element.all(Node)
+        fields = [f for f in element.fields if isinstance(f, _SwWord | _SwControl)]
+        controls = [f for f in fields if isinstance(f, _SwControl)]
+        if len(controls) > 1:
+            raise self._parse_error(
+                controls[1].keyword,
+                f"`{controls[1].keyword}=` is written twice: a switch takes one, and Xyce runs "
+                "the line and silently uses the last; write it once",
+            )
+        control = controls[0] if controls else None
+        if control is not None and current:
+            raise self._parse_error(
+                control.keyword,
+                f"`{control.keyword}=` on a W line: a Xyce W is controlled by the current through "
+                f"its source ({_XY_SW_REF}), and Xyce stops on it; for an expression, write an S "
+                "with two nodes, a model and `CONTROL={...}`",
+            )
+        split = fields.index(control) if control is not None else len(fields)
+        words = [f.token for f in fields[:split] if isinstance(f, _SwWord)]
+        after = [f.token for f in fields[split + 1 :] if isinstance(f, _SwWord)]
+        at_end = _span(words[-1]).end if words else nodes[-1].span.end
+        extra: tuple[Node, ...] = ()
+        source: ElementReference | None = None
+        if current:
+            if len(words) < 2:
+                raise self._error_at(
+                    at_end,
+                    "a W line takes a controlling source and a model after its two nodes "
+                    f"({_XY_SW_REF}), and Xyce stops without them",
+                )
+            source = ElementReference(str(words[0]), _span(words[0]))
+            if reads_as_number(source.designator, any_letter=True):
+                raise self._error_at(
+                    source.span.start,
+                    f"`{source.designator}` is in the controlling source's place, and a source "
+                    "name cannot be a number; Xyce stops on it",
+                )
+            model_token, tail = words[1], words[2:]
+        elif control is None:
+            if len(words) < 3:
+                raise self._error_at(at_end, f"{_XY_SW_FORMS}; Xyce stops on this one")
+            extra = tuple(Node(str(word), _span(word)) for word in words[:2])
+            model_token, tail = words[2], words[3:]
+        else:
+            if not words:
+                raise self._parse_error(
+                    control.keyword,
+                    f"`{control.keyword}=` needs the model before it: an S line with "
+                    f"`CONTROL=` takes two nodes and a model ({_XY_SWG_REF}), and Xyce stops on "
+                    "it",
+                )
+            model_token, tail = words[0], words[1:]
+            names = 0
+            while names < len(tail) and not self._is_state(tail[names]):
+                names += 1
+            if names == 2:
+                raise self._parse_error(
+                    control.keyword,
+                    f"`{control.keyword}=` on an S line with four nodes: the four-node form reads "
+                    f"its control nodes and takes no `CONTROL=` ({_XY_SW_REF}), and Xyce stops "
+                    "on it; an S with `CONTROL=` takes two nodes and a model",
+                )
+            if names:
+                raise self._parse_error(control.keyword, f"{_XY_SW_FORMS}; Xyce stops on this one")
+        model = self._xy_switch_model(model_token)
+        flags = self._xy_switch_state(tail, before_control=control is not None)
+        if control is None:
+            if source is not None:
+                sources = (source,)
+                return _Item(
+                    element.end,
+                    lambda span: CurrentSwitch(
+                        **_common(element, span), model=model, flags=flags, control=sources
+                    ),
+                )
+            four = (*nodes, *extra)
+            return _Item(
+                element.end,
+                lambda span: VoltageSwitch(
+                    **_common(element, span, nodes=four), model=model, flags=flags
+                ),
+            )
+        if control.expression is None:
+            raise self._error_at(
+                _span(control.keyword).end,
+                f"`{control.keyword}=` has no expression, and Xyce stops on it; write "
+                f"`{control.keyword}={{...}}`",
+            )
+        expression = self._formula(control.expression)
+        if after:
+            self._sw_after_control(after[0], expression)
+        return _Item(
+            element.end,
+            lambda span: ExpressionSwitch(
+                **_common(element, span), model=model, flags=flags, expression=expression
+            ),
+        )
+
+    def _sw_after_control(self, word: Token, expression: Formula) -> NoReturn:
+        """Refuse a name after `CONTROL=` and its expression (decision 0032 item 8)."""
+        if self._is_state(word):
+            reason = (
+                f"after `CONTROL=`: the reference manual writes the state before `CONTROL=` "
+                f"({_XY_SWG_REF}); Xyce runs it, but move it there"
+            )
+        elif not expression.delimiter:
+            reason = (
+                "after the expression: a bare expression ends at a blank, and Xyce silently "
+                "drops the rest, so write it in braces, `CONTROL={...}`"
+            )
+        else:
+            reason = (
+                f"after `CONTROL=`: a Xyce switch takes nothing after it ({_XY_SWG_REF}), and "
+                "Xyce silently ignores it; remove it"
+            )
+        raise self._parse_error(word, f"`{word}` {reason}")
+
+    def _is_state(self, word: Token) -> bool:
+        return fold_name(str(word), self._dialect) in _XY_SW_STATES
+
+    def _xy_switch_model(self, token: Token) -> ModelReference:
+        """The model of an xyce switch: a name in a fixed place, not a number and without `:`."""
+        model = self._model_not_number(
+            ModelReference(str(token), _span(token)), "the name after the switch's nodes"
+        )
+        if ":" in model.model_name:
+            raise self._parse_error(
+                token,
+                f"`{token}` is in the model's place (the name after the switch's nodes), and a "
+                "model name cannot hold `:`",
+            )
+        return model
+
+    def _xy_switch_state(self, tail: list[Token], *, before_control: bool) -> tuple[Flag, ...]:
+        """The state after the model: one ``ON`` or ``OFF``, then nothing (decision 0032 item
+        8)."""
+        flags: list[Flag] = []
+        for word in tail:
+            if not self._is_state(word):
+                outcome = (
+                    "Xyce stops on a field between the state and `CONTROL=`"
+                    if before_control
+                    else "Xyce silently ignores it"
+                )
+                raise self._parse_error(
+                    word,
+                    f"`{word}` after the model: a Xyce switch takes no instance parameters "
+                    f"({_XY_SW_REF}), and {outcome}; remove it",
+                )
+            if flags:
+                first = flags[0].name
+                if fold_name(first, self._dialect) == fold_name(str(word), self._dialect):
+                    reason = "is written twice: Xyce runs the line, but write the state once"
+                else:
+                    reason = (
+                        f"after `{first}`: a switch starts either on or off, and Xyce stops on both"
+                    )
+                raise self._parse_error(word, f"`{word}` {reason}")
+            flags.append(Flag(str(word), _span(word)))
+        return tuple(flags)
 
     def _voltage_controlled(
         self, kind: type[Vcvs | Vccs], element: _Element, children: list[Any]

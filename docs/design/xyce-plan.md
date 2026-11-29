@@ -221,6 +221,10 @@ notes:
   B2; its docstring names J, Z and an LTspice Q), and the internal
   `document.models.model_type_outcome` (what a `MODEL_TYPE_MISMATCH` message adds on xyce). No
   `Literal` value and no `BodyItem` or `TopLevelItem` union grows in X-M4 (checked at B5).
+- [ ] the X-M5 additions (decision 0032 item 12): the node `ExpressionSwitch` (xyce's generic S,
+  a `Switch` subclass in `netlistmod.model.nodes`) with its export from `netlistmod` and
+  `netlistmod.model`, the growth of the `BodyItem` and `TopLevelItem` unions by it, and its
+  `ELEMENT_NAMES` entry `"expression-controlled switch"` (X-M5 B4).
 
 **`docs/usage/errors.md`.** X-M8 puts back these paragraphs, held at X-M1 R1, in the entries
 named:

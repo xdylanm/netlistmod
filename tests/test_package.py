@@ -80,6 +80,7 @@ def test_public_exports_and_version() -> None:
         "ControlledSource",
         "Ccvs",
         "CurrentSwitch",
+        "ExpressionSwitch",
         "Switch",
         "Table",
         "TablePoint",

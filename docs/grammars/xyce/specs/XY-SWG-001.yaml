@@ -1,0 +1,18 @@
+id: XY-SWG-001
+dialect: xyce
+construct: the generic S switch (two nodes, a model, an optional ON or OFF and CONTROL=)
+manual_ref:
+- '[xyce-ref] §2.3.23 p766 "Generic Switch"'
+status: documented
+validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032); the solver tests that compare it with XyceNF 7.10 come with X-M5 B6.
+grammar:
+- sw_control
+- sw_noeq
+- CONTROL_KW
+tests:
+- tests/grammar/xyce/test_xyce_switches.py::test_the_generic_form
+- tests/grammar/xyce/test_xyce_switches.py::test_switch_forms_are_refused
+- tests/document/test_xyce_switches_document.py::test_control_reads_join_the_expression_scan
+- tests/document/test_xyce_switches_document.py::test_control_reads_into_an_instance
+- tests/document/test_xyce_switches_document.py::test_a_bare_control_and_its_model_resolve
+notes: '`ExpressionSwitch` (decision 0032 items 2, 8 and 11): two nodes, the model, `ON` or `OFF`, then `CONTROL` in any case, `=` and the expression, braced, quoted, or bare without blanks (a `Formula` with delimiter `""`, a number included), once and last. Its reads join the expression scan (decision 0032 item 7). Refused: `CONTROL` without `=`, an empty `CONTROL=`, `CONTROL=` twice, before the model, on the four-node form or on W, a state after `CONTROL=`, a bare text with blanks (brace hint) and anything after the expression. A constant `CONTROL=`, which Xyce runs into a crash at setup, is read without a warning (G1 point 43, option a).'

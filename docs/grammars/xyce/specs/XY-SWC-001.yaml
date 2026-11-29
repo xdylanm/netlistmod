@@ -1,0 +1,17 @@
+id: XY-SWC-001
+dialect: xyce
+construct: W current-controlled switch lines (two nodes, a controlling source, a model and an optional ON or OFF)
+manual_ref:
+- '[xyce-ref] §2.3.22 p762–764 "Voltage/Current Controlled Switch"'
+status: documented
+validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032); the solver tests that compare it with XyceNF 7.10 come with X-M5 B6.
+grammar:
+- cswitch
+- W_NAME
+tests:
+- tests/grammar/xyce/test_xyce_switches.py::test_the_w_form
+- tests/grammar/xyce/test_xyce_switches.py::test_switch_forms_are_refused
+- tests/document/test_xyce_switches_document.py::test_w_runs_on_a_source_whose_current_xyce_reads
+- tests/document/test_xyce_switches_document.py::test_w_stops_on_any_other_source
+- tests/document/test_xyce_switches_document.py::test_w_reads_a_source_inside_an_instance_as_text
+notes: '`CurrentSwitch` (decision 0032 items 5, 8 and 9): two nodes, the controlling source (a name, `X1:Vq` included, kept as text with `UNRESOLVED_ELEMENT` info; a number is refused), the model, then `ON` or `OFF`, with S''s refusals of the state and trailing fields; `CONTROL=` on W is refused. What controls W is the shared xyce current table: a V, E, H, L or a B with `V=` runs (a `CONTROL_SOURCE_MISMATCH` warning that says so for all but V), any other element stops Xyce. The model types are those of XY-SWV-001.'
