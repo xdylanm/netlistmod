@@ -1,0 +1,7 @@
+reject: poly as E's third field
+V1 in 0 2
+R9 in 0 1k
+Rp poly 0 1
+E1 out 0 poly 0 2
+RL out 0 1k
+.END

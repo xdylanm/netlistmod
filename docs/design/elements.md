@@ -161,11 +161,14 @@ The rules are in [decision 0027](../decisions/0027-xyce-structure-names-and-valu
 and 6 (point 10 as amended by the maintainer: an R without a value is refused unless it is the
 geometry form), and the syntax facts in [docs/grammars/xyce/](../grammars/xyce/README.md). X-M1
 reads R, C, L, K, D, V, I and X with the shapes above, X-M3 P and X-M4 the transistors Q, M, J and Z
-([decision 0031](../decisions/0031-xyce-transistors.md)). What differs:
+([decision 0031](../decisions/0031-xyce-transistors.md)), X-M5 E, F, G, H, B, S and W
+([decision 0032](../decisions/0032-xyce-controlled-sources-and-switches.md)). What differs:
 
 - **Spec IDs:** `XY-ELM-001` (node fields and instance parameters), `XY-RCL-001`, `XY-MUT-001`,
   `XY-DIO-001`, `XY-SRC-001` and `XY-SUB-001`; X-M3 `XY-SRC-002` to `XY-SRC-004` and `XY-POR-001`;
-  X-M4 `XY-XTR-001`, `XY-BJT-001`, `XY-MOS-001`, `XY-JFT-001` and `XY-MES-001`.
+  X-M4 `XY-XTR-001`, `XY-BJT-001`, `XY-MOS-001`, `XY-JFT-001` and `XY-MES-001`; X-M5 `XY-CTL-001`,
+  `XY-VCV-001`, `XY-VCC-001`, `XY-CCC-001`, `XY-CCV-001`, `XY-NLS-001`, `XY-TBL-001`, `XY-PLY-001`,
+  `XY-BEH-001`, `XY-FML-002`, `XY-SWV-001`, `XY-SWC-001` and `XY-SWG-001`.
 - **Fields:** a node field may hold a `:` path into an instance (`X1:m`, decision X-D2); a
   designator, a model and a subcircuit name may not. An instance value may be a bare expression
   without blanks, a `Formula` with no delimiter (decision X-D5). No comma separates fields.
@@ -193,6 +196,12 @@ reads R, C, L, K, D, V, I and X with the shapes above, X-M3 P and X-M4 the trans
   `ValueList` of at most two values on Q and five on M; `TNODEOUT=` an ordinary parameter. Each
   letter's parameters are a closed list, the union of its levels' tables; the node count against
   the model's LEVEL is the document layer's `NODE_COUNT_MISMATCH`.
+- **E, F, G, H, B, S, W** (X-M5, decision 0032): the nodes of decisions 0015 to 0017, with
+  xyce's forms: a gain that is a number or a delimited formula; `VALUE=`, `VOL=` (E) and `CUR=`
+  (G), TABLE and B's `V=`/`I=` with a braced, quoted or bare expression (`Formula`, delimiter
+  `""` when bare); POLY without control pairs, its coefficients numbers, at least one; closed
+  parameter lists by form. S is a `VoltageSwitch` with four nodes or an `ExpressionSwitch` with
+  two and `CONTROL=`; W a `CurrentSwitch`; no switch takes instance parameters.
 - **X:** `PARAMS:` optional, `M=` an ordinary parameter.
 
 ## Behavioural expressions (decision 0016)

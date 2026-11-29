@@ -1,0 +1,6 @@
+reject: a B parameter before the quantity
+V1 in 0 2
+R9 in 0 1k
+B1 out 0 TEMP=27 V={V(in)}
+RL out 0 1k
+.END

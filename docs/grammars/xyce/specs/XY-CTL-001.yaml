@@ -6,8 +6,12 @@ manual_ref:
 - '[xyce-ref] §2.3.13 p234 "Current Controlled Current Source"'
 - '[xyce-ref] §2.3.14 p235 "Voltage Controlled Current Source"'
 - '[xyce-ref] §2.3.15 p237 "Current Controlled Voltage Source"'
-status: documented
-validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032); the solver tests that compare it with XyceNF 7.10 come with X-M5 B6.
+status: validated
+validated_on:
+- solver: xyce
+  version: XyceNF Release 7.10.0
+  date: '2026-11-28'
+validation_note: 'Validated on XyceNF Release 7.10.0: a number, a negative number, `{...}` and `''...''` run as the gain on all four letters, and F''s and H''s braced gain may read the circuit. Xyce runs a bare parameter name as the gain on all four and a bare expression on F and H, silently ignores anything after F''s and H''s gain, and stops on the other refused forms. V, E, H, L and a B with `V=` control F and H; any other element stops Xyce, and `X1:Vq` runs when the instance holds that V. Xyce reads `value` or `vol` as E''s third field (`value` or `cur` on G) as the form keyword without `=`, joining the fields after it into the expression, so the library refuses them there.'
 grammar:
 - xy_ctl
 - gain_bare
@@ -15,8 +19,12 @@ grammar:
 - second_value
 - vg_bad_form
 - keyword_node
+- e_word_node
+- g_word_node
 - GAIN_KEY
 - POLY_WORD
+- E_FORM_WORD
+- G_FORM_WORD
 core_rules:
 - value
 tests:
@@ -29,4 +37,18 @@ tests:
 - tests/grammar/xyce/test_xyce_controlled.py::test_control_forms_are_refused
 - tests/grammar/xyce/test_xyce_controlled.py::test_the_other_dialects_forms_are_refused
 - tests/grammar/xyce/test_xyce_controlled.py::test_the_other_dialects_keep_their_controlled_lines
-notes: 'Decision 0015 with decision 0032 items 1, 2 and 5. E and G write the output pair, then the control pair and the gain; F and H the output pair, a controlling source (a NODE_WORD, so `X1:Vq` is kept as text, UNRESOLVED_ELEMENT info) and the gain. The gain is a number, braced or quoted; a bare name or expression (Xyce runs a bare name on all four and a bare expression on F and H: rows for B6), `gain=`, `VALUE=` after four nodes, a second value, a missing gain and `V()`/`I()` in E''s and G''s gain (hint `VALUE={...}`) are refused. A number as the controlling source and `poly` as E''s or G''s third field are refused; `value`, `vol`, `cur` and `table` are nets there unless an expression follows. What Xyce reads as a controlling source is one table (V, Vcvs, Ccvs, Inductor, a B of quantity v), and CONTROL_SOURCE_MISMATCH warns on every non-V.'
+- tests/solver/test_xyce_controlled_probes.py::test_the_gain_forms_run_with_the_gain
+- tests/solver/test_xyce_controlled_probes.py::test_a_bare_parameter_name_as_the_gain_is_refused_and_xyce_runs_it
+- tests/solver/test_xyce_controlled_probes.py::test_a_bare_expression_gain_is_refused_and_xyce_runs_it_on_f_and_h
+- tests/solver/test_xyce_controlled_probes.py::test_a_gain_or_form_xyce_stops_on_is_refused
+- tests/solver/test_xyce_controlled_probes.py::test_a_field_xyce_ignores_is_refused
+- tests/solver/test_xyce_controlled_probes.py::test_a_form_word_as_the_third_field_is_refused_and_xyce_reads_the_form
+- tests/solver/test_xyce_controlled_probes.py::test_a_form_word_elsewhere_is_a_net
+- tests/solver/test_xyce_controlled_probes.py::test_a_controlling_source_whose_current_xyce_reads_runs
+- tests/solver/test_xyce_controlled_probes.py::test_any_other_controlling_source_stops_xyce
+- tests/solver/test_xyce_controlled_probes.py::test_a_missing_controlling_source_stops_xyce
+- tests/solver/test_xyce_controlled_probes.py::test_a_controlling_source_inside_an_instance_is_kept_as_text
+- tests/solver/test_xyce_solver_corpus.py::test_accept_fixture_runs_in_xyce
+- tests/solver/test_xyce_solver_corpus.py::test_xyce_stops_on_or_runs_each_rejection
+- tests/grammar/xyce/test_xyce_corpus.py::test_accept_files_round_trip_and_tile
+notes: 'Decision 0015 with decision 0032 items 1, 2 and 5. E and G write the output pair, then the control pair and the gain; F and H the output pair, a controlling source (a NODE_WORD, so `X1:Vq` is kept as text, UNRESOLVED_ELEMENT info) and the gain. The gain is a number, braced or quoted; a bare name or expression (Xyce runs a bare name on all four and a bare expression on F and H: discrepancies.md rows), `gain=`, `VALUE=` after four nodes, a second value, a missing gain and `V()`/`I()` in E''s and G''s gain (hint `VALUE={...}`) are refused. A number as the controlling source, `poly` as E''s or G''s third field, and `value` or `vol` as E''s and `value` or `cur` as G''s third field (the form keyword to Xyce, which reads it without `=`; X-M5 B6) are refused; `table`, `cur` on E and `vol` on G are nets there unless an expression follows, and the words are nets in any other node position. What Xyce reads as a controlling source is one table (V, Vcvs, Ccvs, Inductor, a B of quantity v), and CONTROL_SOURCE_MISMATCH warns on every non-V.'

@@ -1,0 +1,18 @@
+{
+  "family": "controlled_basic",
+  "origin": "Authored in this repository for the X-M5 xyce grammar (task B6)",
+  "license": "MIT",
+  "author": "xdylanm",
+  "date": "2026-11-28",
+  "notes": "The E, F, G, H, B, S and W lines and the switch model types of X-M5 (decision 0032): each form of the gain, VALUE=, VOL=, CUR=, TABLE and POLY, the B forms with tablefile, the inline TABLE, POLY in braces and the expression scan, and the four-node, generic and W switches. Each source drives its own node into a 1 kOhm load. The solver test adds `.op` before `.END`. The `_crlf` file is the CRLF variant of its LF twin.",
+  "fixtures": {
+    "behavioral.cir": "15141d52f70712428d2b6d5dc41d7c28b392ee70bfdc7af336d8a190de48904e",
+    "dependent.cir": "90cee8708167694593bb8d795b370d7f7b23ca33b5f1f73e8e7cbeb675bc9272",
+    "dependent_crlf.cir": "1bebb177fd2c38901168b1e9d3d0e90470abfbdeb4c38bec5b712a5cc05421e4",
+    "switches.cir": "078da69e4c2ec388b25b9afd0df968b786303eeb95fd118e822af2674c9119a6",
+    "table.dat": {
+      "sha256": "5f8d5184ae48d06a102083b5083577b76d5a8ef12f30d2c4fa9e68e0ead720a4",
+      "role": "the table that `tablefile(\"table.dat\")` in behavioral.cir reads (time, value); Xyce finds it in the working directory, the family's folder"
+    }
+  }
+}

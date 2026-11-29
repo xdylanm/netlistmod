@@ -1,0 +1,9 @@
+reject: CONTROL= twice
+V1 in 0 2
+R9 in 0 1k
+S1 out in sw CONTROL={V(in)} CONTROL={V(in)*0}
+RL out 0 1k
+.MODEL sm VSWITCH
+.MODEL sw SWITCH
+.MODEL wm ISWITCH
+.END

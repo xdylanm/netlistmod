@@ -1,0 +1,6 @@
+reject: a bare VALUE= with blanks
+V1 in 0 2
+R9 in 0 1k
+E1 out 0 VALUE=3 * V(in)
+RL out 0 1k
+.END

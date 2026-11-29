@@ -2,9 +2,13 @@ id: XY-PLY-001
 dialect: xyce
 construct: POLY(n) on E, F, G and H (control nodes or sources, then numeric coefficients)
 manual_ref:
-- '[xyce-ref] §2.2.5 p174–176 "POLY"'
-status: documented
-validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032); the solver tests that compare it with XyceNF 7.10 come with X-M5 B6.
+- '[xyce-ref] §2.2.5 p174–176 "POLY expressions"'
+status: validated
+validated_on:
+- solver: xyce
+  version: XyceNF Release 7.10.0
+  date: '2026-11-28'
+validation_note: 'Validated on XyceNF Release 7.10.0: POLY(N) gives the polynomial of the coefficients in the control voltages or currents, one coefficient included; Xyce stops on braced, quoted or missing coefficients, too few controls, pairs and a dimension that is not a literal, and runs `POLY(0)`, `POLY(1.0)` and bare coefficients (discrepancies.md).'
 grammar:
 - poly_form
 - poly_field
@@ -15,4 +19,11 @@ tests:
 - tests/grammar/xyce/test_xyce_controlled.py::test_continued_lines_join
 - tests/grammar/xyce/test_xyce_controlled.py::test_poly_forms_are_refused
 - tests/grammar/xyce/test_xyce_controlled.py::test_other_poly_forms_are_refused
+- tests/solver/test_xyce_controlled_probes.py::test_the_poly_forms_run
+- tests/solver/test_xyce_controlled_probes.py::test_a_poly_form_the_library_refuses_runs
+- tests/solver/test_xyce_controlled_probes.py::test_a_poly_form_xyce_stops_on_is_refused
+- tests/solver/test_xyce_controlled_probes.py::test_an_edited_source_runs_with_the_new_value
+- tests/solver/test_xyce_solver_corpus.py::test_accept_fixture_runs_in_xyce
+- tests/solver/test_xyce_solver_corpus.py::test_xyce_stops_on_or_runs_each_rejection
+- tests/grammar/xyce/test_xyce_corpus.py::test_accept_files_round_trip_and_tile
 notes: 'Decision 0017 item 3 with decision 0032 item 4: the dimension an integer literal of at least 1 (blanks allowed inside the parentheses); E and G take 2N control nodes, F and H N sources, then at least one coefficient, numbers only. No `(n+,n-)` pair and no comma; no instance parameter.'

@@ -3,8 +3,12 @@ dialect: xyce
 construct: E voltage-controlled voltage source lines (gain, VALUE=, VOL=, TABLE, POLY)
 manual_ref:
 - '[xyce-ref] §2.3.12 p232–233 "Voltage Controlled Voltage Source"'
-status: documented
-validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032); the solver tests that compare it with XyceNF 7.10 come with X-M5 B6.
+status: validated
+validated_on:
+- solver: xyce
+  version: XyceNF Release 7.10.0
+  date: '2026-11-28'
+validation_note: 'Validated on XyceNF Release 7.10.0: the gain, `VALUE=`, `VOL=`, TABLE and POLY forms of E give the value the library holds; Xyce stops on `M=` and any other parameter after the gain, and silently ignores `M=` on `VALUE=` (discrepancies.md).'
 grammar:
 - vcvs
 - e_unlisted
@@ -14,4 +18,12 @@ tests:
 - tests/grammar/xyce/test_xyce_controlled.py::test_the_expression_forms
 - tests/grammar/xyce/test_xyce_controlled.py::test_the_listed_parameters_are_read
 - tests/grammar/xyce/test_xyce_controlled.py::test_a_name_outside_the_list_is_refused_at_the_name
+- tests/solver/test_xyce_controlled_probes.py::test_the_gain_forms_run_with_the_gain
+- tests/solver/test_xyce_controlled_probes.py::test_a_gain_or_form_xyce_stops_on_is_refused
+- tests/solver/test_xyce_controlled_probes.py::test_the_expression_forms_run
+- tests/solver/test_xyce_controlled_probes.py::test_a_field_xyce_ignores_is_refused
+- tests/solver/test_xyce_controlled_probes.py::test_an_edited_source_runs_with_the_new_value
+- tests/solver/test_xyce_solver_corpus.py::test_accept_fixture_runs_in_xyce
+- tests/solver/test_xyce_solver_corpus.py::test_xyce_stops_on_or_runs_each_rejection
+- tests/grammar/xyce/test_xyce_corpus.py::test_accept_files_round_trip_and_tile
 notes: '`Vcvs` (decision 0032 items 1 and 2): the gain form takes no instance parameter, so any `name=` after the gain is refused (`M=` stops Xyce). The expression, TABLE and POLY forms are XY-NLS-001, XY-TBL-001 and XY-PLY-001.'

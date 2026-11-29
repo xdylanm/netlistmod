@@ -4,8 +4,12 @@ construct: TABLE on E and G (a braced, quoted or bare expression, =, then (x,y) 
 manual_ref:
 - '[xyce-ref] §2.3.12 p232–233 "Voltage Controlled Voltage Source"'
 - '[xyce-ref] §2.3.14 p235–236 "Voltage Controlled Current Source"'
-status: documented
-validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032); the solver tests that compare it with XyceNF 7.10 come with X-M5 B6.
+status: validated
+validated_on:
+- solver: xyce
+  version: XyceNF Release 7.10.0
+  date: '2026-11-28'
+validation_note: 'Validated on XyceNF Release 7.10.0: TABLE interpolates the pairs linearly and holds the end values, with tight pairs, one pair and expression values; Xyce stops on zero pairs, a flat list, commas between pairs, an odd point and parameters after the points, and runs nested braces, a bare point value and a bare expression with blanks (discrepancies.md).'
 grammar:
 - table_form
 - _xy_points
@@ -24,4 +28,13 @@ tests:
 - tests/grammar/xyce/test_xyce_controlled.py::test_continued_lines_join
 - tests/grammar/xyce/test_xyce_controlled.py::test_table_forms_are_refused
 - tests/grammar/xyce/test_xyce_controlled.py::test_other_table_forms_are_refused
+- tests/solver/test_xyce_controlled_probes.py::test_the_table_forms_run
+- tests/solver/test_xyce_controlled_probes.py::test_a_table_form_the_library_refuses_runs
+- tests/solver/test_xyce_controlled_probes.py::test_a_table_form_xyce_stops_on_is_refused
+- tests/solver/test_xyce_controlled_probes.py::test_a_bare_expression_with_blanks_is_refused_and_xyce_runs_it
+- tests/solver/test_xyce_controlled_probes.py::test_a_braced_formula_over_a_plus_line_is_refused_and_xyce_runs_it
+- tests/solver/test_xyce_controlled_probes.py::test_an_edited_source_runs_with_the_new_value
+- tests/solver/test_xyce_solver_corpus.py::test_accept_fixture_runs_in_xyce
+- tests/solver/test_xyce_solver_corpus.py::test_xyce_stops_on_or_runs_each_rejection
+- tests/grammar/xyce/test_xyce_corpus.py::test_accept_files_round_trip_and_tile
 notes: 'Decision 0032 item 3: the expression braced or quoted (right after TABLE or after a blank), or bare as one field without blanks or `=` (a number included), kept as `expression`; `=` required; at least one `(x,y)` pair (blanks allowed inside and around the comma, blanks or nothing between pairs, as Xyce runs `(0,0)(2,10)`), each value a number or an expression in braces or quotes, not number-checked. Refused: zero pairs, a flat list, commas between pairs, a bare point value, nested braces, a bare expression with blanks (brace hint), parameters after the points.'

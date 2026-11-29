@@ -1,0 +1,9 @@
+reject: ON and OFF on one S
+V1 in 0 2
+R9 in 0 1k
+S1 out in in 0 sm ON OFF
+RL out 0 1k
+.MODEL sm VSWITCH
+.MODEL sw SWITCH
+.MODEL wm ISWITCH
+.END

@@ -2,10 +2,14 @@ id: XY-FML-002
 dialect: xyce
 construct: the POLY(n) and inline TABLE atoms of the formula scan (formula_xyce.lark)
 manual_ref:
-- '[xyce-ref] §2.2.5 p174–176 "POLY"'
-- '[xyce-ref] §2.3.16 p238–240 "Nonlinear Dependent Source (B Source)"'
-status: documented
-validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032, xm5-tasks 5.1 points 28 and 29); the solver tests come with X-M5 B6.
+- '[xyce-ref] §2.2.5 p174–176 "POLY expressions"'
+- '[xyce-ref] §2.3.16 p238–240 "Nonlinear Dependent Source"'
+status: validated
+validated_on:
+- solver: xyce
+  version: XyceNF Release 7.10.0
+  date: '2026-11-28'
+validation_note: 'Validated on XyceNF Release 7.10.0: `POLY(n)` inside braces and the inline TABLE run with the value the atoms describe, and a node they read that nothing connects stops Xyce, as the scan reports.'
 grammar:
 - poly_item
 - table_pair
@@ -20,4 +24,9 @@ tests:
 - tests/grammar/xyce/test_xyce_behavioral.py::test_the_formula_grammar_refuses_an_incomplete_atom
 - tests/document/test_xyce_expression_reads.py::test_an_unconnected_node_read_stops_xyce
 - tests/document/test_xyce_expression_reads.py::test_the_scan_reads_e_and_g_expressions
+- tests/solver/test_xyce_controlled_probes.py::test_the_b_forms_run
+- tests/solver/test_xyce_controlled_probes.py::test_an_unconnected_node_read_stops_xyce
+- tests/solver/test_xyce_solver_corpus.py::test_accept_fixture_runs_in_xyce
+- tests/solver/test_xyce_solver_corpus.py::test_xyce_stops_on_or_runs_each_rejection
+- tests/grammar/xyce/test_xyce_corpus.py::test_accept_files_round_trip_and_tile
 notes: 'Decision 0032 items 6 and 7, scan only (decision 0027 item 11: not a validator): `POLY(n)` with an integer dimension, then a flat list of `V(...)`, `I(...)`, names and signed numbers separated by blanks (a sign belongs to the number after it, so the list ends where no item follows); `TABLE {expr} = (x,y) ...`, the keyword before a `{`, with expressions as the point values. `poly(x)` and `table(...)` stay calls. Their names are read as everywhere else: `V()` nodes, `I()` sources, other names parameters.'

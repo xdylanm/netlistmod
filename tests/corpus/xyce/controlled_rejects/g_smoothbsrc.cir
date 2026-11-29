@@ -1,0 +1,6 @@
+reject: SMOOTHBSRC= on G
+V1 in 0 2
+R9 in 0 1k
+G1 out 0 VALUE={V(in)/1k} smoothbsrc=1
+RL out 0 1k
+.END

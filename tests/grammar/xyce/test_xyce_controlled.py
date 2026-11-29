@@ -91,9 +91,13 @@ def test_the_nodes_and_the_controlling_source() -> None:
     assert [source.designator for source in f.control] == ["X1:Vq"]
     assert f.control[0].span == Span(11, 16)
     # `poly` is F's controlling source, and `value`, `vol`, `cur` and `table` are nets of E and G
-    # when no expression follows them (5.1 point 16).
+    # when no expression follows them (5.1 point 16), except `value` and `vol` as E's and `value`
+    # and `cur` as G's third field (refused below, X-M5 B6); `cur` on E and `vol` on G are nets.
     assert _element("F1 out 0 poly 2").control[0].designator == "poly"
-    assert [n.name for n in _element("E1 out 0 value vol 2").nodes] == ["out", "0", "value", "vol"]
+    assert [n.name for n in _element("E1 out 0 in value 2").nodes] == ["out", "0", "in", "value"]
+    assert [n.name for n in _element("E1 value vol cur 0 2").nodes] == ["value", "vol", "cur", "0"]
+    assert [n.name for n in _element("G1 out 0 vol 0 2").nodes][2:] == ["vol", "0"]
+    assert [n.name for n in _element("E1 out 0 values 0 2").nodes][2:] == ["values", "0"]
     assert [n.name for n in _element("G1 cur table in 0 2").nodes] == ["cur", "table", "in", "0"]
     assert [n.name for n in _element("E1 out 0 tablex poly 2").nodes][2:] == ["tablex", "poly"]
 
@@ -374,6 +378,12 @@ def test_other_poly_forms_are_refused(line: str) -> None:
         ("H1 out 0 POLY(1) 2 0 1", 18, "a source name cannot be a number"),
         ("E1 out 0 poly 0 2", 10, "the POLY keyword to Xyce"),
         ("G1 out 0 POLY in 0 2", 10, "give the net another name"),
+        # `value`/`vol` as E's and `value`/`cur` as G's third field (X-M5 B6).
+        ("E1 out 0 value 0 3", 10, "is the `VALUE` keyword to Xyce"),
+        ("e1 out 0 Vol 0 3", 10, "`VOL` keyword to Xyce, which reads it without its `=`"),
+        ("G1 out 0 VALUE 0 3m", 10, "joins the fields after it into the expression"),
+        ("G1 out 0 cur in 3m", 10, "as the third field of a G"),
+        ("E1 out 0 value; c\n+ 0 3", 10, "give the net another name"),
         # F and H ignore anything after the gain (5.1 point 5).
         ("F1 out 0 Vq 2 M=3", 15, "`M=` after the gain"),
         ("H1 out 0 Vq 2 3", 15, "Xyce silently ignores it"),

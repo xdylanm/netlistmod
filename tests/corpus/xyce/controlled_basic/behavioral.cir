@@ -1,0 +1,33 @@
+xyce behavioural sources: the B lines of X-M5 and the expression scan
+* V= and I=, braced, quoted or bare, tablefile, inline TABLE and POLY in braces
+.PARAM k=2
+.FUNC twice(x) {2*x}
+V1 in 0 2
+R9 in 0 1k
+B1 b1 0 V={V(in)*2}
+b2 b2 0 i='V(in)/1k' M=2
+B3 b3 0 V=V(in)*k SMOOTHBSRC=1 rcconst=1e-9
+B4 b4 0 I={I(V1)+I(B1)} temp=30
+B5 b5 0 V=tablefile("table.dat")
+B6 b6 0 V={Table {V(in)}=(0,0) (1,2) (3,4)}
+B7 b7 0 V={POLY(1) V(in) 1 2}
+B8 b8 0 V={twice(V(in,b1))}
+B9 b9 0
++ V={V(X1:mid)}
+X1 in 0 halves
+.SUBCKT halves p q
+R1 p mid 1k
+R2 mid q 1k
+B1 o q V={V(p,mid)}
+Ro o q 1k
+.ENDS
+R1 b1 0 1k
+R2 b2 0 1k
+R3 b3 0 1k
+R4 b4 0 1k
+R5 b5 0 1k
+R6 b6 0 1k
+R7 b7 0 1k
+R8 b8 0 1k
+R10 b9 0 1k
+.END

@@ -224,7 +224,16 @@ notes:
 - [ ] the X-M5 additions (decision 0032 item 12): the node `ExpressionSwitch` (xyce's generic S,
   a `Switch` subclass in `netlistmod.model.nodes`) with its export from `netlistmod` and
   `netlistmod.model`, the growth of the `BodyItem` and `TopLevelItem` unions by it, and its
-  `ELEMENT_NAMES` entry `"expression-controlled switch"` (X-M5 B4).
+  `ELEMENT_NAMES` entry `"expression-controlled switch"` (X-M5 B4). No `Literal` value and no
+  `DiagnosticCode` member is added in X-M5, and no union grows but by `ExpressionSwitch` (checked
+  at B6: E's and G's `form` values `"vol"`, `"cur"`, `"value"`, `"table"` and `"poly"`, B's
+  quantities `"v"` and `"i"` and the TABLE layout `"pairs"` were there). What changes on xyce
+  only: the messages of `UNRESOLVED_NODE`, `UNRESOLVED_ELEMENT`, `UNRESOLVED_PARAM` (a device
+  accessor), `NODE_INTO_INSTANCE` and `CONTROL_SOURCE_MISMATCH` on expression reads and
+  controlling sources, and `MODEL_TYPE_MISMATCH` on switches (decision 0032 items 5, 7 and 9);
+  the internal docstring of `set_model` per dialect (B5). The public docstrings in `edit/api.py`
+  still describe ngspice and LTspice: X-M8 adds xyce's `set_expression` on S's `CONTROL=`,
+  `set_poly_coefficients` down to one numeric coefficient, and `set_table` on E's and G's TABLE.
 
 **`docs/usage/errors.md`.** X-M8 puts back these paragraphs, held at X-M1 R1, in the entries
 named:
@@ -317,6 +326,25 @@ named:
     model name no model matches exactly, while models `<name>.<suffix>` are visible (binned
     models, `nch.1`, `nch.2`), resolves to that set and is not reported, unless `.OPTIONS PARSER
     MODEL_BINNING=false` (or `0`) turns binning off."
+- X-M5 (decision 0032 items 5, 7 and 9; listed at B6):
+  - `CONTROL_SOURCE_MISMATCH`, after its rule: "On the hidden xyce dialect one table says whose
+    current Xyce reads, for F, H and W and for an `I()` in an expression: a V, E, H or L, or a B
+    with `V=`. On an E, H, L or such a B the message adds that Xyce 7.10 runs it, with the current
+    through that element; on any other element that Xyce stops on it. An `I()` of such an element
+    in an expression is reported with its own message (Xyce: "Illegal use of lead current")."
+  - `UNRESOLVED_NODE` and `UNRESOLVED_ELEMENT`, after the X-M2 paragraph: "On the hidden xyce
+    dialect a device expression's `V()` of a node nothing connects, an `I()` of a source that is
+    not in scope, and an F, H or W controlling source that is not defined add that Xyce stops on
+    it; a `$G…` node resolves only when an element or `.global` connects it. A read through an
+    instance is classified as an `.IC` condition's node: an internal node is a
+    `NODE_INTO_INSTANCE`, a port, a missing node or a missing instance an `UNRESOLVED_NODE`
+    warning. A `.FUNC` body gives no reads: Xyce resolves them at each call."
+  - `UNRESOLVED_PARAM`, after the X-M1 paragraphs: "On the hidden xyce dialect a device accessor
+    (`R1:R`) in an expression is a warning that says Xyce reads accessors only on `.PRINT` and
+    `.MEASURE` lines and stops on it elsewhere."
+  - `MODEL_TYPE_MISMATCH`, after the X-M4 paragraph: "On the hidden xyce dialect every S and W
+    form takes a VSWITCH, ISWITCH or SWITCH model; another type, ngspice's SW and CSW included,
+    is reported, and the message adds that Xyce 7.10 stops."
 
 ## 9. Risks
 

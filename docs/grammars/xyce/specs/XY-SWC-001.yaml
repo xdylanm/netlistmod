@@ -2,9 +2,13 @@ id: XY-SWC-001
 dialect: xyce
 construct: W current-controlled switch lines (two nodes, a controlling source, a model and an optional ON or OFF)
 manual_ref:
-- '[xyce-ref] §2.3.22 p762–764 "Voltage/Current Controlled Switch"'
-status: documented
-validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032); the solver tests that compare it with XyceNF 7.10 come with X-M5 B6.
+- '[xyce-ref] §2.3.22 p762–765 "Voltage- or Current-controlled Switch"'
+status: validated
+validated_on:
+- solver: xyce
+  version: XyceNF Release 7.10.0
+  date: '2026-11-28'
+validation_note: 'Validated on XyceNF Release 7.10.0: W switches on the current through its source, with each xyce type; V, E, H, L, a B with `V=` and `X1:Vq` control it, any other element or a missing source stops Xyce, as do `CONTROL=` on W and a number in the source''s place (discrepancies.md).'
 grammar:
 - cswitch
 - W_NAME
@@ -14,4 +18,16 @@ tests:
 - tests/document/test_xyce_switches_document.py::test_w_runs_on_a_source_whose_current_xyce_reads
 - tests/document/test_xyce_switches_document.py::test_w_stops_on_any_other_source
 - tests/document/test_xyce_switches_document.py::test_w_reads_a_source_inside_an_instance_as_text
+- tests/solver/test_xyce_switch_probes.py::test_each_form_switches_on_its_control
+- tests/solver/test_xyce_switch_probes.py::test_every_form_takes_the_three_xyce_types
+- tests/solver/test_xyce_switch_probes.py::test_another_type_is_a_mismatch_and_stops_xyce
+- tests/solver/test_xyce_switch_probes.py::test_the_type_picks_the_thresholds
+- tests/solver/test_xyce_switch_probes.py::test_a_switch_form_xyce_stops_on_is_refused
+- tests/solver/test_xyce_switch_probes.py::test_a_switch_form_the_library_refuses_runs
+- tests/solver/test_xyce_switch_probes.py::test_a_trailing_field_is_refused_and_xyce_ignores_it
+- tests/solver/test_xyce_switch_probes.py::test_w_runs_on_the_currents_xyce_reads
+- tests/solver/test_xyce_switch_probes.py::test_an_edited_switch_runs
+- tests/solver/test_xyce_solver_corpus.py::test_accept_fixture_runs_in_xyce
+- tests/solver/test_xyce_solver_corpus.py::test_xyce_stops_on_or_runs_each_rejection
+- tests/grammar/xyce/test_xyce_corpus.py::test_accept_files_round_trip_and_tile
 notes: '`CurrentSwitch` (decision 0032 items 5, 8 and 9): two nodes, the controlling source (a name, `X1:Vq` included, kept as text with `UNRESOLVED_ELEMENT` info; a number is refused), the model, then `ON` or `OFF`, with S''s refusals of the state and trailing fields; `CONTROL=` on W is refused. What controls W is the shared xyce current table: a V, E, H, L or a B with `V=` runs (a `CONTROL_SOURCE_MISMATCH` warning that says so for all but V), any other element stops Xyce. The model types are those of XY-SWV-001.'

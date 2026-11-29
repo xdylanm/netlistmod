@@ -369,6 +369,21 @@ class ControlledRules(ElementsRules):
             "on it without its `(N)`; give the net another name",
         )
 
+    def e_word_node(self, children: list[Any]) -> NoReturn:
+        self._form_word_node(children, "an E")
+
+    def g_word_node(self, children: list[Any]) -> NoReturn:
+        self._form_word_node(children, "a G")
+
+    def _form_word_node(self, children: list[Any], letter: str) -> NoReturn:
+        word = _field_token(children)
+        raise self._parse_error(
+            word,
+            f"`{word}` as the third field of {letter} is the `{str(word).upper()}` keyword to "
+            "Xyce, which reads it without its `=` and joins the fields after it into the "
+            "expression (`E1 out 0 value 0 3` is `VALUE={03}`); give the net another name",
+        )
+
     def cc_form(self, children: list[Any]) -> NoReturn:
         key = _field_token(children)
         raise self._parse_error(

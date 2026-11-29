@@ -1,0 +1,6 @@
+reject: V= and I= on one B
+V1 in 0 2
+R9 in 0 1k
+B1 out 0 V={1} I={2}
+RL out 0 1k
+.END

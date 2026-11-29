@@ -1,0 +1,51 @@
+xyce dependent sources: the E, F, G and H lines of X-M5
+* gains, VALUE=, VOL=, CUR=, TABLE and POLY, with their parameters
+.PARAM k=2
+V1 in 0 2
+V2 b 0 0.5
+R9 in 0 1k
+E1 e1 0 in 0 3
+E2 e2 0 in b {2*k}
+e3 e3 0 VALUE={V(in)*2} RCCONST=1n
+E4 e4 0 vol='V(in)+V(b)' smoothbsrc=1
+E5 e5 0 Value=V(in)*2
+E6 e6 0 TABLE {V(in)} = (0,0) (4,8)
+E7 e7 0 table{V(in)}=(0,{k})(4,10)
+E8 e8 0 POLY(2) in 0 b 0 0 1 1
+E9 e9 0
++ in 0 ; a comment
++ -2.5
+G1 g1 0 in 0 1m m=2
+G2 g2 0 CUR={V(in)/1k} M=2
+G3 g3 0 VALUE='V(b)/1k'
+G4 g4 0 TABLE V(in)=(0,0) (4,8m)
+G5 g5 0 poly( 1 ) in 0 0 1m
+F1 f1 0 V1 2
+F2 f2 0 V2 {V(in)}
+F3 f3 0 POLY(2) V1 V2 0 1 2
+H1 h1 0 V1 1k
+H2 h2 0 POLY(1) E1 0 1k
+H3 h3 0 L1 '2*k'
+L1 in l 1u
+RL l 0 1k
+R1 e1 0 1k
+R2 e2 0 1k
+R3 e3 0 1k
+R4 e4 0 1k
+R5 e5 0 1k
+R6 e6 0 1k
+R7 e7 0 1k
+R8 e8 0 1k
+R10 e9 0 1k
+R11 g1 0 1k
+R12 g2 0 1k
+R13 g3 0 1k
+R14 g4 0 1k
+R15 g5 0 1k
+R16 f1 0 1k
+R17 f2 0 1k
+R18 f3 0 1k
+R19 h1 0 1k
+R20 h2 0 1k
+R21 h3 0 1k
+.END
