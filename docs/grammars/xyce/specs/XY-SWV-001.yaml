@@ -1,0 +1,21 @@
+id: XY-SWV-001
+dialect: xyce
+construct: S voltage-controlled switch lines (four nodes, a model and an optional ON or OFF)
+manual_ref:
+- '[xyce-ref] §2.3.22 p762–764 "Voltage/Current Controlled Switch"'
+status: documented
+validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032); the solver tests that compare it with XyceNF 7.10 come with X-M5 B6.
+grammar:
+- vswitch
+- _sw_field
+- sw_word
+- sw_key
+- sw_extra
+- S_NAME
+tests:
+- tests/grammar/xyce/test_xyce_switches.py::test_the_four_node_form
+- tests/grammar/xyce/test_xyce_switches.py::test_switch_forms_are_refused
+- tests/grammar/xyce/test_xyce_switches.py::test_the_other_dialects_keep_their_switch_lines
+- tests/document/test_xyce_switches_document.py::test_every_switch_form_takes_the_three_xyce_types
+- tests/document/test_xyce_switches_document.py::test_another_type_is_a_mismatch_that_stops_xyce
+notes: '`VoltageSwitch` (decision 0032 items 8 and 9): four nodes, the model in a fixed place (a model named `on` or `control` is the model; a number or a name with `:` is refused), then `ON` or `OFF` in any case, as a `Flag`. After the two nodes every name is one field, classified by place. Refused: another node count, both states, a state written twice, `ON=v` or `OFF=v` (hint "write `ON` or `OFF`"; Xyce reads it as the bare flag), and any trailing field, since the line takes no instance parameters (Xyce ignores them). The model types are VSWITCH, ISWITCH and SWITCH (Table 2-151 p764); another type, ngspice''s SW and CSW included, is a `MODEL_TYPE_MISMATCH` warning that says Xyce stops.'
