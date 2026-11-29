@@ -1,0 +1,15 @@
+id: XY-CCV-001
+dialect: xyce
+construct: H current-controlled voltage source lines (a controlling source and a gain, or POLY)
+manual_ref:
+- '[xyce-ref] §2.3.15 p237 "Current Controlled Voltage Source"'
+status: documented
+validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032); the solver tests that compare it with XyceNF 7.10 come with X-M5 B6.
+grammar:
+- ccvs
+- H_NAME
+tests:
+- tests/grammar/xyce/test_xyce_controlled.py::test_the_gain_forms
+- tests/grammar/xyce/test_xyce_controlled.py::test_the_poly_forms
+- tests/grammar/xyce/test_xyce_controlled.py::test_control_forms_are_refused
+notes: '`Ccvs` (decision 0032 items 1 and 5): F''s line (XY-CCC-001) on H.'

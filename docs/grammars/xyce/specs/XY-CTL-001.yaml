@@ -1,0 +1,32 @@
+id: XY-CTL-001
+dialect: xyce
+construct: shared shape of the dependent sources E, F, G and H (the gain, the controlling source, the refused gain forms)
+manual_ref:
+- '[xyce-ref] §2.3.12 p232 "Voltage Controlled Voltage Source"'
+- '[xyce-ref] §2.3.13 p234 "Current Controlled Current Source"'
+- '[xyce-ref] §2.3.14 p235 "Voltage Controlled Current Source"'
+- '[xyce-ref] §2.3.15 p237 "Current Controlled Voltage Source"'
+status: documented
+validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032); the solver tests that compare it with XyceNF 7.10 come with X-M5 B6.
+grammar:
+- xy_ctl
+- gain_bare
+- gain_key
+- second_value
+- vg_bad_form
+- keyword_node
+- GAIN_KEY
+- POLY_WORD
+core_rules:
+- value
+tests:
+- tests/grammar/xyce/test_xyce_controlled.py::test_the_gain_forms
+- tests/grammar/xyce/test_xyce_controlled.py::test_the_nodes_and_the_controlling_source
+- tests/grammar/xyce/test_xyce_controlled.py::test_continued_lines_join
+- tests/grammar/xyce/test_xyce_controlled.py::test_the_xyce_table_of_controlling_sources
+- tests/grammar/xyce/test_xyce_controlled.py::test_gain_forms_are_refused
+- tests/grammar/xyce/test_xyce_controlled.py::test_a_missing_gain_is_refused
+- tests/grammar/xyce/test_xyce_controlled.py::test_control_forms_are_refused
+- tests/grammar/xyce/test_xyce_controlled.py::test_the_other_dialects_forms_are_refused
+- tests/grammar/xyce/test_xyce_controlled.py::test_the_other_dialects_keep_their_controlled_lines
+notes: 'Decision 0015 with decision 0032 items 1, 2 and 5. E and G write the output pair, then the control pair and the gain; F and H the output pair, a controlling source (a NODE_WORD, so `X1:Vq` is kept as text, UNRESOLVED_ELEMENT info) and the gain. The gain is a number, braced or quoted; a bare name or expression (Xyce runs a bare name on all four and a bare expression on F and H: rows for B6), `gain=`, `VALUE=` after four nodes, a second value, a missing gain and `V()`/`I()` in E''s and G''s gain (hint `VALUE={...}`) are refused. A number as the controlling source and `poly` as E''s or G''s third field are refused; `value`, `vol`, `cur` and `table` are nets there unless an expression follows. What Xyce reads as a controlling source is one table (V, Vcvs, Ccvs, Inductor, a B of quantity v), and CONTROL_SOURCE_MISMATCH warns on every non-V.'

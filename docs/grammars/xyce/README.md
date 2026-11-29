@@ -197,6 +197,24 @@ X-M4 ([decision 0031](../../decisions/0031-xyce-transistors.md)) reads the trans
   a positional area followed by parameters, and stops on a second line that selects the same bin:
   rows of [discrepancies.md](./discrepancies.md).
 
+X-M5 ([decision 0032](../../decisions/0032-xyce-controlled-sources-and-switches.md)) reads the
+dependent sources E, F, G and H (B2; B, S and W follow in B3 and B4):
+
+- **The shape** (`XY-CTL-001`, `XY-VCV-001`, `XY-VCC-001`, `XY-CCC-001`, `XY-CCV-001`): E and G
+  write the output pair, the control pair and the gain; F and H the output pair, a controlling
+  source (`X1:Vq` kept as text) and the gain. The gain is a number, braced or quoted; a bare name
+  or expression, `gain=`, a second value, and `V()`/`I()` in E's and G's gain (hint `VALUE={...}`)
+  are refused. Anything after F's and H's gain is refused, as Xyce ignores it. A number as the
+  controlling source and `poly` as E's or G's third field are refused.
+- **The expression forms** (`XY-NLS-001`): `VALUE=` on E and G, `VOL=` on E, `CUR=` on G, braced,
+  quoted or bare without blanks; no `=` and a bare text with blanks are refused.
+- **TABLE** (`XY-TBL-001`): a braced, quoted or bare expression, `=`, then at least one `(x,y)`
+  pair of numbers or braced or quoted values. **POLY** (`XY-PLY-001`): the dimension an integer
+  literal of at least 1, 2N control nodes or N sources, then numeric coefficients, at least one.
+- **Instance parameters** are closed lists: none on linear E, F, H, TABLE and POLY; `M` on G;
+  RCCONST and SMOOTHBSRC on E's expression forms. A name outside the list, or written twice, is a
+  `ParseError`.
+
 Every other line is refused (`XY-UNS-001`): an element line of another letter is
 `UnsupportedConstruct`, naming the milestone of its letter ([devices.md](./devices.md)); A and N, not Xyce letters, are a
 `ParseError`; `.PREPROCESS REMOVEUNUSED` is read since X-M4, as an `UnknownDirective` (`XY-PRE-003`). A `+` line with only the title, comments and blank
@@ -235,7 +253,8 @@ express or check the form). Its sections sort the rows by what the library does 
   resolves to the first definition, and two `.OPTIONS OUTPUT` lines both apply.
 - **The manual is silent or imprecise** (`imprecise`): the readings that rest on Xyce alone.
 
-The rest is planned by milestone in the xyce plan, section 8: the remaining devices, from X-M5.
+The rest is planned by milestone in the xyce plan, section 8: B, S and W (X-M5 B3 and B4) and the
+remaining devices.
 The records of X-M1, X-M2, X-M2.1, X-M3 and X-M4 are
 [archive/xyce/xm1-tasks.md](../../design/archive/xyce/xm1-tasks.md),
 [archive/xyce/xm2-tasks.md](../../design/archive/xyce/xm2-tasks.md),
@@ -259,8 +278,11 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 |---|---|---|---|---|
 | [XY-ACA-001](./specs/XY-ACA-001.yaml) | .AC small-signal analysis (a sweep, or DATA=) | validated | 5 + 5 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-BJT-001](./specs/XY-BJT-001.yaml) | Q bipolar transistor lines (3 to 5 nodes, area, OFF, IC= and the closed parameter list) | validated | 9 + 18 solver | xyce XyceNF Release 7.10.0 (2026-11-23) |
+| [XY-CCC-001](./specs/XY-CCC-001.yaml) | F current-controlled current source lines (a controlling source and a gain, or POLY) | documented | 5 + 0 solver |  |
+| [XY-CCV-001](./specs/XY-CCV-001.yaml) | H current-controlled voltage source lines (a controlling source and a gain, or POLY) | documented | 3 + 0 solver |  |
 | [XY-CNT-001](./specs/XY-CNT-001.yaml) | `+` continuation lines, across blank, comment and indented lines | validated | 7 + 4 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-COM-001](./specs/XY-COM-001.yaml) | comments (`*` lines, `;` lines and `;` at the end of a line) | validated | 3 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
+| [XY-CTL-001](./specs/XY-CTL-001.yaml) | shared shape of the dependent sources E, F, G and H (the gain, the controlling source, the refused gain forms) | documented | 9 + 0 solver |  |
 | [XY-DAT-001](./specs/XY-DAT-001.yaml) | the .DATA ... .ENDDATA table (an opaque named block) | validated | 9 + 7 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-DCA-001](./specs/XY-DCA-001.yaml) | .DC sweeps (any number, each LIN, DEC, OCT or LIST) | validated | 6 + 5 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-DCA-002](./specs/XY-DCA-002.yaml) | DATA=table on .AC, .DC and .STEP | validated | 6 + 6 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
@@ -285,12 +307,14 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-MOS-001](./specs/XY-MOS-001.yaml) | M MOSFET lines (3 to 7 nodes, no area, OFF, IC=, TNODEOUT= and the closed parameter list) | validated | 17 + 19 solver | xyce XyceNF Release 7.10.0 (2026-11-23) |
 | [XY-MUT-001](./specs/XY-MUT-001.yaml) | K mutual inductors (coupling and optional CORE model) | validated | 4 + 4 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-NAM-001](./specs/XY-NAM-001.yaml) | node and device names (legal characters) | validated | 4 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
+| [XY-NLS-001](./specs/XY-NLS-001.yaml) | the expression forms of E and G (VALUE=, VOL= on E, CUR= on G; braced, quoted or bare) | documented | 6 + 0 solver |  |
 | [XY-NOD-001](./specs/XY-NOD-001.yaml) | .NODESET (the forms of .IC) | validated | 6 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-NUM-001](./specs/XY-NUM-001.yaml) | numbers in device fields (scale factors and units) | observed | 2 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-NUM-002](./specs/XY-NUM-002.yaml) | numbers in expressions and .PARAM values (units and the imaginary J) | observed | 2 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-OPP-001](./specs/XY-OPP-001.yaml) | .OP operating point | validated | 4 + 4 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-OPT-001](./specs/XY-OPT-001.yaml) | .OPTIONS and .OPTION packages (the manual's closed list; .OPTION SCALE) | observed | 8 + 9 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-OPT-002](./specs/XY-OPT-002.yaml) | .OPTIONS items (name=value, comma lists, expressions in SAMPLES, INITIAL_INTERVAL pairs) | validated | 7 + 6 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
+| [XY-PLY-001](./specs/XY-PLY-001.yaml) | POLY(n) on E, F, G and H (control nodes or sources, then numeric coefficients) | documented | 4 + 0 solver |  |
 | [XY-POR-001](./specs/XY-POR-001.yaml) | P port (`port=` and `Z0=` between the DC and AC parts) | validated | 10 + 8 solver | xyce XyceNF Release 7.10.0 (2026-11-22) |
 | [XY-PRE-001](./specs/XY-PRE-001.yaml) | .PREPROCESS REPLACEGROUND TRUE\|FALSE | validated | 7 + 5 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-PRE-002](./specs/XY-PRE-002.yaml) | .PREPROCESS ADDRESISTORS ONETERMINAL\|NODCPATH value (an UnknownDirective), and any other .PREPROCESS word refused | validated | 6 + 4 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
@@ -309,13 +333,16 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-STP-002](./specs/XY-STP-002.yaml) | sweep targets of .DC and .STEP (names, `dev:param`, `model:param`, paths, TEMP) | validated | 4 + 5 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-STR-001](./specs/XY-STR-001.yaml) | netlist structure (title line, body lines, blank lines, final .END) | validated | 8 + 6 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-SUB-001](./specs/XY-SUB-001.yaml) | X subcircuit calls (nodes, optional `PARAMS`, `M=`) | validated | 4 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
+| [XY-TBL-001](./specs/XY-TBL-001.yaml) | TABLE on E and G (a braced, quoted or bare expression, =, then (x,y) pairs) | documented | 5 + 0 solver |  |
 | [XY-TRN-001](./specs/XY-TRN-001.yaml) | .TRAN transient analysis (NOOP, UIC and a schedule) | validated | 10 + 9 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-TTL-001](./specs/XY-TTL-001.yaml) | first-line title | validated | 1 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-UNS-001](./specs/XY-UNS-001.yaml) | lines the dialect does not read yet (element lines of a planned letter, `+` lines after a refused line) | documented | 9 + 0 solver |  |
 | [XY-VAL-001](./specs/XY-VAL-001.yaml) | expression values (braces, single quotes, bare expressions without blanks) | validated | 4 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
+| [XY-VCC-001](./specs/XY-VCC-001.yaml) | G voltage-controlled current source lines (gain, VALUE=, CUR=, TABLE, POLY; M) | documented | 6 + 0 solver |  |
+| [XY-VCV-001](./specs/XY-VCV-001.yaml) | E voltage-controlled voltage source lines (gain, VALUE=, VOL=, TABLE, POLY) | documented | 4 + 0 solver |  |
 | [XY-XTR-001](./specs/XY-XTR-001.yaml) | shared transistor line shape (Q, M, J, Z), with the model types, binned M models, the node count against the model's LEVEL and the area edits | validated | 31 + 25 solver | xyce XyceNF Release 7.10.0 (2026-11-23) |
 
-57 entries: 50 validated, 6 observed, 0 disputed, 1 documented.
+65 entries: 50 validated, 6 observed, 0 disputed, 9 documented.
 
 ## Lookaround terminals
 
@@ -353,5 +380,8 @@ parse states. The blocks are a `.LIB` definition (B4) and a `.DATA` table (X-M2 
 | `OPT_KEY.3` | a letter or `_`, then name characters, when a `=` follows (a lookahead; X-M2 B3) | after `.OPTIONS`'s package and items | `WORD.2`, `NUMBER.3`, `BRACE_FORMULA.3`, `QUOTE_FORMULA.3`; above: `OPT_PACKAGE_KW.4` | It outranks `WORD`, so a name before `=` is an item and a bare word is `WORD`, refused; it starts with a letter or `_`, so it meets no number or expression. `OPT_PACKAGE_KW` cannot match before a `=`. |
 | `ALL_KW.4` | `all` in any case, when a `=` follows (a lookahead; X-M2 B3) | at a condition of `.IC`, `.DCVOLT` and `.NODESET` | `NODE_WORD.2`; at its priority `V_OPEN.4`, `IC_CURRENT_OPEN.4` | It outranks `NODE_WORD`, so `all=` is recognised, to be refused; the lookahead leaves a node named `all` (`.IC all 1`) a name. `V(` and `I(` begin with other letters. |
 | `MEAS_MODE_KW.4` | a mode of the closed list, in any case, when a blank, `;` or a line end follows (a lookahead; X-M2 B3) | after `.MEASURE` and `.MEAS` | `WORD.2` | It outranks `WORD`, so a listed mode is read and any other word (`TR`, `HB`, a result name) is `WORD`, refused; the lookahead makes `tran_x` a word, and the `_CONT` forms come first. |
-| `BARE_FORMULA.5` | an expression without blanks: no `= , ; ( ) { } ' "` outside parentheses, `[<>!=]=`, parentheses three deep | 4 states: a `.PARAM` or `.GLOBAL_PARAM` value | `EXPR_NUMBER.3`, `BRACE_FORMULA.3`, `QUOTE_FORMULA.3` | Its lookahead refuses a word that begins like a number and runs to the end of the field, so a number is `EXPR_NUMBER`, and a refused number form is not an expression; braces and quotes cannot begin it. |
+| `BARE_FORMULA.5` | an expression without blanks: no `= , ; ( ) { } ' "` outside parentheses, `[<>!=]=`, parentheses three deep | a `.PARAM` or `.GLOBAL_PARAM` value; an instance parameter's value; E's and G's expression after `VALUE=`, `VOL=`, `CUR=` and `TABLE`, and the gain's place of E, F, G and H (to be refused; X-M5 B2) | `EXPR_NUMBER.3` or `NUMBER.3`, `BRACE_FORMULA.3`, `QUOTE_FORMULA.3`; above, in the gain's place: `GAIN_KEY.6` | Its lookahead refuses a word that begins like a number and runs to the end of the field, so a number is `EXPR_NUMBER` or `NUMBER`, and a refused number form is not an expression; braces and quotes cannot begin it. It holds no `=`, so `GAIN_KEY` takes a `name=` there. |
 | `BLANK_TAIL.12` | blanks followed by something other than a blank, `,`, `;`, a line end or the next `name=` or `name(...)=`, then the rest of the line | 42 states: after a `.PARAM` or `.GLOBAL_PARAM` value | `SEP.10`, `CSEP.11`, `TRAILING_COMMENT.12`, `NL` | Its lookaheads leave every blank that `SEP` or `CSEP` may take before a field, a comment or a line end; `TRAILING_COMMENT` never starts with a blank there (its indented alternative needs a line end before it). |
+| `GAIN_KEY.6` | a letter or `_`, then letters, digits and `_`, when blanks and a `=` follow (a lookahead; X-M5 B2) | the gain's place of E, F, G and H | `BARE_FORMULA.5`, `NUMBER.3`, `BRACE_FORMULA.3`, `QUOTE_FORMULA.3` | It outranks `BARE_FORMULA`, which would take the name of `gain=` or `VALUE=` and leave the `=`; it starts with a letter or `_`, so no number or expression, and it is offered only there, where every match is refused. |
+| `E_FORM_KW.4`, `G_FORM_KW.4`, `TABLE_KW.4`, `POLY_WORD.4`, `POLY_KW.5` | `value` or `vol` (E), `value` or `cur` (G), when blanks and a `=`, `{` or `'` follow; `table` when a blank, `;`, `{`, `'` or a line end follows; `poly` when a blank, `;` or a line end follows; `poly` and blanks when a `(` follows (lookaheads; X-M5 B2) | the third field of E and G (`POLY_KW` also F's and H's) | `NODE_WORD.2`, `INST_KEY.3`; at their priority each other | They outrank `NODE_WORD`, and their lookaheads leave `value`, `vol`, `cur`, `table` and `poly` nets when a node follows them (`tablex` and `values` are nets); `INST_KEY` takes `cur=` on E and `table=`, refused. Their words differ, so they never match the same text; `POLY_KW` outranks `POLY_WORD`, so `poly (` is the keyword. E's and G's keywords are offered on their own letters only. |
+| `EV_PARAM_KW.4`, `G_PARAM_KW.4` | `rcconst` or `smoothbsrc` (E's expression forms), `m` (G), in any case, when blanks and a `=` follow (a lookahead; X-M5 B2) | after E's expression; after G's gain or expression | `INST_KEY.3`, `REST_TEXT.2` | They outrank `INST_KEY`, so a listed name is a parameter and any other is `INST_KEY`, refused; the lookahead makes `m` never take the start of `mult=`. |

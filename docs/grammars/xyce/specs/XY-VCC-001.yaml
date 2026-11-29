@@ -1,0 +1,21 @@
+id: XY-VCC-001
+dialect: xyce
+construct: G voltage-controlled current source lines (gain, VALUE=, CUR=, TABLE, POLY; M)
+manual_ref:
+- '[xyce-ref] §2.3.14 p235–236 "Voltage Controlled Current Source"'
+status: documented
+validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032); the solver tests that compare it with XyceNF 7.10 come with X-M5 B6.
+grammar:
+- vccs
+- g_param
+- g_unlisted
+- G_PARAM_KW
+- G_NAME
+tests:
+- tests/grammar/xyce/test_xyce_controlled.py::test_the_gain_forms
+- tests/grammar/xyce/test_xyce_controlled.py::test_the_expression_forms
+- tests/grammar/xyce/test_xyce_controlled.py::test_the_listed_parameters_are_read
+- tests/grammar/xyce/test_xyce_controlled.py::test_the_grammar_and_the_message_hold_the_same_lists
+- tests/grammar/xyce/test_xyce_controlled.py::test_a_name_outside_the_list_is_refused_at_the_name
+- tests/grammar/xyce/test_xyce_controlled.py::test_a_parameter_written_twice_is_refused
+notes: '`Vccs` (decision 0032 items 1 and 2): the gain and the expression forms take `M` only, in any case; `RCCONST=` and `SMOOTHBSRC=`, which Xyce ignores on G, and any other name are refused, and so is a parameter written twice (the repeat row). TABLE and POLY take none.'

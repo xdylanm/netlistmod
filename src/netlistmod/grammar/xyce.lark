@@ -8,7 +8,8 @@
 // defined here for the statements and element lines that use them.
 //
 // The element lines of B5 are R, C, L, K, V and I (DC and AC parts), D and X; X-M3 adds P and the
-// transient functions (decision 0030), X-M4 the transistors Q, M, J and Z (decision 0031). X-M2
+// transient functions (decision 0030), X-M4 the transistors Q, M, J and Z (decision 0031), X-M5
+// the dependent sources E, F, G and H (decision 0032). X-M2
 // (decision 0028) reads the directives, and closes the list of dot-commands (B4, decision 0028 item 1): the
 // typed ones, the untyped ones read as UnknownDirective (DOT_NAME), and `.PREPROCESS ADDRESISTORS`;
 // any other dot-command has no terminal, so the parser stops at its first character and the
@@ -104,6 +105,10 @@ first_line: TITLE_TEXT LINE_END             -> implicit_title
                | mesfet
                | mosfet
                | subckt_instance
+               | vcvs
+               | vccs
+               | cccs
+               | ccvs
                | xy_ic_stmt
                | xy_nodeset_stmt
                | stray_enddata
@@ -1005,3 +1010,153 @@ x_last: x_name_node params_marker? inst_param* (NL | eol)
 x_name_node: SEP NODE_WORD
            | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) x_name_node
 X_NAME.4: /[Xx]/ _XY_CHAR*
+
+// ---------------------------------------------------------------------------------------------
+// The dependent sources E, F, G and H (X-M5 B2; decisions 0015 and 0017 with decision 0032 items 1
+// to 5). E and G write the output pair, then the control pair and the gain, `VALUE=` (VOL= on E,
+// CUR= on G), TABLE or POLY(n); F and H the output pair, then a controlling source and the gain, or
+// POLY(n). The closed instance-parameter lists of decision 0032 item 2 follow each form, and a
+// name outside its list is recognised with the rest of the line only to be refused (the
+// `*_unlisted` rules). A controlling source is a NODE_WORD, so `X1:Vq` is one (decision 0015 item
+// 4). The gain is the core `value` (a number, braced or quoted); a bare name or expression
+// (gain_bare, whose BARE_FORMULA outranks the names) and a `name=` (gain_key, above BARE_FORMULA)
+// in its place are recognised only to be refused, and so is a second value (second_value) and a
+// `name=` after the output nodes that is no form of the letter (vg_bad_form). `poly` as E's or
+// G's third field is the keyword to Xyce, which stops (keyword_node); `value`, `vol`, `cur` and
+// `table` there are nets unless an expression follows them.
+// spec: XY-CTL-001
+xy_ctl: SEP NODE_WORD
+      | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) xy_ctl
+gain_bare: SEP BARE_FORMULA REST_TEXT* NL
+         | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) gain_bare
+gain_key: SEP GAIN_KEY REST_TEXT* NL
+        | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) gain_key
+second_value: SEP (NUMBER | BRACE_FORMULA | QUOTE_FORMULA) REST_TEXT* NL
+            | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) second_value
+vg_bad_form: SEP INST_KEY REST_TEXT* NL
+           | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) vg_bad_form
+keyword_node: SEP POLY_WORD REST_TEXT* NL
+            | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) keyword_node
+GAIN_KEY.6: /[A-Za-z_][A-Za-z0-9_]*(?=[ \t]*=)/
+POLY_WORD.4: /poly(?![^ \t\r\n;])/i
+
+// E ([xyce-ref] §2.3.12 p232–233): the gain form takes no instance parameter (e_unlisted).
+// spec: XY-VCV-001
+vcvs: E_NAME node node node node value (NL | eol | second_value | e_unlisted)
+    | E_NAME node node node node (gain_bare | gain_key)
+    | E_NAME node node e_form _xy_expr ev_param* (ev_unlisted | NL | eol)
+    | E_NAME node node e_form _xy_expr expr_blank
+    | E_NAME node node e_noeq
+    | E_NAME node node vg_bad_form
+    | E_NAME node node table_form _xy_points
+    | E_NAME node node table_form table_blank
+    | E_NAME node node poly_form poly_field* (nl_unlisted | NL | eol)
+    | E_NAME node node keyword_node
+e_unlisted: SEP INST_KEY REST_TEXT* NL
+          | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) e_unlisted
+E_NAME.4: /[Ee]/ _XY_CHAR*
+
+// G ([xyce-ref] §2.3.14 p235–236): the gain and the expression forms take `M` (g_param).
+// spec: XY-VCC-001
+vccs: G_NAME node node node node value g_param* (g_unlisted | NL | eol)
+    | G_NAME node node node node value second_value
+    | G_NAME node node node node (gain_bare | gain_key)
+    | G_NAME node node g_form _xy_expr g_param* (g_unlisted | NL | eol)
+    | G_NAME node node g_form _xy_expr expr_blank
+    | G_NAME node node g_noeq
+    | G_NAME node node vg_bad_form
+    | G_NAME node node table_form _xy_points
+    | G_NAME node node table_form table_blank
+    | G_NAME node node poly_form poly_field* (nl_unlisted | NL | eol)
+    | G_NAME node node keyword_node
+g_param: SEP G_PARAM_KW EQ _inst_value
+       | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) g_param
+g_unlisted: SEP INST_KEY REST_TEXT* NL
+          | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) g_unlisted
+G_PARAM_KW.4: /m(?=[ \t]*=)/i
+G_NAME.4: /[Gg]/ _XY_CHAR*
+
+// F ([xyce-ref] §2.3.13 p234): a controlling source and the gain, or POLY(n), with nothing after
+// the gain: Xyce ignores what follows it, so any field there is recognised only to be refused
+// (cc_tail). `VALUE=` or another `name=` in the controlling source's place is refused (cc_form).
+// spec: XY-CCC-001
+cccs: F_NAME node node xy_ctl value (NL | eol | cc_tail)
+    | F_NAME node node xy_ctl (gain_bare | gain_key)
+    | F_NAME node node poly_form poly_field* (nl_unlisted | NL | eol)
+    | F_NAME node node cc_form
+cc_tail: SEP (INST_KEY | NUMBER | BRACE_FORMULA | QUOTE_FORMULA | NODE_WORD) REST_TEXT* NL
+       | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) cc_tail
+cc_form: SEP INST_KEY REST_TEXT* NL
+       | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) cc_form
+F_NAME.4: /[Ff]/ _XY_CHAR*
+
+// H ([xyce-ref] §2.3.15 p237): F's line.
+// spec: XY-CCV-001
+ccvs: H_NAME node node xy_ctl value (NL | eol | cc_tail)
+    | H_NAME node node xy_ctl (gain_bare | gain_key)
+    | H_NAME node node poly_form poly_field* (nl_unlisted | NL | eol)
+    | H_NAME node node cc_form
+H_NAME.4: /[Hh]/ _XY_CHAR*
+
+// The expression forms of E and G (decision 0032 item 2): `VALUE` on both, `VOL` on E, `CUR` on G,
+// in any case, then `=` and an expression in braces or quotes, or bare without blanks (X-D5's
+// BARE_FORMULA; a number is a bare expression too, as Xyce runs it). The keyword's lookahead finds
+// a `=`, `{` or `'`, so a net named `value` stays a net; without the `=` it is recognised with
+// the rest of the line only to be refused (e_noeq, g_noeq), and so is a field after the
+// expression that is no parameter (expr_blank: a bare text with blanks). E's expression forms take
+// RCCONST and SMOOTHBSRC (ev_param), G's `M` (g_param).
+// spec: XY-NLS-001
+_xy_expr: BRACE_FORMULA | QUOTE_FORMULA | BARE_FORMULA | NUMBER
+e_form: SEP E_FORM_KW EQ
+      | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) e_form
+g_form: SEP G_FORM_KW EQ
+      | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) g_form
+e_noeq: SEP E_FORM_KW REST_TEXT* NL
+      | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) e_noeq
+g_noeq: SEP G_FORM_KW REST_TEXT* NL
+      | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) g_noeq
+expr_blank: SEP REST_TEXT NL
+ev_param: SEP EV_PARAM_KW EQ _inst_value
+        | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) ev_param
+ev_unlisted: SEP INST_KEY REST_TEXT* NL
+           | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) ev_unlisted
+E_FORM_KW.4: /(?:value|vol)(?=[ \t]*[={'])/i
+G_FORM_KW.4: /(?:value|cur)(?=[ \t]*[={'])/i
+EV_PARAM_KW.4: /(?:rcconst|smoothbsrc)(?=[ \t]*=)/i
+
+// TABLE on E and G (decision 0032 item 3): the keyword, the expression (braced or quoted, right
+// after the keyword or after a blank, or bare without blanks or `=`, a number included), `=`,
+// then at least one `(x,y)` pair, each value a number or an expression in braces or quotes, with
+// blanks or nothing between pairs. The keyword ends where its word ends, so `tablex` is a net. A
+// field after the expression that is no `=` (table_blank: a bare text with blanks, or a net named
+// `table`) and a line without points (no_points) are recognised only to be refused, and so is a
+// `name=` after the points (nl_unlisted, shared with POLY).
+// spec: XY-TBL-001
+table_form: SEP TABLE_KW (BRACE_FORMULA | QUOTE_FORMULA)
+          | SEP TABLE_KW SEP (BRACE_FORMULA | QUOTE_FORMULA | BARE_FORMULA | NUMBER)
+          | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) table_form
+_xy_points: EQ tbl_point+ (nl_unlisted | NL | eol)
+          | no_points
+no_points: EQ (NL | eol)
+table_blank: REST_TEXT NL
+tbl_point: LPAR tbl_value tbl_next rparen
+         | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) tbl_point
+tbl_value: (NUMBER | BRACE_FORMULA | QUOTE_FORMULA)
+         | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) tbl_value
+tbl_next: CSEP tbl_value
+nl_unlisted: SEP INST_KEY REST_TEXT* NL
+           | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) nl_unlisted
+TABLE_KW.4: /table(?![^ \t\r\n;{'])/i
+
+// POLY(n) (decision 0032 item 4; [xyce-ref] §2.2.5 p174–176): the dimension, blanks allowed inside
+// the parentheses, then a flat list: E and G's 2N control nodes, F and H's N sources, then the
+// coefficients. The transformer counts them from the dimension, which is any text so that it can
+// refuse one that is not an integer literal of at least 1, and reads the coefficients as numbers
+// only. No `(n+,n-)` pair and no comma.
+// spec: XY-PLY-001
+poly_form: SEP POLY_KW LPAR SEP? POLY_DIM rparen
+         | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) poly_form
+poly_field: SEP (NUMBER | NODE_WORD | BRACE_FORMULA | QUOTE_FORMULA)
+          | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) poly_field
+POLY_KW.5: /poly[ \t]*(?=\()/i
+POLY_DIM.4: /[^ \t\r\n()]+/

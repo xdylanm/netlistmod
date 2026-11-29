@@ -1,0 +1,28 @@
+id: XY-NLS-001
+dialect: xyce
+construct: the expression forms of E and G (VALUE=, VOL= on E, CUR= on G; braced, quoted or bare)
+manual_ref:
+- '[xyce-ref] §2.3.12 p232–233 "Voltage Controlled Voltage Source"'
+- '[xyce-ref] §2.3.14 p235–236 "Voltage Controlled Current Source"'
+status: documented
+validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032); the solver tests that compare it with XyceNF 7.10 come with X-M5 B6.
+grammar:
+- _xy_expr
+- e_form
+- g_form
+- e_noeq
+- g_noeq
+- expr_blank
+- ev_param
+- ev_unlisted
+- E_FORM_KW
+- G_FORM_KW
+- EV_PARAM_KW
+tests:
+- tests/grammar/xyce/test_xyce_controlled.py::test_the_expression_forms
+- tests/grammar/xyce/test_xyce_controlled.py::test_the_listed_parameters_are_read
+- tests/grammar/xyce/test_xyce_controlled.py::test_the_grammar_and_the_message_hold_the_same_lists
+- tests/grammar/xyce/test_xyce_controlled.py::test_expression_forms_are_refused
+- tests/grammar/xyce/test_xyce_controlled.py::test_a_name_outside_the_list_is_refused_at_the_name
+- tests/grammar/xyce/test_xyce_controlled.py::test_a_parameter_written_twice_is_refused
+notes: 'Decision 0032 item 2: `VALUE` on E and G, `VOL` on E, `CUR` on G, in any case, then `=` and an expression in braces, in quotes, or bare without blanks (a `Formula` with delimiter `""`; a number is a bare expression, as Xyce runs `VALUE=3`). The `form` is the keyword in lower case. Refused: no `=`, a bare text with blanks (brace hint), the cross forms, `V=`/`I=`, `VALUE=` twice. E''s forms take RCCONST and SMOOTHBSRC (`M=`, which Xyce ignores, is refused), G''s take `M`.'

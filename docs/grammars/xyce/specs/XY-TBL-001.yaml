@@ -1,0 +1,27 @@
+id: XY-TBL-001
+dialect: xyce
+construct: TABLE on E and G (a braced, quoted or bare expression, =, then (x,y) pairs)
+manual_ref:
+- '[xyce-ref] §2.3.12 p232–233 "Voltage Controlled Voltage Source"'
+- '[xyce-ref] §2.3.14 p235–236 "Voltage Controlled Current Source"'
+status: documented
+validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032); the solver tests that compare it with XyceNF 7.10 come with X-M5 B6.
+grammar:
+- table_form
+- _xy_points
+- no_points
+- table_blank
+- tbl_point
+- tbl_value
+- tbl_next
+- nl_unlisted
+- TABLE_KW
+core_rules:
+- rparen
+tests:
+- tests/grammar/xyce/test_xyce_controlled.py::test_the_table_forms
+- tests/grammar/xyce/test_xyce_controlled.py::test_table_points_hold_numbers_or_expressions
+- tests/grammar/xyce/test_xyce_controlled.py::test_continued_lines_join
+- tests/grammar/xyce/test_xyce_controlled.py::test_table_forms_are_refused
+- tests/grammar/xyce/test_xyce_controlled.py::test_other_table_forms_are_refused
+notes: 'Decision 0032 item 3: the expression braced or quoted (right after TABLE or after a blank), or bare as one field without blanks or `=` (a number included), kept as `expression`; `=` required; at least one `(x,y)` pair (blanks allowed inside and around the comma, blanks or nothing between pairs, as Xyce runs `(0,0)(2,10)`), each value a number or an expression in braces or quotes, not number-checked. Refused: zero pairs, a flat list, commas between pairs, a bare point value, nested braces, a bare expression with blanks (brace hint), parameters after the points.'

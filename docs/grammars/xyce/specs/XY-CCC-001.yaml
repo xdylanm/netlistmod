@@ -1,0 +1,19 @@
+id: XY-CCC-001
+dialect: xyce
+construct: F current-controlled current source lines (a controlling source and a gain, or POLY)
+manual_ref:
+- '[xyce-ref] §2.3.13 p234 "Current Controlled Current Source"'
+status: documented
+validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032); the solver tests that compare it with XyceNF 7.10 come with X-M5 B6.
+grammar:
+- cccs
+- cc_tail
+- cc_form
+- F_NAME
+tests:
+- tests/grammar/xyce/test_xyce_controlled.py::test_the_gain_forms
+- tests/grammar/xyce/test_xyce_controlled.py::test_the_nodes_and_the_controlling_source
+- tests/grammar/xyce/test_xyce_controlled.py::test_the_poly_forms
+- tests/grammar/xyce/test_xyce_controlled.py::test_control_forms_are_refused
+- tests/grammar/xyce/test_xyce_controlled.py::test_expression_forms_are_refused
+notes: '`Cccs` (decision 0032 items 1 and 5): a controlling source and the gain, which may read `V()` and `I()` in braces, or POLY(n). Xyce silently ignores anything after the gain, so any field there is refused, `M=` included (unlike ngspice). F has no VALUE, VOL, CUR or TABLE: a `name=` in the controlling source''s place is refused.'

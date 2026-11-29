@@ -6,7 +6,7 @@ never raised. Their codes and severities are fixed by decision 0006.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Literal
@@ -38,6 +38,7 @@ from netlistmod.document.names import instance_name, is_automatic_global, is_gro
 from netlistmod.model._numbers import reads_as_number
 from netlistmod.model.nodes import (
     AcDirective,
+    BehavioralSource,
     Capacitor,
     Cccs,
     Ccvs,
@@ -680,15 +681,25 @@ def _reference_for(owner: Component, dialect: Dialect) -> str:
     return _CONTROL_REFERENCES[dialect][type(owner)]
 
 
-_CONTROL_RUNS: dict[Dialect, tuple[type, ...]] = {
-    Dialect.NGSPICE: (Vcvs, Ccvs),
-    Dialect.LTSPICE: (Vcvs, Ccvs, Inductor),
+def _xyce_reads_current(target: Component) -> bool:
+    """Whether Xyce reads the current through ``target``: one xyce table, shared by F, H, W and
+    the ``I()`` reads (decision 0032 item 5)."""
+    return isinstance(target, Vcvs | Ccvs | Inductor) or (
+        isinstance(target, BehavioralSource) and target.quantity == "v"
+    )
+
+
+# The non-V elements whose current each dialect's solver reads as a controlling source.
+_CONTROL_RUNS: dict[Dialect, Callable[[Component], bool]] = {
+    Dialect.NGSPICE: lambda target: isinstance(target, Vcvs | Ccvs),
+    Dialect.LTSPICE: lambda target: isinstance(target, Vcvs | Ccvs | Inductor),
+    _XYCE: _xyce_reads_current,
 }
 
 
 def _control_outcome(target: Component, name: str, dialect: Dialect) -> str:
     """What the dialect's solver does with this controlling source (review R2)."""
-    if isinstance(target, _CONTROL_RUNS[dialect]):
+    if _CONTROL_RUNS[dialect](target):
         return f"{_SOLVER[dialect]} runs it, with the current through `{name}`"
     return f"{_SOLVER[dialect]} stops on it"
 
