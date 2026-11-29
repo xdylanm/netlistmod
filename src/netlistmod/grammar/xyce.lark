@@ -1026,8 +1026,10 @@ X_NAME.4: /[Xx]/ _XY_CHAR*
 // (gain_bare, whose BARE_FORMULA outranks the names) and a `name=` (gain_key, above BARE_FORMULA)
 // in its place are recognised only to be refused, and so is a second value (second_value) and a
 // `name=` after the output nodes that is no form of the letter (vg_bad_form). `poly` as E's or
-// G's third field is the keyword to Xyce, which stops (keyword_node); `value`, `vol`, `cur` and
-// `table` there are nets unless an expression follows them.
+// G's third field is the keyword to Xyce, which stops (keyword_node), and so are `value` and `vol`
+// as E's and `value` and `cur` as G's third field, which Xyce reads as the form without its `=`,
+// joining the fields after them into the expression (e_word_node, g_word_node); elsewhere these
+// words, and `table`, are nets unless an expression follows them.
 // spec: XY-CTL-001
 xy_ctl: SEP NODE_WORD
       | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) xy_ctl
@@ -1043,6 +1045,12 @@ keyword_node: SEP POLY_WORD REST_TEXT* NL
             | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) keyword_node
 GAIN_KEY.6: /[A-Za-z_][A-Za-z0-9_]*(?=[ \t]*=)/
 POLY_WORD.4: /poly(?![^ \t\r\n;])/i
+e_word_node: SEP E_FORM_WORD REST_TEXT* NL
+           | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) e_word_node
+g_word_node: SEP G_FORM_WORD REST_TEXT* NL
+           | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) g_word_node
+E_FORM_WORD.4: /(?:value|vol)(?![^ \t\r\n;])(?![ \t]*[={'])/i
+G_FORM_WORD.4: /(?:value|cur)(?![^ \t\r\n;])(?![ \t]*[={'])/i
 
 // E ([xyce-ref] §2.3.12 p232–233): the gain form takes no instance parameter (e_unlisted).
 // spec: XY-VCV-001
@@ -1056,6 +1064,7 @@ vcvs: E_NAME node node node node value (NL | eol | second_value | e_unlisted)
     | E_NAME node node table_form table_blank
     | E_NAME node node poly_form poly_field* (nl_unlisted | NL | eol)
     | E_NAME node node keyword_node
+    | E_NAME node node e_word_node
 e_unlisted: SEP INST_KEY REST_TEXT* NL
           | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) e_unlisted
 E_NAME.4: /[Ee]/ _XY_CHAR*
@@ -1073,6 +1082,7 @@ vccs: G_NAME node node node node value g_param* (g_unlisted | NL | eol)
     | G_NAME node node table_form table_blank
     | G_NAME node node poly_form poly_field* (nl_unlisted | NL | eol)
     | G_NAME node node keyword_node
+    | G_NAME node node g_word_node
 g_param: SEP G_PARAM_KW EQ _inst_value
        | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) g_param
 g_unlisted: SEP INST_KEY REST_TEXT* NL

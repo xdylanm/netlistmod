@@ -3,8 +3,12 @@ dialect: xyce
 construct: the generic S switch (two nodes, a model, an optional ON or OFF and CONTROL=)
 manual_ref:
 - '[xyce-ref] §2.3.23 p766 "Generic Switch"'
-status: documented
-validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032); the solver tests that compare it with XyceNF 7.10 come with X-M5 B6.
+status: validated
+validated_on:
+- solver: xyce
+  version: XyceNF Release 7.10.0
+  date: '2026-11-28'
+validation_note: 'Validated on XyceNF Release 7.10.0: the generic S switches on its `CONTROL=` expression, braced, quoted or bare, with each xyce type; its reads stop Xyce as B''s do. Xyce runs `CONTROL` without `=`, `CONTROL=` twice (the last), a state after it and a bare text with blanks (dropping the rest), ignores a trailing field, and crashes at setup on a constant `CONTROL=` other than a `.global_param` (discrepancies.md).'
 grammar:
 - sw_control
 - sw_noeq
@@ -15,4 +19,21 @@ tests:
 - tests/document/test_xyce_switches_document.py::test_control_reads_join_the_expression_scan
 - tests/document/test_xyce_switches_document.py::test_control_reads_into_an_instance
 - tests/document/test_xyce_switches_document.py::test_a_bare_control_and_its_model_resolve
+- tests/solver/test_xyce_switch_probes.py::test_each_form_switches_on_its_control
+- tests/solver/test_xyce_switch_probes.py::test_every_form_takes_the_three_xyce_types
+- tests/solver/test_xyce_switch_probes.py::test_the_type_picks_the_thresholds
+- tests/solver/test_xyce_switch_probes.py::test_a_model_named_on_or_control_is_the_model
+- tests/solver/test_xyce_switch_probes.py::test_a_switch_form_xyce_stops_on_is_refused
+- tests/solver/test_xyce_switch_probes.py::test_a_switch_form_the_library_refuses_runs
+- tests/solver/test_xyce_switch_probes.py::test_a_trailing_field_is_refused_and_xyce_ignores_it
+- tests/solver/test_xyce_switch_probes.py::test_control_twice_is_refused_and_xyce_uses_the_last
+- tests/solver/test_xyce_switch_probes.py::test_a_bare_control_with_blanks_is_refused_and_xyce_drops_the_rest
+- tests/solver/test_xyce_switch_probes.py::test_a_constant_control_is_read_and_xyce_crashes_at_setup
+- tests/solver/test_xyce_switch_probes.py::test_an_edited_switch_runs
+- tests/solver/test_xyce_controlled_probes.py::test_an_unconnected_node_read_stops_xyce
+- tests/solver/test_xyce_controlled_probes.py::test_a_current_xyce_does_not_read_stops_it
+- tests/solver/test_xyce_controlled_probes.py::test_a_device_accessor_stops_xyce
+- tests/solver/test_xyce_solver_corpus.py::test_accept_fixture_runs_in_xyce
+- tests/solver/test_xyce_solver_corpus.py::test_xyce_stops_on_or_runs_each_rejection
+- tests/grammar/xyce/test_xyce_corpus.py::test_accept_files_round_trip_and_tile
 notes: '`ExpressionSwitch` (decision 0032 items 2, 8 and 11): two nodes, the model, `ON` or `OFF`, then `CONTROL` in any case, `=` and the expression, braced, quoted, or bare without blanks (a `Formula` with delimiter `""`, a number included), once and last. Its reads join the expression scan (decision 0032 item 7). Refused: `CONTROL` without `=`, an empty `CONTROL=`, `CONTROL=` twice, before the model, on the four-node form or on W, a state after `CONTROL=`, a bare text with blanks (brace hint) and anything after the expression. A constant `CONTROL=`, which Xyce runs into a crash at setup, is read without a warning (G1 point 43, option a).'

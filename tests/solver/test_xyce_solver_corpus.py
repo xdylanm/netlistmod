@@ -36,6 +36,7 @@ FAMILIES = (
     "directives_basic",
     "sources_basic",
     "transistors_basic",
+    "controlled_basic",
 )
 REJECT_FAMILIES = (
     "structure_rejects",
@@ -44,6 +45,7 @@ REJECT_FAMILIES = (
     "directives_rejects",
     "sources_rejects",
     "transistors_rejects",
+    "controlled_rejects",
 )
 _END = re.compile(rb"^\.end(?![a-z0-9_])", re.IGNORECASE | re.MULTILINE)
 

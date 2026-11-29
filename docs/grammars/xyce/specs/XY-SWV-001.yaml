@@ -2,9 +2,13 @@ id: XY-SWV-001
 dialect: xyce
 construct: S voltage-controlled switch lines (four nodes, a model and an optional ON or OFF)
 manual_ref:
-- '[xyce-ref] §2.3.22 p762–764 "Voltage/Current Controlled Switch"'
-status: documented
-validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032); the solver tests that compare it with XyceNF 7.10 come with X-M5 B6.
+- '[xyce-ref] §2.3.22 p762–765 "Voltage- or Current-controlled Switch"'
+status: validated
+validated_on:
+- solver: xyce
+  version: XyceNF Release 7.10.0
+  date: '2026-11-28'
+validation_note: 'Validated on XyceNF Release 7.10.0: the four-node S switches on `V(c)` against the model''s thresholds, with each of VSWITCH, ISWITCH and SWITCH, each type reading only its own thresholds; Xyce stops on SW and CSW, LEVEL=2, both states and other node counts, runs a state written twice, `ON=v` and a model named by a number, and ignores a trailing field (discrepancies.md).'
 grammar:
 - vswitch
 - _sw_field
@@ -18,4 +22,18 @@ tests:
 - tests/grammar/xyce/test_xyce_switches.py::test_the_other_dialects_keep_their_switch_lines
 - tests/document/test_xyce_switches_document.py::test_every_switch_form_takes_the_three_xyce_types
 - tests/document/test_xyce_switches_document.py::test_another_type_is_a_mismatch_that_stops_xyce
+- tests/solver/test_xyce_switch_probes.py::test_each_form_switches_on_its_control
+- tests/solver/test_xyce_switch_probes.py::test_every_form_takes_the_three_xyce_types
+- tests/solver/test_xyce_switch_probes.py::test_another_type_is_a_mismatch_and_stops_xyce
+- tests/solver/test_xyce_switch_probes.py::test_level_2_stops_xyce
+- tests/solver/test_xyce_switch_probes.py::test_the_type_picks_the_thresholds
+- tests/solver/test_xyce_switch_probes.py::test_a_model_named_on_or_control_is_the_model
+- tests/solver/test_xyce_switch_probes.py::test_a_switch_form_xyce_stops_on_is_refused
+- tests/solver/test_xyce_switch_probes.py::test_a_switch_form_the_library_refuses_runs
+- tests/solver/test_xyce_switch_probes.py::test_a_model_named_by_a_number_is_refused_and_xyce_runs_it
+- tests/solver/test_xyce_switch_probes.py::test_a_trailing_field_is_refused_and_xyce_ignores_it
+- tests/solver/test_xyce_switch_probes.py::test_an_edited_switch_runs
+- tests/solver/test_xyce_solver_corpus.py::test_accept_fixture_runs_in_xyce
+- tests/solver/test_xyce_solver_corpus.py::test_xyce_stops_on_or_runs_each_rejection
+- tests/grammar/xyce/test_xyce_corpus.py::test_accept_files_round_trip_and_tile
 notes: '`VoltageSwitch` (decision 0032 items 8 and 9): four nodes, the model in a fixed place (a model named `on` or `control` is the model; a number or a name with `:` is refused), then `ON` or `OFF` in any case, as a `Flag`. After the two nodes every name is one field, classified by place. Refused: another node count, both states, a state written twice, `ON=v` or `OFF=v` (hint "write `ON` or `OFF`"; Xyce reads it as the bare flag), and any trailing field, since the line takes no instance parameters (Xyce ignores them). The model types are VSWITCH, ISWITCH and SWITCH (Table 2-151 p764); another type, ngspice''s SW and CSW included, is a `MODEL_TYPE_MISMATCH` warning that says Xyce stops.'

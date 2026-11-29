@@ -1,0 +1,6 @@
+reject: TABLE without points
+V1 in 0 2
+R9 in 0 1k
+E1 out 0 TABLE {V(in)} =
+RL out 0 1k
+.END

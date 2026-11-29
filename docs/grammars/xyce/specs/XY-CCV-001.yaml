@@ -3,8 +3,12 @@ dialect: xyce
 construct: H current-controlled voltage source lines (a controlling source and a gain, or POLY)
 manual_ref:
 - '[xyce-ref] §2.3.15 p237 "Current Controlled Voltage Source"'
-status: documented
-validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032); the solver tests that compare it with XyceNF 7.10 come with X-M5 B6.
+status: validated
+validated_on:
+- solver: xyce
+  version: XyceNF Release 7.10.0
+  date: '2026-11-28'
+validation_note: 'Validated on XyceNF Release 7.10.0: H as F (XY-CCC-001), the gain in ohms.'
 grammar:
 - ccvs
 - H_NAME
@@ -12,4 +16,13 @@ tests:
 - tests/grammar/xyce/test_xyce_controlled.py::test_the_gain_forms
 - tests/grammar/xyce/test_xyce_controlled.py::test_the_poly_forms
 - tests/grammar/xyce/test_xyce_controlled.py::test_control_forms_are_refused
+- tests/solver/test_xyce_controlled_probes.py::test_the_gain_forms_run_with_the_gain
+- tests/solver/test_xyce_controlled_probes.py::test_a_bare_expression_gain_is_refused_and_xyce_runs_it_on_f_and_h
+- tests/solver/test_xyce_controlled_probes.py::test_a_field_xyce_ignores_is_refused
+- tests/solver/test_xyce_controlled_probes.py::test_the_poly_forms_run
+- tests/solver/test_xyce_controlled_probes.py::test_a_controlling_source_whose_current_xyce_reads_runs
+- tests/solver/test_xyce_controlled_probes.py::test_any_other_controlling_source_stops_xyce
+- tests/solver/test_xyce_solver_corpus.py::test_accept_fixture_runs_in_xyce
+- tests/solver/test_xyce_solver_corpus.py::test_xyce_stops_on_or_runs_each_rejection
+- tests/grammar/xyce/test_xyce_corpus.py::test_accept_files_round_trip_and_tile
 notes: '`Ccvs` (decision 0032 items 1 and 5): F''s line (XY-CCC-001) on H.'

@@ -1,0 +1,6 @@
+reject: M= after F's gain
+V1 in 0 2
+R9 in 0 1k
+F1 out 0 V1 2 M=3
+RL out 0 1k
+.END

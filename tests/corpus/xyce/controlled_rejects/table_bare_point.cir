@@ -1,0 +1,7 @@
+reject: a bare TABLE point value
+V1 in 0 2
+R9 in 0 1k
+.PARAM k=2
+E1 out 0 TABLE {V(in)} = (0,k) (4,8)
+RL out 0 1k
+.END

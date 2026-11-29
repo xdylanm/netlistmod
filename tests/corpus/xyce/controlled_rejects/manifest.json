@@ -1,0 +1,194 @@
+{
+  "family": "controlled_rejects",
+  "origin": "Authored in this repository for the X-M5 xyce grammar (task B6)",
+  "license": "MIT",
+  "author": "xdylanm",
+  "date": "2026-11-28",
+  "notes": "Each fixture is one E, F, G, H, B, S or W construct the library refuses; line and column are 1-based. 'error' is ParseError or UnsupportedConstruct. 'xyce' is what XyceNF 7.10.0 does with the fixture and an added `.op` (stops, or runs: a discrepancies.md row), checked by tests/solver/test_xyce_solver_corpus.py.",
+  "fixtures": {
+    "b_other_quantity.cir": {
+      "sha256": "b688fbbc1b2b1ab33055e5d8ea7dfd93c1f91d72ff539b5b856d2ef120b7276e",
+      "line": 4,
+      "column": 20,
+      "error": "ParseError",
+      "note": "M is a parameter of I= (XY-BEH-001)",
+      "xyce": "runs"
+    },
+    "b_parameter_first.cir": {
+      "sha256": "ddd28948eee9218a017db18bee9e55de915792883d852ae5b9c652449ca1af28",
+      "line": 4,
+      "column": 10,
+      "error": "ParseError",
+      "note": "the quantity comes first (XY-BEH-001)",
+      "xyce": "runs"
+    },
+    "b_plus_line.cir": {
+      "sha256": "075cf7caaae56fe833d2746ae837eb66faf3360556251599db3af889fc59f6e2",
+      "line": 4,
+      "column": 12,
+      "error": "ParseError",
+      "note": "a braced formula closes on its line (XY-BEH-001)",
+      "xyce": "runs"
+    },
+    "b_two_quantities.cir": {
+      "sha256": "444f7074f98af4b512a0c1eb23de2b9d8a3786a2cdc16600136aa1fc9c96dae1",
+      "line": 4,
+      "column": 16,
+      "error": "ParseError",
+      "note": "one quantity (XY-BEH-001)",
+      "xyce": "stops"
+    },
+    "e_bare_gain.cir": {
+      "sha256": "bc640924bef7c74866b962d0cfd7015c6fbea179b6eadcede6ab21cdfddb06b4",
+      "line": 5,
+      "column": 15,
+      "error": "ParseError",
+      "note": "a bare parameter name as the gain (XY-CTL-001)",
+      "xyce": "runs"
+    },
+    "e_gain_reads.cir": {
+      "sha256": "78ab4a7c5938b8b957b07a01f1c51a977fb0fb599751342dc311551e133b41b9",
+      "line": 4,
+      "column": 18,
+      "error": "ParseError",
+      "note": "write the expression form, `VALUE={...}` (XY-CTL-001)",
+      "xyce": "stops"
+    },
+    "e_poly_net.cir": {
+      "sha256": "a7128942b854d6a59579ff427189c0f3002b1c8422fa764e8e7db8bff8e6787c",
+      "line": 5,
+      "column": 10,
+      "error": "ParseError",
+      "note": "the POLY keyword to Xyce (XY-CTL-001)",
+      "xyce": "stops"
+    },
+    "e_value_blank.cir": {
+      "sha256": "e8dd01954207d77e9a9d362e3732317b6530b9cf0f78ceb50e91a525338cc84d",
+      "line": 4,
+      "column": 18,
+      "error": "ParseError",
+      "note": "a bare expression ends at a blank (XY-NLS-001)",
+      "xyce": "runs"
+    },
+    "e_value_net.cir": {
+      "sha256": "d4839c8616574869b79912dbc550a1a3bd980c57a42911aaeca2bb995a22ab30",
+      "line": 4,
+      "column": 10,
+      "error": "ParseError",
+      "note": "`value` as E's third field is the VALUE keyword to Xyce (XY-CTL-001)",
+      "xyce": "runs"
+    },
+    "e_value_no_equals.cir": {
+      "sha256": "000119a3df05d804f53d6658d631db701400248718e51ba6e965b85bdf4761bf",
+      "line": 4,
+      "column": 10,
+      "error": "ParseError",
+      "note": "`VALUE` needs its `=` (XY-NLS-001)",
+      "xyce": "runs"
+    },
+    "e_value_twice.cir": {
+      "sha256": "e0f58f9f441936b14bff999602a5cdfac1cef06c19d0ca3b8e18ebf38fd8857b",
+      "line": 4,
+      "column": 24,
+      "error": "ParseError",
+      "note": "one expression (XY-NLS-001)",
+      "xyce": "runs"
+    },
+    "f_after_gain.cir": {
+      "sha256": "8185f8fa8bc88d7fa782ea9214df2f0f8af929e00822646ca23a143fde13dc73",
+      "line": 4,
+      "column": 15,
+      "error": "ParseError",
+      "note": "F and H take nothing after the gain (XY-CCC-001)",
+      "xyce": "runs"
+    },
+    "g_smoothbsrc.cir": {
+      "sha256": "d04341dc813c6f98f281796532c9a966808957fde691a1486ba3d7acc44415cf",
+      "line": 4,
+      "column": 27,
+      "error": "ParseError",
+      "note": "G's list is M (XY-VCC-001)",
+      "xyce": "runs"
+    },
+    "poly_braced_coefficient.cir": {
+      "sha256": "91e8149312c5ff8c9e5f072aa9f274aecf1a81ddb1c6a79130a69a5a8ce2d933",
+      "line": 4,
+      "column": 25,
+      "error": "ParseError",
+      "note": "a coefficient is a number (XY-PLY-001)",
+      "xyce": "stops"
+    },
+    "poly_zero.cir": {
+      "sha256": "eda30bb642011f283cf07c350a12eaaba91e60f4e02c56292e1f608eacf23b04",
+      "line": 4,
+      "column": 15,
+      "error": "ParseError",
+      "note": "the dimension is at least 1 (XY-PLY-001)",
+      "xyce": "runs"
+    },
+    "s_both_states.cir": {
+      "sha256": "d405ff4fe9af270ea0669ba252a35779ff37c282e6e12398039a52149352e958",
+      "line": 4,
+      "column": 22,
+      "error": "ParseError",
+      "note": "either ON or OFF (XY-SWV-001)",
+      "xyce": "stops"
+    },
+    "s_control_twice.cir": {
+      "sha256": "ea6c11d142049363d5d4e4a6c7547c06558eb290397246b08edfa03c63e2971b",
+      "line": 4,
+      "column": 30,
+      "error": "ParseError",
+      "note": "one CONTROL= (XY-SWG-001)",
+      "xyce": "runs"
+    },
+    "s_on_equals.cir": {
+      "sha256": "9f60c90924af9844404a0a6787e0a57ad57a55f42b87da896fa0f818c883f9e6",
+      "line": 4,
+      "column": 19,
+      "error": "ParseError",
+      "note": "write `ON` or `OFF` (XY-SWV-001)",
+      "xyce": "runs"
+    },
+    "s_state_after_control.cir": {
+      "sha256": "dac54db093e6d92149beeb1368e99b1ec2e68253072fc2c49e62d2842871e8f6",
+      "line": 4,
+      "column": 30,
+      "error": "ParseError",
+      "note": "the state comes before CONTROL= (XY-SWG-001)",
+      "xyce": "runs"
+    },
+    "s_trailing.cir": {
+      "sha256": "f79a4f10bbb1e63d907f57fe945aa0aa5f972213db94bea74296bed783232290",
+      "line": 4,
+      "column": 19,
+      "error": "ParseError",
+      "note": "no instance parameters (XY-SWV-001)",
+      "xyce": "runs"
+    },
+    "table_bare_point.cir": {
+      "sha256": "07956447b5981757fd333c9a3d60de9fb8c9acc0e80e92bfd1ec4e9557a1b2df",
+      "line": 5,
+      "column": 29,
+      "error": "ParseError",
+      "note": "a point value is a number, {...} or '...' (XY-TBL-001)",
+      "xyce": "runs"
+    },
+    "table_zero_pairs.cir": {
+      "sha256": "c150ee6a9666a4617091dd23927facc819a0899693d791a934d9d618ab0c100b",
+      "line": 4,
+      "column": 25,
+      "error": "ParseError",
+      "note": "at least one (x,y) pair (XY-TBL-001)",
+      "xyce": "stops"
+    },
+    "w_control.cir": {
+      "sha256": "9fcb0328134cc3f78b3fe3846bee4347a227fbcec12d2d9a4230b01d0cfacda6",
+      "line": 4,
+      "column": 17,
+      "error": "ParseError",
+      "note": "CONTROL= is the generic S's (XY-SWC-001)",
+      "xyce": "stops"
+    }
+  }
+}

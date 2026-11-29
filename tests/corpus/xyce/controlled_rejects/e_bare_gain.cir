@@ -1,0 +1,7 @@
+reject: a bare parameter name as E's gain
+V1 in 0 2
+R9 in 0 1k
+.PARAM k=2
+E1 out 0 in 0 k
+RL out 0 1k
+.END
