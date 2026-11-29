@@ -129,6 +129,18 @@ _FIRST_PARAM_WINS: dict[Dialect, bool] = {
 }
 # Whether formulas may call user-defined functions, so a call is a reference (xyce's `.FUNC`).
 _USER_FUNCTIONS: dict[Dialect, bool] = {Dialect.NGSPICE: False, Dialect.LTSPICE: False, _XYCE: True}
+# Whether a function body's `V()` and `I()` are read where the body stands: Xyce resolves them at
+# each call, in the caller's scope, so its bodies give no node or source reads (decision 0032 item
+# 7; xyce scoping.md S8).
+_BODY_READS: dict[Dialect, bool] = {Dialect.NGSPICE: True, Dialect.LTSPICE: True, _XYCE: False}
+# Whether an expression's read of an automatic global (`$G...`) resolves with nothing connected to
+# it: Xyce stops on such a read, so on xyce it resolves only when an element or a `.global`
+# connects the node (decision 0032 item 7).
+_GLOBAL_READS_RESOLVE: dict[Dialect, bool] = {
+    Dialect.NGSPICE: True,
+    Dialect.LTSPICE: True,
+    _XYCE: False,
+}
 
 # The swept name of `.dc TEMP ...` is the temperature, not an element (§11.3.2).
 _DC_TEMPERATURE = "temp"
@@ -936,13 +948,17 @@ def _formula_references(
                     )
                 continue
             if token.kind in ("node", "source"):
+                if not _BODY_READS[scope.dialect] and _is_function_body(owner, formula):
+                    continue  # read at each call, in the caller's scope
                 # What the expression reads (decision 0016 item 6): a net, or an element.
                 start = text_start + token.start
                 read = Span(start, start + len(token.text))
                 if token.kind == "source":
                     references.append(_element_reference(scope, owner, token.text, read))
                 else:
-                    references.append(_node_reference(scope, owner, token.text, read))
+                    references.append(
+                        _node_reference(scope, owner, token.text, read, expression=True)
+                    )
                 continue
             if token.kind not in ("parameter", "reserved"):
                 continue
@@ -985,31 +1001,53 @@ def _is_schedule(owner: object, formula: Formula, name: str) -> bool:
     )
 
 
-def _node_reference(scope: Scope, owner: TopLevelItem, name: str, span: Span) -> Reference:
+def _node_reference(
+    scope: Scope, owner: TopLevelItem, name: str, span: Span, *, expression: bool = False
+) -> Reference:
     """A net an expression reads: resolved when ground, global, a port or an element's node in
     the scope; the target is the first node or port that names it."""
-    return Reference("node", name, span, scope.path, owner, _net_node(scope, name))
+    return Reference("node", name, span, scope.path, owner, _net_node(scope, name, expression))
 
 
-def _net_node(scope: Scope, name: str) -> object | None:
+def _net_node(scope: Scope, name: str, expression: bool = False) -> object | None:
     dialect = scope.dialect
     grounds = scope_replaces_ground(scope)
-    if is_ground(name, dialect, replace_ground=grounds) or is_automatic_global(name, dialect):
+    if is_ground(name, dialect, replace_ground=grounds):
+        return name
+    automatic = is_automatic_global(name, dialect)
+    if automatic and (_GLOBAL_READS_RESOLVE[dialect] or not expression):
         return name
     key = net_name(name, dialect, replace_ground=grounds)
-    nodes = [*(scope.definition.ports if scope.definition is not None else ())]
-    for line in scope.lines:
-        if isinstance(line.item, Component):
-            nodes.extend(line.item.nodes)
     root = scope
     while root.parent is not None:
         root = root.parent
+    # A global is one net everywhere, so any scope's element connects it.
+    searched = _all_scopes(root) if automatic else (scope,)
+    nodes = [*(scope.definition.ports if scope.definition is not None else ())]
+    for candidate in searched:
+        for line in candidate.lines:
+            if isinstance(line.item, Component):
+                nodes.extend(line.item.nodes)
     for line in root.lines:
         if isinstance(line.item, GlobalDirective):
             nodes.extend(line.item.nodes)
     return next(
         (node for node in nodes if net_name(node.name, dialect, replace_ground=grounds) == key),
         None,
+    )
+
+
+def _all_scopes(scope: Scope) -> Iterator[Scope]:
+    """``scope`` and every definition nested in it."""
+    yield scope
+    for child in scope.children:
+        yield from _all_scopes(child)
+
+
+def _is_function_body(owner: object, formula: Formula) -> bool:
+    """Whether ``formula`` is the body of a function that ``owner`` defines."""
+    return any(
+        formula is function.body for function in walk_nodes(owner, FunctionDefinition, bodies=False)
     )
 
 

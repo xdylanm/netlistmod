@@ -11,14 +11,14 @@ L, K, D, V and I (their DC and AC parts) and X
 [decision 0031](../../decisions/0031-xyce-transistors.md); validated on XyceNF 7.10.0 by
 `tests/solver/test_xyce_transistor_probes.py` and `tests/solver/test_xyce_transistor_model_probes.py`, X-M4 B5), and X-M5 the dependent sources E, F, G and H
 (`XY-CTL-001`, `XY-VCV-001`, `XY-VCC-001`, `XY-CCC-001`, `XY-CCV-001`, `XY-NLS-001`, `XY-TBL-001`,
-`XY-PLY-001`; [decision 0032](../../decisions/0032-xyce-controlled-sources-and-switches.md)). Every other letter is `planned`, and a line that starts with one
+`XY-PLY-001`) and the behavioural source B (`XY-BEH-001`; [decision 0032](../../decisions/0032-xyce-controlled-sources-and-switches.md)). Every other letter is `planned`, and a line that starts with one
 raises `UnsupportedConstruct` ("not yet supported on Xyce", with the milestone). The Milestone column is the milestone of the [xyce plan](../../design/xyce-plan.md)
 section 8 that adds the letter; Phase is 1 for the X-M1 letters and 2 for the rest, P included. The table is
 checked against [`xyce-devices.json`](../../../src/netlistmod/grammar/xyce-devices.json).
 
 | Letter | Status | Phase | Milestone |
 |---|---|---:|---|
-| B | planned | 2 | X-M5 |
+| B | supported | 2 | X-M5 |
 | C | supported | 1 | X-M1 |
 | D | supported | 1 | X-M1 |
 | E | supported | 2 | X-M5 |

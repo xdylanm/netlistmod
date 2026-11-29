@@ -55,7 +55,7 @@ X-M5 makes the hidden xyce dialect read E, F, G, H, B, S and W, which it refuses
 
 - [x] **B1 — Decision record** for the G1 decisions.
 - [x] **B2 — E, F, G and H** in `xyce.lark` and the controlled-source rules.
-- [ ] **B3 — B and the expression scan.**
+- [x] **B3 — B and the expression scan.**
 - [ ] **B4 — S and W,** with the switch model types.
 - [ ] **B5 — The document and edit layers:** the section 8.1 sites, `_CONTROL_RUNS[_XYCE]`, the expression and model edits.
 - [ ] **B6 — Evidence:** spec entries, corpus files with manifests, solver tests, discrepancy rows, `devices.md` and `xyce-devices.json`, the README status table, the X-M8 checklist.
@@ -190,3 +190,4 @@ Probes: `scratchpad/xm5-a3` (about 160).
 - 2026-11-28: G1: the maintainer decided the 14 questions one by one (section 5.1); the rest as recommended.
 - 2026-11-28: B1 done: [decision 0032](../decisions/0032-xyce-controlled-sources-and-switches.md).
 - 2026-11-28: B2 done: E, F, G and H on xyce (`XY-CTL-001`, `XY-VCV-001`, `XY-VCC-001`, `XY-CCC-001`, `XY-CCV-001`, `XY-NLS-001`, `XY-TBL-001`, `XY-PLY-001`, documented until B6); `_CONTROL_RUNS[_XYCE]` is the shared predicate. For B5/B6: `set_param` on F and H (`M=` refused on xyce), `set_poly_coefficients` numbers only, TABLE point edits without the number check; rows for a bare gain name (`refuses/runs`), tight TABLE pairs `(0,0)(2,10)` (read, Xyce runs them), the spec titles against the manual's PDF.
+- 2026-11-28: B3 done: B and the expression scan on xyce (`XY-BEH-001`, `XY-FML-002` for the scan-only `POLY(n)` and inline TABLE atoms, documented until B6; `XY-FML-001` stays validated); the read findings of decision 0032 item 7 by per-dialect tables (`_XYCE_READS`, `_ACCESSOR_STOPS`, `_BODY_READS`, `_GLOBAL_READS_RESOLVE`). B's nested braces and `"..."` in a bare expression are B-only terminals. For B4: S's `CONTROL=` joins the scan through its `expression` with no further change. For B5/B6: `set_expression` verification of a bare text with a blank, `set_value` on B; rows, corpus and solver tests; the B and POLY section titles against the manual's PDF.

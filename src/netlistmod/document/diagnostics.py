@@ -19,6 +19,7 @@ from netlistmod.document.index import (
     Scope,
     _lookup,
     _model_level,
+    _path_element,
     definition_scope,
     model_binning,
     model_set,
@@ -194,6 +195,18 @@ _ENDS_NAME_RULE: dict[Dialect, str] = {
     Dialect.LTSPICE: f"{_SOLVER[Dialect.LTSPICE]} does not check the name",
     _XYCE: f"{_SOLVER[_XYCE]} does not check the name",
 }
+# Whether an expression's reads of nodes and sources are judged as Xyce reads them (decision 0032
+# item 7): a read that resolves to nothing stops Xyce, a path into an instance is classified as
+# an `.IC` condition's is, and an `I()` read of an element whose current Xyce does not read is a
+# `CONTROL_SOURCE_MISMATCH`. ngspice and LTspice keep decision 0016 item 6's findings.
+_XYCE_READS: dict[Dialect, bool] = {Dialect.NGSPICE: False, Dialect.LTSPICE: False, _XYCE: True}
+# Whether a device accessor in an expression (`R1:R`, `rm:rsh`) stops the solver, which reads
+# accessors only on `.PRINT` and `.MEASURE` lines (decision 0032 item 7; [xyce-ref] §2.2.2 p172).
+_ACCESSOR_STOPS: dict[Dialect, bool] = {
+    Dialect.NGSPICE: False,
+    Dialect.LTSPICE: False,
+    _XYCE: True,
+}
 # Whether a numeric value is checked against the dialect's number rules (ngspice only).
 _VALUE_CHECKS: dict[Dialect, bool] = {Dialect.NGSPICE: True, Dialect.LTSPICE: False, _XYCE: False}
 # What a repeated `.param`, `.model`, `.subckt` or (xyce) function in one scope stops the solver.
@@ -334,6 +347,31 @@ def _reference_findings(
     scope = index.scope(reference.scope)
     if reference in index.condition_nodes:
         return _condition_findings(index, scope, reference)
+    read = (
+        _XYCE_READS[index.dialect]
+        and reference.kind in ("node", "element")
+        and _is_formula_read(reference)
+    )
+    if read:
+        judged = _read_findings(index, scope, reference)
+        if judged is not None:
+            return judged
+    if (
+        _ACCESSOR_STOPS[index.dialect]
+        and reference.kind == "param"
+        and reference.target is None
+        and ":" in reference.name
+        and reference not in index.sweep_targets
+    ):
+        return [
+            (
+                DiagnosticCode.UNRESOLVED_PARAM,
+                "warning",
+                f"`{reference.name}` reads a device parameter, which Xyce reads only on `.PRINT` "
+                "and `.MEASURE` lines; it stops on it here (Xyce reference manual §2.2.2 p172)",
+                reference.span,
+            )
+        ]
     if reference.target is None and reference.kind in _UNRESOLVED:
         code, noun = _UNRESOLVED[reference.kind]
         sweep = index.sweep_targets.get(reference)
@@ -343,7 +381,7 @@ def _reference_findings(
         where = ", ".join(candidate.describe() for candidate in searched)
         message = f"{noun} `{reference.name}` is not defined (searched: {where})"
         severity: Severity = "warning"
-        into = _into_instance(index, scope, reference) if sweep is None else None
+        into = _into_instance(index, scope, reference) if sweep is None and not read else None
         if sweep is not None and sweep.device:
             # The device is found, so an include changes nothing: Xyce stops on the path.
             head, _, device = reference.name.rpartition(":")
@@ -370,8 +408,9 @@ def _reference_findings(
                 "is not read"
             )
         message += _model_place_note(index, scope, reference)
-        if severity == "warning" and (sweep is not None or reference.kind == "data"):
-            # Observed (X-M2 B5 probes): an undefined sweep target or table stops Xyce 7.10.
+        if severity == "warning" and (sweep is not None or reference.kind == "data" or read):
+            # Observed (X-M2 B5 probes): an undefined sweep target or table stops Xyce 7.10, and
+            # so does an expression's read of an undefined node or source (decision 0032 item 7).
             message += f"; {_SOLVER[index.dialect]} stops on it"
         if sweep is not None and sweep.device:
             message += f"; write `{reference.name}:<param>`"
@@ -736,6 +775,115 @@ def _into_instance(index: Index, scope: Scope, reference: Reference) -> str | No
         head = parts[1]
     instance = next(iter(scope.elements.get(scope.fold(head), ())), None)
     return head if isinstance(instance, SubcktInstance) else None
+
+
+def _is_formula_read(reference: Reference) -> bool:
+    """Whether a reference stands inside one of its owner's formulas: an expression's read, not
+    a controlling source or a condition's node."""
+    return any(
+        formula.span.start <= reference.span.start < formula.span.end
+        for formula in walk_nodes(reference.owner, Formula, bodies=False)
+    )
+
+
+def _read_findings(index: Index, scope: Scope, reference: Reference) -> list[Finding] | None:
+    """What Xyce does with an expression's read of a node or a source (decision 0032 item 7), or
+    ``None`` when the read is reported as any unresolved reference is, with Xyce's stop.
+
+    - A path into an instance is classified as an `.IC` condition's node is: an internal node
+      is `NODE_INTO_INSTANCE`, a warning (info in an included definition); a port, a global or a
+      missing node `UNRESOLVED_NODE`, a warning, since Xyce stops on it.
+    - ``I(X1:Vq)`` is checked through the instances; it stays unresolved (§7.8), as info when
+      the device is found, and a device Xyce reads no current of is `CONTROL_SOURCE_MISMATCH`.
+    - ``I()`` of an element outside the shared table (``_xyce_reads_current``) is
+      `CONTROL_SOURCE_MISMATCH`, a warning.
+    """
+    solver = _SOLVER[index.dialect]
+    name = reference.name
+    target = reference.target
+    if reference.kind == "node":
+        if target is not None:
+            return []
+        instance = _into_instance(index, scope, reference)
+        if instance is None:
+            return None
+        rule = _INSTANCE_NODES[index.dialect]
+        assert rule is not None  # xyce reads paths into instances
+        reading = _reading_of_instance_node(index, scope, name, rule)
+        if reading == "joined":
+            return [
+                (
+                    DiagnosticCode.NODE_INTO_INSTANCE,
+                    "warning",
+                    f"node `{name}` names an instance; {solver} reads that node inside the "
+                    f"instance{rule.cited}, and the library does not resolve it",
+                    reference.span,
+                )
+            ]
+        if reading == "unknown":
+            return [
+                (
+                    DiagnosticCode.NODE_INTO_INSTANCE,
+                    "info",
+                    f"node `{name}` names an instance; {solver} reads that node inside the "
+                    "instance if the included definition has it as an internal node, and the "
+                    "library does not resolve it",
+                    reference.span,
+                )
+            ]
+        return [
+            (
+                DiagnosticCode.UNRESOLVED_NODE,
+                "warning",
+                f"node `{name}` names instance `{instance}`, but none of its internal nodes (a "
+                f"port, a global or a missing node); {solver} reads only an internal node "
+                "through an instance in an expression, and stops on it",
+                reference.span,
+            )
+        ]
+    findings: list[Finding] = []
+    if target is None:
+        instance = _into_instance(index, scope, reference)
+        if instance is None:
+            return None
+        target, included = _path_element(scope, name)
+        if target is None:
+            if included:
+                message = (
+                    f"source `{name}` names an element inside instance `{instance}`, whose "
+                    "definition may be in an `.include` or `.lib` file, which is not read"
+                )
+                return [(DiagnosticCode.UNRESOLVED_ELEMENT, "info", message, reference.span)]
+            message = (
+                f"source `{name}` names no element inside instance `{instance}`; {solver} "
+                "stops on it"
+            )
+            return [(DiagnosticCode.UNRESOLVED_ELEMENT, "warning", message, reference.span)]
+        findings.append(
+            (
+                DiagnosticCode.UNRESOLVED_ELEMENT,
+                "info",
+                f"source `{name}` names `{target.designator}` inside instance `{instance}`, "
+                f"which {solver} reads and the library does not resolve",
+                reference.span,
+            )
+        )
+    if (
+        isinstance(target, Component)
+        and not isinstance(target, VoltageSource)
+        and not _CONTROL_RUNS[index.dialect](target)
+    ):
+        findings.append(
+            (
+                DiagnosticCode.CONTROL_SOURCE_MISMATCH,
+                "warning",
+                f"`I({name})` reads the current through {element_phrase(target)}, but "
+                f"{solver} reads in an expression only the current through a V, E, H or L or a "
+                'B with `V=`, and stops on it ("Illegal use of lead current")',
+                reference.span,
+            )
+        )
+    return findings
 
 
 def _is_expression_read(reference: Reference) -> bool:

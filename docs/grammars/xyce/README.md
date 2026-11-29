@@ -198,7 +198,8 @@ X-M4 ([decision 0031](../../decisions/0031-xyce-transistors.md)) reads the trans
   rows of [discrepancies.md](./discrepancies.md).
 
 X-M5 ([decision 0032](../../decisions/0032-xyce-controlled-sources-and-switches.md)) reads the
-dependent sources E, F, G and H (B2; B, S and W follow in B3 and B4):
+dependent sources E, F, G and H (B2) and the behavioural source B with the expression scan
+(B3; S and W follow in B4):
 
 - **The shape** (`XY-CTL-001`, `XY-VCV-001`, `XY-VCC-001`, `XY-CCC-001`, `XY-CCV-001`): E and G
   write the output pair, the control pair and the gain; F and H the output pair, a controlling
@@ -214,6 +215,17 @@ dependent sources E, F, G and H (B2; B, S and W follow in B3 and B4):
 - **Instance parameters** are closed lists: none on linear E, F, H, TABLE and POLY; `M` on G;
   RCCONST and SMOOTHBSRC on E's expression forms. A name outside the list, or written twice, is a
   `ParseError`.
+- **B** (`XY-BEH-001`): two nodes, `V=` or `I=` and an expression, braced (one level of nested
+  braces, for the manual's inline `TABLE`), quoted, or bare without blanks (a `"..."` inside
+  parentheses allowed, for `tablefile("f")`), then M (on `I=`), RCCONST and SMOOTHBSRC (on `V=`)
+  and TEMP. LTspice's `R=` and `P=`, `VALUE=`, no quantity, a second quantity, a parameter before
+  the quantity or of the other quantity, and a bare text with blanks are refused.
+- **The expression scan** (`XY-FML-002`; decision 0032 item 7): `POLY(n)` inside braces and the
+  inline `TABLE {expr} = (x,y) ...` are scan-only atoms. An unresolved `V()` or `I()` read says
+  Xyce stops on it, and a `$G` read resolves only when something connects it; a path into an
+  instance is classified as an `.IC` condition's node is; an `I()` of an element outside the
+  shared current table is a `CONTROL_SOURCE_MISMATCH`; a device accessor (`R1:R`) is an
+  `UNRESOLVED_PARAM` warning; a `.FUNC` body gives no reads.
 
 Every other line is refused (`XY-UNS-001`): an element line of another letter is
 `UnsupportedConstruct`, naming the milestone of its letter ([devices.md](./devices.md)); A and N, not Xyce letters, are a
@@ -253,7 +265,7 @@ express or check the form). Its sections sort the rows by what the library does 
   resolves to the first definition, and two `.OPTIONS OUTPUT` lines both apply.
 - **The manual is silent or imprecise** (`imprecise`): the readings that rest on Xyce alone.
 
-The rest is planned by milestone in the xyce plan, section 8: B, S and W (X-M5 B3 and B4) and the
+The rest is planned by milestone in the xyce plan, section 8: S and W (X-M5 B4) and the
 remaining devices.
 The records of X-M1, X-M2, X-M2.1, X-M3 and X-M4 are
 [archive/xyce/xm1-tasks.md](../../design/archive/xyce/xm1-tasks.md),
@@ -277,6 +289,7 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | Entry | Construct | Status | Tests | Validated on |
 |---|---|---|---|---|
 | [XY-ACA-001](./specs/XY-ACA-001.yaml) | .AC small-signal analysis (a sweep, or DATA=) | validated | 5 + 5 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
+| [XY-BEH-001](./specs/XY-BEH-001.yaml) | B behavioural source lines (V= or I= and an expression; M, RCCONST, SMOOTHBSRC, TEMP) | documented | 5 + 0 solver |  |
 | [XY-BJT-001](./specs/XY-BJT-001.yaml) | Q bipolar transistor lines (3 to 5 nodes, area, OFF, IC= and the closed parameter list) | validated | 9 + 18 solver | xyce XyceNF Release 7.10.0 (2026-11-23) |
 | [XY-CCC-001](./specs/XY-CCC-001.yaml) | F current-controlled current source lines (a controlling source and a gain, or POLY) | documented | 5 + 0 solver |  |
 | [XY-CCV-001](./specs/XY-CCV-001.yaml) | H current-controlled voltage source lines (a controlling source and a gain, or POLY) | documented | 3 + 0 solver |  |
@@ -293,6 +306,7 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-ELM-001](./specs/XY-ELM-001.yaml) | element fields (node fields with `:` paths, instance parameters with bare values) | validated | 5 + 4 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-END-001](./specs/XY-END-001.yaml) | required final .END statement | validated | 4 + 4 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-FML-001](./specs/XY-FML-001.yaml) | formula expression syntax for reference scans (formula_xyce.lark) | validated | 6 + 1 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
+| [XY-FML-002](./specs/XY-FML-002.yaml) | the POLY(n) and inline TABLE atoms of the formula scan (formula_xyce.lark) | documented | 4 + 0 solver |  |
 | [XY-FUN-001](./specs/XY-FUN-001.yaml) | .FUNC user-defined functions | validated | 8 + 5 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-GLB-001](./specs/XY-GLB-001.yaml) | .GLOBAL node names | validated | 5 + 1 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-ICN-001](./specs/XY-ICN-001.yaml) | .IC and .DCVOLT initial conditions (V(node)=value or node value pairs) | validated | 9 + 10 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
@@ -342,7 +356,7 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-VCV-001](./specs/XY-VCV-001.yaml) | E voltage-controlled voltage source lines (gain, VALUE=, VOL=, TABLE, POLY) | documented | 4 + 0 solver |  |
 | [XY-XTR-001](./specs/XY-XTR-001.yaml) | shared transistor line shape (Q, M, J, Z), with the model types, binned M models, the node count against the model's LEVEL and the area edits | validated | 31 + 25 solver | xyce XyceNF Release 7.10.0 (2026-11-23) |
 
-65 entries: 50 validated, 6 observed, 0 disputed, 9 documented.
+67 entries: 50 validated, 6 observed, 0 disputed, 11 documented.
 
 ## Lookaround terminals
 
@@ -385,3 +399,5 @@ parse states. The blocks are a `.LIB` definition (B4) and a `.DATA` table (X-M2 
 | `GAIN_KEY.6` | a letter or `_`, then letters, digits and `_`, when blanks and a `=` follow (a lookahead; X-M5 B2) | the gain's place of E, F, G and H | `BARE_FORMULA.5`, `NUMBER.3`, `BRACE_FORMULA.3`, `QUOTE_FORMULA.3` | It outranks `BARE_FORMULA`, which would take the name of `gain=` or `VALUE=` and leave the `=`; it starts with a letter or `_`, so no number or expression, and it is offered only there, where every match is refused. |
 | `E_FORM_KW.4`, `G_FORM_KW.4`, `TABLE_KW.4`, `POLY_WORD.4`, `POLY_KW.5` | `value` or `vol` (E), `value` or `cur` (G), when blanks and a `=`, `{` or `'` follow; `table` when a blank, `;`, `{`, `'` or a line end follows; `poly` when a blank, `;` or a line end follows; `poly` and blanks when a `(` follows (lookaheads; X-M5 B2) | the third field of E and G (`POLY_KW` also F's and H's) | `NODE_WORD.2`, `INST_KEY.3`; at their priority each other | They outrank `NODE_WORD`, and their lookaheads leave `value`, `vol`, `cur`, `table` and `poly` nets when a node follows them (`tablex` and `values` are nets); `INST_KEY` takes `cur=` on E and `table=`, refused. Their words differ, so they never match the same text; `POLY_KW` outranks `POLY_WORD`, so `poly (` is the keyword. E's and G's keywords are offered on their own letters only. |
 | `EV_PARAM_KW.4`, `G_PARAM_KW.4` | `rcconst` or `smoothbsrc` (E's expression forms), `m` (G), in any case, when blanks and a `=` follow (a lookahead; X-M5 B2) | after E's expression; after G's gain or expression | `INST_KEY.3`, `REST_TEXT.2` | They outrank `INST_KEY`, so a listed name is a parameter and any other is `INST_KEY`, refused; the lookahead makes `m` never take the start of `mult=`. |
+| `B_BARE_FORMULA.5` | `BARE_FORMULA`'s expression, whose parentheses may also hold a `"..."` without blanks (X-M5 B3) | B's expression after `V=` or `I=` | `NUMBER.3`, `B_BRACE_FORMULA.4`, `QUOTE_FORMULA.3` | As `BARE_FORMULA`, which is not offered there: its lookahead leaves a number to `NUMBER`, and braces and quotes cannot begin it. `B_BRACE_FORMULA` (a brace with one level of nested braces, no lookaround) is offered there in place of `BRACE_FORMULA`. |
+| `B_QUANTITY_KW.4`, `B_LT_QUANTITY_KW.4`, `B_PARAM_KW.4` | `v` or `i`; `r` or `p`; `m`, `rcconst`, `smoothbsrc` or `temp`; in any case, when blanks and a `=` follow (lookaheads; X-M5 B3) | after B's nodes (the quantities); after B's expression (`B_QUANTITY_KW`, refused, and `B_PARAM_KW`) | `INST_KEY.3`, `REST_TEXT.2` | They outrank `INST_KEY`, so a quantity or a listed name is read and any other `name=` is `INST_KEY`, refused; their words differ, and the lookahead makes `m` never take the start of `mult=` or `v` that of `value=`. |

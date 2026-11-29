@@ -15,6 +15,12 @@
 //
 // Numbers are the expression reader of xyce.lark (XY-NUM-002) without a sign: scale factors, a
 // unit of a, f, h, hz, m, s or v, and the imaginary `j`.
+//
+// Two atoms are read only so that the scan finds the names inside them (decision 0032 items 6 and
+// 7; XY-FML-002): `POLY(n)` ([xyce-ref] §2.2.5.3 p175), its dimension and then a flat list of
+// `V(...)`, `I(...)`, names and signed numbers, separated by blanks; and the inline table of B
+// ([xyce-ref] §2.3.16 p238), `TABLE {expr} = (x,y) ...`. A sign in POLY's list belongs to the
+// number that follows it (SIGNED_NUMBER), so the list ends only where no item follows.
 
 %ignore WS
 
@@ -47,6 +53,22 @@
      | VOLTAGE_OPEN NAME (COMMA NAME)? RPAR     -> voltage
      | CURRENT_OPEN NAME RPAR                   -> current
      | LPAR ternary RPAR
+     | POLY_HEAD poly_item+                     -> poly
+     | TABLE_KW LBRACE ternary RBRACE EQUALS table_pair+ -> inline_table
+
+// spec: XY-FML-002
+?poly_item: VOLTAGE_OPEN NAME (COMMA NAME)? RPAR -> voltage
+          | CURRENT_OPEN NAME RPAR               -> current
+          | IDENT                                -> identifier
+          | NUMBER                               -> number
+          | SIGNED_NUMBER                        -> number
+table_pair: LPAR ternary COMMA ternary RPAR
+POLY_HEAD.4: /poly[ \t]*\([ \t]*[0-9]+[ \t]*\)/i
+SIGNED_NUMBER.4: /[+-](?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?(?:(?:meg|mil|[tgxkmunpf])(?:hz|[afhmsv])?|(?![tgxkmunpf])(?:hz|[afhmsv]))?j?(?![a-z0-9.])/i
+TABLE_KW.4: /table(?=[ \t]*\{)/i
+LBRACE: "{"
+RBRACE: "}"
+EQUALS: "="
 
 // spec: XY-FML-001
 WS: /[ \t]+/
