@@ -110,6 +110,27 @@ def test_w_reads_a_source_inside_an_instance_as_text() -> None:
     assert netlist.topology.connections("W1")[0].net.name == "out"
 
 
+# Probed in X-M5 B5: Xyce 7.10 aborts on each ("refers to unknown solution node").
+@pytest.mark.parametrize(
+    "line", ["F1 out 0 Vx 2", "H1 out 0 Vx 2", "W1 out 0 Vx wm", "F1 out 0 POLY(1) Vx 0 1"]
+)
+def test_an_undefined_controlling_source_stops_xyce(line: str) -> None:
+    assert _findings(_netlist(f"{line}\n.model wm iswitch\n")) == [
+        (
+            DiagnosticCode.UNRESOLVED_ELEMENT,
+            "warning",
+            "element `Vx` is not defined (searched: top level); Xyce 7.10 stops on it",
+        )
+    ]
+
+
+def test_an_undefined_controlling_source_is_unchanged_on_ngspice() -> None:
+    netlist = _netlist("F1 out 0 Vx 2\nW1 out 0 Vx wm\n.model wm csw\n", dialect=Dialect.NGSPICE)
+    assert [message for _, _, message in _findings(netlist)] == [
+        "element `Vx` is not defined (searched: top level)"
+    ] * 2
+
+
 # --- the reads of CONTROL= (decision 0032 items 7 and 11) ------------------------------------
 
 
