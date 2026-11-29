@@ -7,7 +7,7 @@ from typing import Any, NoReturn
 
 from lark import Token
 
-from netlistmod.dialects import _XYCE, Dialect
+from netlistmod.dialects import _XYCE, Dialect, fold_name
 from netlistmod.model._numbers import reads_as_number
 from netlistmod.model._rules_base import _Rules
 from netlistmod.model._tree import (
@@ -391,6 +391,21 @@ class ElementsRules(_Rules):
                 "cannot be a number",
             )
         return model
+
+    def _refuse_repeats(self, params: tuple[ParamAssignment, ...]) -> None:
+        """Refuse an instance parameter written twice: Xyce 7.10 runs the line and silently uses
+        one of the values (the last on R, the first on X; R1 review)."""
+        seen: set[str] = set()
+        for param in params:
+            folded = fold_name(param.name, self._dialect)
+            if folded in seen:
+                raise self._error_at(
+                    param.name_span.start,
+                    f"`{param.name}=` is written twice on this line; "
+                    f"{self._dialect.display_name} silently uses one of the values, so write it "
+                    "once",
+                )
+            seen.add(folded)
 
     def _expression(self, children: list[Any]) -> Formula:
         """An expression written directly in a rule: a delimited formula, or a bare one over

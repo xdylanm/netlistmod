@@ -14,10 +14,11 @@ from typing import Any, Literal, NoReturn
 
 from lark import Token
 
-from netlistmod.dialects import Dialect
+from netlistmod.dialects import _XYCE, Dialect
 from netlistmod.model._numbers import reads_as_number
 from netlistmod.model._rules_controlled import ControlledRules
 from netlistmod.model._tree import (
+    _BARE_FORMULA,
     _comment_spans,
     _Element,
     _Field,
@@ -40,10 +41,43 @@ from netlistmod.model.values import (
 from netlistmod.source import Span
 
 _DELIMITED = frozenset({"BRACE_FORMULA", "QUOTE_FORMULA"})
+# The tokens a form's head may hold as its expression: the delimited ones, and xyce's bare TABLE
+# expression, a number included (decision 0032 item 3).
+_HEAD_EXPRESSIONS = _DELIMITED | {_BARE_FORMULA, "NUMBER"}
 
 _CONTRADICTIONS = (("DB", "MAG"), ("DEG", "RAD"))
 # The most coefficients a form needs to be a polynomial at all, by dialect (decision 0017 item 4).
-_MIN_COEFFICIENTS = {Dialect.NGSPICE: 2, Dialect.LTSPICE: 1}
+_MIN_COEFFICIENTS = {Dialect.NGSPICE: 2, Dialect.LTSPICE: 1, _XYCE: 1}
+# Whether POLY's coefficients are numbers only (xyce, decision 0032 item 4): Xyce stops on a
+# braced or quoted one and reads a bare name or expression, which the library refuses.
+_COEFFICIENT_NUMBERS_ONLY = {Dialect.NGSPICE: False, Dialect.LTSPICE: False, _XYCE: True}
+
+
+@dataclass(frozen=True, slots=True)
+class _TableRule:
+    """How a dialect reads a TABLE form: whether it keeps the expression, whether the points
+    are numbers only, and the fewest points it takes, with the refusal of fewer."""
+
+    expression: bool
+    numbers_only: bool
+    min_points: int = 1
+    too_few: str = ""
+
+
+# ngspice keeps the expression and takes numbers only (decision 0017 item 4); LTspice's `table=`
+# has no expression and stops on one pair; xyce keeps the expression, takes numbers and
+# expressions as point values, and its grammar requires one pair (decision 0032 item 3).
+_TABLE_RULES = {
+    Dialect.NGSPICE: _TableRule(expression=True, numbers_only=True),
+    Dialect.LTSPICE: _TableRule(
+        expression=False,
+        numbers_only=False,
+        min_points=2,
+        too_few="`table=` takes at least two pairs, one flat list of at least four values; "
+        "LTspice stops on one pair",
+    ),
+    _XYCE: _TableRule(expression=True, numbers_only=False),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,6 +147,45 @@ class NonlinearRules(ControlledRules):
             "`TABLE {expression} = ...`",
         )
 
+    # xyce's TABLE (decision 0032 item 3). Only xyce.lark produces these rules.
+
+    def tbl_point(self, children: list[Any]) -> _FnList:
+        inner = children[-1]
+        if isinstance(inner, _FnList):
+            return _FnList(
+                inner.args, inner.end, (*_comment_spans(children), *inner.comments), inner.start
+            )
+        fields = [child for child in children if isinstance(child, _Field)]
+        close = fields[-1].node
+        assert isinstance(close, _RParen)
+        values = tuple(field.node for field in fields[:-1] if isinstance(field.node, Value))
+        comments = tuple(span for field in fields for span in field.comments)
+        opener = next(c for c in children if isinstance(c, Token) and c.type == "LPAR")
+        return _FnList(values, close.span.end, comments, _span(opener).start)
+
+    def tbl_value(self, children: list[Any]) -> _Field:
+        return self._field(children, self._value)
+
+    tbl_next = tbl_value
+
+    def table_blank(self, children: list[Any]) -> NoReturn:
+        rest = _field_token(children)
+        raise self._parse_error(
+            rest,
+            f"`{rest}` after the TABLE expression, where the `=` and the `(x,y)` points follow: "
+            "a bare expression ends at a blank, so write it in braces, `TABLE {...} = (x,y) "
+            "...`; if `table` is a net, give it another name, as Xyce reads it as the keyword "
+            "there",
+        )
+
+    def no_points(self, children: list[Any]) -> NoReturn:
+        equals = next(c for c in children if isinstance(c, Token))
+        raise self._error_at(
+            _span(equals).end,
+            "TABLE takes at least one `(x,y)` pair after its `=`, and Xyce stops on none "
+            "(Xyce reference manual §2.3.12 p233)",
+        )
+
     def poly_field(self, children: list[Any]) -> _Field:
         return self._field(children, lambda token: token)
 
@@ -165,7 +238,7 @@ class NonlinearRules(ControlledRules):
             return _Field(inner.node, (*_comment_spans(children), *inner.comments))
         tokens = _field_tokens(children)
         keyword = tokens[0]
-        expression = next((t for t in tokens[1:] if t.type in _DELIMITED), None)
+        expression = next((t for t in tokens[1:] if t.type in _HEAD_EXPRESSIONS), None)
         dimension = next((t for t in tokens[1:] if t.type == "POLY_DIM"), None)
         end = _span(tokens[-1]).end
         if isinstance(inner, _Field) and isinstance(inner.node, _RParen):
@@ -196,24 +269,19 @@ class NonlinearRules(ControlledRules):
 
     def _expression_of(self, head: _Head) -> Formula:
         assert head.expression is not None
-        value = self._value(head.expression)
-        assert isinstance(value, Formula)
-        return value
+        return self._formula(head.expression)
 
     def _table_fields(self, element: _Element, head: _Head) -> dict[str, Any]:
         table = self._table(element.lists, head, width=2, formats=())
         fields: dict[str, Any] = {"form": "table", "table": table}
-        if self._dialect is Dialect.NGSPICE:
-            if head.expression is not None:
-                fields["expression"] = self._expression_of(head)
+        rule = _TABLE_RULES[self._dialect]
+        if rule.expression and head.expression is not None:
+            fields["expression"] = self._expression_of(head)
+        if rule.numbers_only:
             self._check_numbers(table)
-        elif len(table.points) < 2:
+        if len(table.points) < rule.min_points:
             # LTspice stops with fewer than two pairs ("Pairs of numbers expected").
-            raise self._error_at(
-                table.span.start,
-                "`table=` takes at least two pairs, one flat list of at least four values; "
-                "LTspice stops on one pair",
-            )
+            raise self._error_at(table.span.start, rule.too_few)
         return fields
 
     def _check_numbers(self, table: Table) -> None:
@@ -443,6 +511,17 @@ class NonlinearRules(ControlledRules):
     def _coefficients(self, tokens: list[Token], end: int) -> tuple[Value, ...]:
         values: list[Value] = []
         for token in tokens:
+            if _COEFFICIENT_NUMBERS_ONLY[self._dialect] and token.type != "NUMBER":
+                outcome = (
+                    "Xyce stops on an expression there"
+                    if token.type in _DELIMITED
+                    else "Xyce reads a name there, which the library does not"
+                )
+                raise self._parse_error(
+                    token,
+                    f"`{token}` where a POLY coefficient goes: a coefficient is a number, and "
+                    f"{outcome}; write the number",
+                )
             if token.type == "WORD" and not reads_as_number(str(token)):
                 raise self._parse_error(
                     token,

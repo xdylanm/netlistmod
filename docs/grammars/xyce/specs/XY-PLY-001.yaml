@@ -1,0 +1,18 @@
+id: XY-PLY-001
+dialect: xyce
+construct: POLY(n) on E, F, G and H (control nodes or sources, then numeric coefficients)
+manual_ref:
+- '[xyce-ref] §2.2.5 p174–176 "POLY"'
+status: documented
+validation_note: Read from the manual and the X-M5 stage 1 probes (decision 0032); the solver tests that compare it with XyceNF 7.10 come with X-M5 B6.
+grammar:
+- poly_form
+- poly_field
+- POLY_KW
+- POLY_DIM
+tests:
+- tests/grammar/xyce/test_xyce_controlled.py::test_the_poly_forms
+- tests/grammar/xyce/test_xyce_controlled.py::test_continued_lines_join
+- tests/grammar/xyce/test_xyce_controlled.py::test_poly_forms_are_refused
+- tests/grammar/xyce/test_xyce_controlled.py::test_other_poly_forms_are_refused
+notes: 'Decision 0017 item 3 with decision 0032 item 4: the dimension an integer literal of at least 1 (blanks allowed inside the parentheses); E and G take 2N control nodes, F and H N sources, then at least one coefficient, numbers only. No `(n+,n-)` pair and no comma; no instance parameter.'

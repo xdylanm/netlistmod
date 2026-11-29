@@ -585,21 +585,6 @@ class XyceRules(StatementsRules, XyceSourcesRules):
             self._refuse_repeats(_Element(children).all(ParamAssignment))
         return super().diode(children)
 
-    def _refuse_repeats(self, params: tuple[ParamAssignment, ...]) -> None:
-        """Refuse an instance parameter written twice: Xyce 7.10 runs the line and silently uses
-        one of the values (the last on R, the first on X; R1 review)."""
-        seen: set[str] = set()
-        for param in params:
-            folded = fold_name(param.name, self._dialect)
-            if folded in seen:
-                raise self._error_at(
-                    param.name_span.start,
-                    f"`{param.name}=` is written twice on this line; "
-                    f"{self._dialect.display_name} silently uses one of the values, so write it "
-                    "once",
-                )
-            seen.add(folded)
-
     def late_model(self, children: list[Any]) -> NoReturn:
         name = _field_token(children)
         if reads_as_number(str(name)):
