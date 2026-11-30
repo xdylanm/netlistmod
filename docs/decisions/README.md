@@ -35,3 +35,4 @@ them. Use [the decision record template](TEMPLATE.md).
 - [0030 — xyce transient functions and the P port](0030-xyce-stimulus-and-port.md)
 - [0031 — xyce transistors: Q, M, J, Z, binned models and `REMOVEUNUSED`](0031-xyce-transistors.md)
 - [0032 — xyce controlled and behavioural sources, switches and the expression scan](0032-xyce-controlled-sources-and-switches.md)
+- [0033 — xyce transmission lines and Y-types: T, O, the Y designator (X-D4) and five Y devices](0033-xyce-lines-and-y-types.md)
