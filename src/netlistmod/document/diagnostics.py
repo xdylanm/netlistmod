@@ -360,8 +360,17 @@ def _reference_findings(
         and reference.kind in ("node", "element")
         and _is_formula_read(reference)
     )
-    if read:
-        judged = _read_findings(index, scope, reference)
+    # An F, H or W controlling source written as a path into an instance (`X1:Vq`) is judged as
+    # an `I()` read's path is (X-M5 R1): Xyce stops on a missing element and on one whose current
+    # it does not read.
+    control_path = (
+        _XYCE_READS[index.dialect]
+        and reference.kind == "element"
+        and reference.target is None
+        and _is_control_source(reference)
+    )
+    if read or control_path:
+        judged = _read_findings(index, scope, reference, control=control_path)
         if judged is not None:
             return judged
     if (
@@ -419,8 +428,7 @@ def _reference_findings(
         control = (
             _CONTROL_SOURCE_STOPS[index.dialect]
             and reference.kind == "element"
-            and isinstance(reference.owner, Cccs | Ccvs | CurrentSwitch)
-            and any(reference.span == source.span for source in reference.owner.control)
+            and _is_control_source(reference)
         )
         if severity == "warning" and (
             sweep is not None or reference.kind == "data" or read or control
@@ -803,7 +811,17 @@ def _is_formula_read(reference: Reference) -> bool:
     )
 
 
-def _read_findings(index: Index, scope: Scope, reference: Reference) -> list[Finding] | None:
+def _is_control_source(reference: Reference) -> bool:
+    """Whether a reference is a controlling source of an F, H or W line."""
+    owner = reference.owner
+    return isinstance(owner, Cccs | Ccvs | CurrentSwitch) and any(
+        reference.span == source.span for source in owner.control
+    )
+
+
+def _read_findings(
+    index: Index, scope: Scope, reference: Reference, *, control: bool = False
+) -> list[Finding] | None:
     """What Xyce does with an expression's read of a node or a source (decision 0032 item 7), or
     ``None`` when the read is reported as any unresolved reference is, with Xyce's stop.
 
@@ -814,6 +832,9 @@ def _read_findings(index: Index, scope: Scope, reference: Reference) -> list[Fin
       the device is found, and a device Xyce reads no current of is `CONTROL_SOURCE_MISMATCH`.
     - ``I()`` of an element outside the shared table (``_xyce_reads_current``) is
       `CONTROL_SOURCE_MISMATCH`, a warning.
+    - With ``control``, the reference is an F, H or W controlling source written as a path
+      (X-M5 R1): judged as an ``I()`` path is, and any element found that is not a V gets the
+      controlling-source `CONTROL_SOURCE_MISMATCH` (decision 0015 item 5).
     """
     solver = _SOLVER[index.dialect]
     name = reference.name
@@ -885,6 +906,21 @@ def _read_findings(index: Index, scope: Scope, reference: Reference) -> list[Fin
                 reference.span,
             )
         )
+    if control:
+        if isinstance(target, Component) and not isinstance(target, VoltageSource):
+            owner = reference.owner
+            assert isinstance(owner, Component)
+            findings.append(
+                (
+                    DiagnosticCode.CONTROL_SOURCE_MISMATCH,
+                    "warning",
+                    f"`{owner.designator}` is controlled by `{name}`, {element_phrase(target)}, "
+                    f"but the {_reference_for(owner, index.dialect)} names an independent "
+                    f"voltage source (`V`); {_control_outcome(target, name, index.dialect)}",
+                    reference.span,
+                )
+            )
+        return findings
     if (
         isinstance(target, Component)
         and not isinstance(target, VoltageSource)
