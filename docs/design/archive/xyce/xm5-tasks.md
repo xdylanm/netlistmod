@@ -1,6 +1,6 @@
 # X-M5 task list — xyce controlled and behavioural sources, switches
 
-> **Status:** COMPLETE (2026-11-29) — approved by the maintainer as #37 (merged once CI is green); the outcome is [decision 0032](../../../decisions/0032-xyce-controlled-sources-and-switches.md)
+> **Status:** COMPLETE (2026-11-29) — approved by the maintainer and merged as #37; the outcome is [decision 0032](../../../decisions/0032-xyce-controlled-sources-and-switches.md)
 > **Follows:** [X-M4](./xm4-tasks.md) (merged as #34) and decisions [0026](../../../decisions/0026-the-xyce-dialect.md) to [0031](../../../decisions/0031-xyce-transistors.md). Plan: [xyce-plan.md](../../xyce-plan.md) sections 3, 5, 8 and 8.1. Governed by [architecture.md](../../../architecture.md) (§2, §6, §7, §9.3, §10, §11, §12) and decisions [0015](../../../decisions/0015-controlled-sources.md), [0016](../../../decisions/0016-behavioral-expressions.md) and [0017](../../../decisions/0017-tables-polynomials-and-transfer-functions.md).
 
 ## 1. Scope
