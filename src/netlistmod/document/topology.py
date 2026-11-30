@@ -167,7 +167,10 @@ class TopologyView:
         found = self._index.scope(scope)
         elements = found.elements.get(found.fold(designator))
         if not elements:
-            raise KeyError(f"no element {designator!r} in {found.describe()}")
+            raise KeyError(
+                f"no element {designator!r} in {found.describe()}"
+                f"{found.designator_hint(designator)}"
+            )
         element = elements[0]
         formulas = [formula.span for formula in walk_nodes(element, Formula, bodies=False)]
         reads: list[ExpressionRead] = []
@@ -191,7 +194,10 @@ class TopologyView:
         found = self._index.scope(scope)
         elements = found.elements.get(found.fold(designator))
         if not elements:
-            raise KeyError(f"no element {designator!r} in {found.describe()}")
+            raise KeyError(
+                f"no element {designator!r} in {found.describe()}"
+                f"{found.designator_hint(designator)}"
+            )
         element = elements[0]
         return tuple(
             Connection(element, terminal, node, self._nets[self._key(found, node.name)])

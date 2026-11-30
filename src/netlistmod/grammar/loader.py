@@ -435,6 +435,23 @@ _DOT_COMMAND_HINTS: Final[dict[Dialect, dict[str, str]]] = {
     },
 }
 _DOT_WORD = re.compile(r"\.[^ \t\r\n;]*")
+# The letters whose element lines are named by a type written as the first field (xyce's Y,
+# decision 0033 items 2 and 3), and the types the dialect's grammar reads. A line of such a letter
+# whose first field the parser does not read is refused by the type's own entry in the device
+# matrix (planned for a later milestone), or as not a type of the dialect; the letter's own
+# entry is not used.
+_TYPED_LETTERS: Final[dict[Dialect, dict[str, tuple[str, ...]]]] = {
+    Dialect.NGSPICE: {},
+    Dialect.LTSPICE: {},
+    _XYCE: {"Y": ("YTRANSLINE", "YDELAY", "YLIN", "YACC", "YMEMRISTOR")},
+}
+# What a line of a typed letter whose first field is a name (`Y1`) is in another dialect.
+_TYPED_LETTER_NAMES: Final[dict[Dialect, dict[str, str]]] = {
+    Dialect.NGSPICE: {},
+    Dialect.LTSPICE: {},
+    _XYCE: {"Y": "reads like ngspice's TXL line: on Xyce write T or YTRANSLINE"},
+}
+_FIRST_FIELD = re.compile(r"[^ \t\r\n;]*")
 # Why a comma where the parser stopped is refused, on a dialect whose statements read no comma
 # outside the places its grammar names (`.PARAM` on xyce).
 _COMMA_REASONS: Final[dict[Dialect, str | None]] = {
@@ -650,6 +667,8 @@ def _map_error(
         # unsupported construct.
         if _after_end(error, expected_terminals):
             return ParseError(line, column, source.excerpt(offset), expected, _AFTER_END)
+        if letter in _TYPED_LETTERS[dialect]:
+            return _typed_device_error(source, dialect, offset)
         entry = device_matrix(dialect).get(letter, {})
         if entry.get("status") == "planned":
             construct = (
@@ -677,6 +696,59 @@ def _not_a_dot_command(dialect: Dialect, name: str) -> str:
     reason = f"`{name}` is not an {dialect.display_name} dot-command, or is not allowed here"
     hint = _DOT_COMMAND_HINTS[dialect].get(name.lower())
     return f"{reason}: {hint}" if hint else reason
+
+
+def _typed_device_error(
+    source: SourceText, dialect: Dialect, offset: int
+) -> ParseError | UnsupportedConstruct:
+    """Refuse a line of a typed letter whose first field the grammar does not read as a type
+    (decision 0033 item 3): a type planned for a later milestone is ``UnsupportedConstruct``, by
+    its own entry in the device matrix; any other field is not a type of the dialect."""
+    found = _FIRST_FIELD.match(source.text, offset)
+    field = found.group() if found is not None else ""
+    line, column = source.position(offset)
+    excerpt = source.excerpt(offset)
+    letter = field[:1].upper()
+    entry = device_matrix(dialect).get(field.upper())
+    if len(field) > 1 and entry is not None and entry.get("status") == "planned":
+        construct = (
+            f"{field.upper()} device, not yet supported on {dialect.display_name} "
+            f"(planned for {entry.get('milestone')})"
+        )
+        return UnsupportedConstruct(construct, line, column, excerpt)
+    read = _TYPED_LETTERS[dialect][letter]
+    known = sorted(
+        {*read, *(key for key in device_matrix(dialect) if len(key) > 1 and key[0] == letter)},
+        key=len,
+        reverse=True,
+    )
+    # A known type written with its name in one field, `YDELAY!d1` (Xyce's name for the device
+    # everywhere but its line) or `YDELAY_d1`; any other field gets the general form.
+    prefix = next(
+        (
+            kind
+            for kind in known
+            if len(field) > len(kind) + 1
+            and field.upper().startswith(kind)
+            and field[len(kind)] in "!_"
+        ),
+        None,
+    )
+    two_fields = (
+        f"`{field[: len(prefix)]} {field[len(prefix) + 1 :]}`"
+        if prefix is not None
+        else f"`{read[1]} d1`"
+    )
+    reason = (
+        f"`{field}` is not an {dialect.display_name} {letter} device type: a {letter} line "
+        f"writes the type and the name as two fields ({two_fields}); the types read are "
+        f"{', '.join(read[:-1])} and {read[-1]}"
+    )
+    if prefix is not None and field[len(prefix)] == "!":
+        reason += f"; `{field}` names the device everywhere but on its own line"
+    elif len(field) > 1 and not field[1].isalpha():
+        reason += f"; `{field} ...` {_TYPED_LETTER_NAMES[dialect][letter]}"
+    return ParseError(line, column, excerpt, (), reason)
 
 
 def _comma_after_params(source: SourceText, offset: int, error: UnexpectedToken) -> bool:

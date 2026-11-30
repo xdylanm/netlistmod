@@ -10,7 +10,7 @@
 // The element lines of B5 are R, C, L, K, V and I (DC and AC parts), D and X; X-M3 adds P and the
 // transient functions (decision 0030), X-M4 the transistors Q, M, J and Z (decision 0031), X-M5
 // the dependent sources E, F, G and H, the behavioural source B and the switches S and W
-// (decision 0032), X-M6 the transmission lines T and O (decision 0033). X-M2
+// (decision 0032), X-M6 the transmission lines T and O and the Y designator (decision 0033). X-M2
 // (decision 0028) reads the directives, and closes the list of dot-commands (B4, decision 0028 item 1): the
 // typed ones, the untyped ones read as UnknownDirective (DOT_NAME), and `.PREPROCESS ADDRESISTORS`;
 // any other dot-command has no terminal, so the parser stops at its first character and the
@@ -115,6 +115,7 @@ first_line: TITLE_TEXT LINE_END             -> implicit_title
                | cswitch
                | lossless_line
                | lossy_line
+               | y_planned
                | xy_ic_stmt
                | xy_nodeset_stmt
                | stray_enddata
@@ -1305,3 +1306,29 @@ lossy_line: O_NAME node node node node model (NL | eol | line_extra)
 line_extra: SEP (INST_KEY | WORD | NUMBER | BRACE_FORMULA | QUOTE_FORMULA) REST_TEXT* NL
           | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) line_extra
 O_NAME.4: /[Oo]/ _XY_CHAR*
+
+// ---------------------------------------------------------------------------------------------
+// The Y designator (X-M6 B3; decision 0033 items 2 and 3, decision X-D4; [xyce-ref] Table 2-35
+// p178, §2.3.29 p780). A Y line is the type, then the name, as two fields: the type is one of the
+// closed list YTRANSLINE, YDELAY, YLIN, YACC and YMEMRISTOR, in any case, a terminal of its own
+// that ends where its field ends (a lookahead, so `YDELAY2` and `YDELAY!d1` are no type); then
+// the usual gap, blanks, tabs, `+` lines and comments; then the name, any WORD (y_name). The
+// transformer joins the two as the designator `Y<type>!<name>`, the type and the name as written,
+// with one span from the type's first character to the name's last. Any other first field of a Y
+// line matches no terminal, so the parser stops at its `Y`: the loader refuses it as not an Xyce Y
+// device type, or, for a type X-M7 decides (xyce-devices.json), as UnsupportedConstruct.
+// y_planned stands for the five devices until X-M6 B4 gives each its body: the rest of the line
+// is read only so that the transformer can refuse the device, planned for X-M6, by its
+// designator.
+// spec: XY-YDS-001
+y_planned: _y_type y_name y_rest* (NL | eol)
+_y_type: Y_TRANSLINE | Y_DELAY | Y_LIN | Y_ACC | Y_MEMRISTOR
+y_name: SEP WORD
+      | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) y_name
+y_rest: SEP REST_TEXT
+      | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) y_rest
+Y_TRANSLINE.4: /ytransline(?![^ \t\r\n;])/i
+Y_DELAY.4: /ydelay(?![^ \t\r\n;])/i
+Y_LIN.4: /ylin(?![^ \t\r\n;])/i
+Y_ACC.4: /yacc(?![^ \t\r\n;])/i
+Y_MEMRISTOR.4: /ymemristor(?![^ \t\r\n;])/i

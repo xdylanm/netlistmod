@@ -176,6 +176,18 @@ _PRIMARY_PARAMS: dict[type, str] = {
     PortSource: "dcv0",
 }
 
+# What a caller is told when a designator it passes holds a blank or a tab, which no designator
+# does (decision 0033 item 2, X-D4): on xyce, a Y device's designator is its type and its name
+# joined by `!`, never the two fields as written; `{joined}` is the designator so joined.
+_DESIGNATOR_HINTS: dict[Dialect, str | None] = {
+    Dialect.NGSPICE: None,
+    Dialect.LTSPICE: None,
+    _XYCE: (
+        "a Y device's designator is its type and its name joined by `!`, `{joined}`, not the "
+        "two fields of its line"
+    ),
+}
+
 
 @dataclass(frozen=True, slots=True, eq=False)
 class Reference:
@@ -387,6 +399,14 @@ class Scope:
         yield self
         for child in self._children:
             yield from child.walk()
+
+    def designator_hint(self, designator: str) -> str:
+        """What a ``KeyError`` or ``EditError`` for a designator that names no element adds: on
+        xyce, a designator with a blank gets the ``!`` form of a Y device; otherwise nothing."""
+        hint = _DESIGNATOR_HINTS[self.dialect]
+        if hint is None or not any(blank in designator for blank in " 	"):
+            return ""
+        return "; " + hint.format(joined="!".join(designator.split()))
 
     def describe(self) -> str:
         """A human-readable name for messages: ``top level`` or ``subcircuit `a > b```."""

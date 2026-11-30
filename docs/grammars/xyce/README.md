@@ -258,6 +258,13 @@ lines T and O (B2; the Y devices follow in B3 and B4):
   among them) is refused, as Xyce ignores it; a word as a value is read only as `TRUE` or `FALSE`
   of a logical parameter (LTRA's options, `model/xyce-values.json`); `T`, `F` and other words are
   refused.
+- **The Y designator** (`XY-YDS-001`, B3; decision X-D4): a Y line writes its type and its name as
+  two fields, with blanks, `+` lines or comments between them, and the designator is the two joined
+  by `!` as written, `YDELAY!d1`, with one span over both fields; references and lookups use that
+  form. The type is one of YTRANSLINE, YDELAY, YLIN, YACC and YMEMRISTOR, each refused as planned for
+  X-M6 until B4 reads its body; the types X-M7 decides (power grid, the deprecated digital types,
+  YPDE) are `UnsupportedConstruct` by their own rows in [devices.md](./devices.md); the type and the
+  name in one field (`YDELAY!d1`), and any other type, are a `ParseError`.
 
 Every other line is refused (`XY-UNS-001`): an element line of another letter is
 `UnsupportedConstruct`, naming the milestone of its letter ([devices.md](./devices.md)); A and N, not Xyce letters, are a
@@ -393,8 +400,9 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-VCC-001](./specs/XY-VCC-001.yaml) | G voltage-controlled current source lines (gain, VALUE=, CUR=, TABLE, POLY; M) | validated | 7 + 7 solver | xyce XyceNF Release 7.10.0 (2026-11-28) |
 | [XY-VCV-001](./specs/XY-VCV-001.yaml) | E voltage-controlled voltage source lines (gain, VALUE=, VOL=, TABLE, POLY) | validated | 5 + 7 solver | xyce XyceNF Release 7.10.0 (2026-11-28) |
 | [XY-XTR-001](./specs/XY-XTR-001.yaml) | shared transistor line shape (Q, M, J, Z), with the model types, binned M models, the node count against the model's LEVEL and the area edits | validated | 31 + 25 solver | xyce XyceNF Release 7.10.0 (2026-11-23) |
+| [XY-YDS-001](./specs/XY-YDS-001.yaml) | the Y designator (the type and the name as two fields, joined as `Y<type>!<name>`; the closed list of Y types) | documented | 15 + 0 solver |  |
 
-73 entries: 63 validated, 6 observed, 0 disputed, 4 documented.
+74 entries: 63 validated, 6 observed, 0 disputed, 5 documented.
 
 ## Lookaround terminals
 
@@ -441,3 +449,4 @@ parse states. The blocks are a `.LIB` definition (B4) and a `.DATA` table (X-M2 
 | `CONTROL_KW.4` | `control` in any case, when blanks and a `=`, `{` or `'` follow (a lookahead; X-M5 B4) | after an S or W line's two nodes, wherever a name may stand | `NODE_WORD.2`, `INST_KEY.3`, `BRACE_FORMULA.3`, `QUOTE_FORMULA.3` | It outranks `NODE_WORD` and `INST_KEY`, so `CONTROL=` is the keyword, and its lookahead leaves a model named `control` a name; the expressions start with `{` or `'`. On W and the four-node S it is offered only to be refused. |
 | `B_QUANTITY_KW.4`, `B_LT_QUANTITY_KW.4`, `B_PARAM_KW.4` | `v` or `i`; `r` or `p`; `m`, `rcconst`, `smoothbsrc` or `temp`; in any case, when blanks and a `=` follow (lookaheads; X-M5 B3) | after B's nodes (the quantities); after B's expression (`B_QUANTITY_KW`, refused, and `B_PARAM_KW`) | `INST_KEY.3`, `REST_TEXT.2` | They outrank `INST_KEY`, so a quantity or a listed name is read and any other `name=` is `INST_KEY`, refused; their words differ, and the lookahead makes `m` never take the start of `mult=` or `v` that of `value=`. |
 | `T_PARAM_KW.4`, `T_NOEQ_KW.4` | `z0`, `zo`, `td`, `f` or `nl`, in any case, when blanks and a `=` follow (`T_PARAM_KW`), or when a blank, `;` or a line end follows and no blanks and `=` do (`T_NOEQ_KW`, refused) (lookaheads; X-M6 B2) | after a T line's four nodes and each of its parameters | `INST_KEY.3`, `NODE_WORD.2`, `NUMBER.3`, `BRACE_FORMULA.3`, `QUOTE_FORMULA.3`; at their priority each other | They outrank `INST_KEY` and `NODE_WORD`, so a listed name before `=` is a parameter, any other `name=` is `INST_KEY` (refused), and a listed name without `=` is recognised to be refused with its own message; their lookaheads exclude each other and make `f` never take the start of `fx=` or `td` that of `td2`. `NODE_WORD` there is only a field to refuse (`t_positional`), so a word they outrank is never a node. |
+| `Y_TRANSLINE.4`, `Y_DELAY.4`, `Y_LIN.4`, `Y_ACC.4`, `Y_MEMRISTOR.4` | `ytransline`, `ydelay`, `ylin`, `yacc` or `ymemristor`, in any case, when no character but a blank, a tab, `;` or a line end follows (a negative lookahead; X-M6 B3) | at the start of a statement | the other designator terminals (`R_NAME.4` and the rest), none of which begins with `y` | The lookahead ends the type where its field ends, so `YDELAY2`, `YLINX`, `YDELAY!d1` and `YDELAY_d1` match no terminal: the parser stops at the line's `Y` and the loader refuses the field by the type list (`XY-YDS-001`). The five words differ, and none is a prefix of another followed by a blank. |

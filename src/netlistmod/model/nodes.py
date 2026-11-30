@@ -171,8 +171,13 @@ class Component:
     """Base of every element line; only its subclasses are produced by the parser.
 
     ``span`` is the item span (it tiles the source like every top-level item). The designator,
-    each node and each value have their own spans, which slice back to exactly their text.
-    ``trailing_comments`` holds every end-of-line comment of the element in source order.
+    each node and each value have their own spans, which slice back to exactly their text. One
+    designator is not its slice: on xyce a Y device's line writes its type and its name as two
+    fields, and its designator is the two joined by ``!`` as written (``"YDELAY!d1"`` for
+    ``YDELAY d1``), Xyce's own name for it; ``designator_span`` runs from the type's first
+    character to the name's last, so it slices to the two fields and the gap between them
+    (decision 0033 item 2). ``trailing_comments`` holds every end-of-line comment of the element
+    in source order, those of that gap among them.
     """
 
     designator: str

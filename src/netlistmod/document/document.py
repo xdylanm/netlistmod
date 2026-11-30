@@ -167,7 +167,10 @@ class Netlist:
         found = self._index.scope(scope)
         elements = found.elements.get(found.fold(designator))
         if not elements:
-            raise KeyError(f"no element {designator!r} in {found.describe()}")
+            raise KeyError(
+                f"no element {designator!r} in {found.describe()}"
+                f"{found.designator_hint(designator)}"
+            )
         return elements[0]
 
     def elements(self, *, scope: ScopePath = (), recursive: bool = False) -> tuple[Component, ...]:

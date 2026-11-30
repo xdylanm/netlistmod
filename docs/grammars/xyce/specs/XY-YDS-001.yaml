@@ -1,0 +1,35 @@
+id: XY-YDS-001
+dialect: xyce
+construct: the Y designator (the type and the name as two fields, joined as `Y<type>!<name>`; the closed list of Y types)
+manual_ref:
+- '[xyce-ref] §2.3 p177–178 "Devices"'
+- '[xyce-ref] §2.3.2 p184 "Legal Characters in Node and Device Names"'
+status: documented
+validation_note: Read from the manual and the X-M6 stage 1 probes (decision 0033 items 2, 3 and 11, decision X-D4; xm6-tasks 5.1 points 25 to 45), and the X-M6 B3 probes of the types Xyce reads; the solver tests that compare it with XyceNF 7.10 come with X-M6 B6.
+grammar:
+- y_planned
+- _y_type
+- y_name
+- y_rest
+- Y_TRANSLINE
+- Y_DELAY
+- Y_LIN
+- Y_ACC
+- Y_MEMRISTOR
+tests:
+- tests/grammar/xyce/test_xyce_ydesignator.py::test_a_y_line_joins_its_type_and_its_name
+- tests/grammar/xyce/test_xyce_ydesignator.py::test_a_name_that_is_no_word_is_refused
+- tests/grammar/xyce/test_xyce_ydesignator.py::test_a_y_line_without_a_name_ends_too_early
+- tests/grammar/xyce/test_xyce_ydesignator.py::test_the_type_and_the_name_in_one_field_are_refused
+- tests/grammar/xyce/test_xyce_ydesignator.py::test_any_other_type_is_refused
+- tests/grammar/xyce/test_xyce_ydesignator.py::test_an_ngspice_txl_line_gets_its_hint
+- tests/grammar/xyce/test_xyce_ydesignator.py::test_the_types_x_m7_decides_are_unsupported
+- tests/grammar/xyce/test_xyce_ydesignator.py::test_the_matrix_lists_each_y_type
+- tests/grammar/xyce/test_xyce_ydesignator.py::test_a_syntax_error_later_is_reported_before_a_y_line
+- tests/grammar/xyce/test_xyce_ydesignator.py::test_ngspice_keeps_its_txl_line
+- tests/grammar/xyce/test_xyce_ydesignator.py::test_the_formula_scan_reads_a_y_name
+- tests/grammar/xyce/test_xyce_ydesignator.py::test_a_y_accessor_is_read_and_stops_xyce
+- tests/grammar/xyce/test_xyce_ydesignator.py::test_an_i_read_of_a_y_name_is_an_element_reference
+- tests/grammar/xyce/test_xyce_ydesignator.py::test_a_designator_with_a_blank_names_the_bang_form
+- tests/grammar/xyce/test_xyce_ydesignator.py::test_other_missing_designators_keep_their_message
+notes: 'A Y line writes the type, then the name, as two fields: the type is a terminal of its own for each of YTRANSLINE, YDELAY, YLIN, YACC and YMEMRISTOR, in any case, ending where its field ends; then blanks, tabs, `+` lines and comments; then the name, any WORD (`d:1`, `d(1)` and `TD=` are refused, as Xyce stops on them). The designator is the two as written joined by `!` (`YDELAY d1` is `"YDELAY!d1"`), Xyce''s own name for the device everywhere but its line, and `designator_span` runs from the type''s first character to the name''s last, so it slices to the two fields and the gap (the `Component` docstring); the gap''s comments are the element''s trailing comments. A caller passes only the `!` form, in any case: a designator with a blank or tab is a `KeyError` (`Netlist.element`, `topology.connections`, `topology.expression_reads`) or an `EditError` that names the `!` form. References are written `Y<type>!<name>`, with a path before it (`X1:YDELAY!d1`), and resolve through the index unchanged; `IDENT` in formula_xyce.lark (XY-FML-001) takes `!` when no `=` follows, so `{YDELAY!d1:TD}` is scanned and gets the accessor warning (decision 0032 item 7), and `{a!=b}` stays a comparison. Refused, at the line''s first character: the type and the name in one field (`YDELAY!d1`, `YDELAY_d1`), a ParseError with the hint to write two fields; any other first field (`YFOO`, `YDELAY2`, `Y DELAY d1`), a ParseError "not an Xyce Y device type", and a name such as `Y1` adds that it reads like ngspice''s TXL line; the types X-M7 decides (the power-grid types and their verbose synonyms, the deprecated digital types, YPDE, and YNEURONPOP, YMIL and YMIN by the maintainer''s decision, each probed as read by Xyce 7.10), UnsupportedConstruct planned for X-M7 by their own entries in xyce-devices.json beside the letter''s. Until X-M6 B4 reads their bodies, the five types are UnsupportedConstruct planned for X-M6 (y_planned), naming the joined designator. The uniqueness check keys on the folded designator, so `YDELAY d1` beside `YMEMRISTOR d1` or `R1` beside `YDELAY R1` are distinct (a row, `reads/runs`, `imprecise`, X-M6 B6). ngspice''s Y (`TxlLine`) and LTspice are unchanged.'
