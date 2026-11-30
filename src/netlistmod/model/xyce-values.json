@@ -1,0 +1,18 @@
+{
+  "source": "The parameters of xyce `.MODEL` types whose value need not be a number (decision 0033 item 8, the maintainer at X-M6 G1, points 23, 50 and 51): by model type (folded), the kind of each listed parameter, and the manual's table. `logical`: TRUE or FALSE in any case, read as a name, or a number, a braced or a quoted expression; Xyce 7.10 runs these and stops on any other word, `T` and `F` among them, although the manual writes the logical values T/F. LTRA: the parameters whose unit is \"logical (T/F)\" in the Xyce Reference Guide 7.10 Table 2-150 p760 (X-M6 B2). Every parameter not listed takes a number, a braced or a quoted expression.",
+  "models": {
+    "LTRA": {
+      "reference": "Table 2-150 p760",
+      "logical": [
+        "COMPLEXSTEPCONTROL",
+        "LININTERP",
+        "MIXEDINTERP",
+        "NOSTEPLIMIT",
+        "QUADINTERP",
+        "STEPLIMIT",
+        "TRUNCDONTCUT",
+        "TRUNCNR"
+      ]
+    }
+  }
+}

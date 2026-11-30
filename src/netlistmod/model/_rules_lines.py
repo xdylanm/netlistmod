@@ -7,7 +7,7 @@ from typing import Any, NoReturn
 
 from lark import Token
 
-from netlistmod.dialects import Dialect, fold_name, is_ground_name
+from netlistmod.dialects import _XYCE, Dialect, fold_name, is_ground_name
 from netlistmod.model._numbers import reads_as_number
 from netlistmod.model._rules_elements import ElementsRules
 from netlistmod.model._tree import (
@@ -41,6 +41,81 @@ _IC_VALUES = 4
 _IMPEDANCE = frozenset({"z0", "zo"})
 # The construct an ngspice U line of any shape but a URC line's raises (decision 0020 item 1).
 DIGITAL_U = "ngspice digital U device, out of scope for v1"
+# Why a `name=` outside T's list is refused (decision 0019; xyce: decision 0033 item 4), and the
+# hints for some names, keyed by the folded name.
+_T_UNLISTED: dict[Dialect, str] = {
+    Dialect.NGSPICE: "ngspice runs it, but the ngspice manual §6.1 does not list it for T",
+    Dialect.LTSPICE: (
+        "LTspice runs it, but the reference lists only `Zo=` (or `Z0=`) and `Td=` for T; "
+        "write the delay as `Td=`"
+    ),
+    _XYCE: (
+        "Xyce stops on it: a T line takes only `Z0=` (or `ZO=`), `TD=`, `F=` and `NL=` (Xyce "
+        "reference manual §2.3.25 p769, Table 2-153 p770)"
+    ),
+}
+_T_UNLISTED_HINTS: dict[Dialect, dict[str, str]] = {
+    Dialect.NGSPICE: {},
+    Dialect.LTSPICE: {},
+    _XYCE: {
+        "ic": (
+            "Xyce's lossless line takes no initial condition (Xyce reference manual Table 6-2 p850)"
+        ),
+    },
+}
+# What T's message says when its impedance is written as both `Z0=` and `Zo=` (decision 0019 item
+# 3): that the line would have two; on xyce, which spelling Xyce uses (decision 0033 item 4).
+_TWO_IMPEDANCES: dict[Dialect, str] = {
+    Dialect.NGSPICE: "so the line would have two impedances",
+    Dialect.LTSPICE: "so the line would have two impedances",
+    _XYCE: "and Xyce silently uses `Z0=` and ignores `ZO=`, in either order",
+}
+# How the length of a T line is written, and what the solver does with a line that gives it twice
+# (`TD=` and `F=`) or not at all (decision 0019 item 2): ngspice and LTspice run both lines, while
+# Xyce stops on both (decision 0033 item 4; xm6-tasks 5.1 point 9).
+_LENGTH_FORMS: dict[Dialect, str] = {
+    Dialect.NGSPICE: "`TD=`, or `F=`",
+    Dialect.LTSPICE: "`Td=`",
+    _XYCE: "`TD=`, or `F=`",
+}
+_TWO_LENGTHS: dict[Dialect, str] = {
+    Dialect.NGSPICE: "the solvers use `TD=` and ignore the other",
+    Dialect.LTSPICE: "the solvers use `TD=` and ignore the other",
+    _XYCE: "Xyce stops on a line that gives both",
+}
+_NO_LENGTH: dict[Dialect, str] = {
+    Dialect.NGSPICE: "the solvers would use a default delay",
+    Dialect.LTSPICE: "the solvers would use a default delay",
+    _XYCE: "Xyce stops without it",
+}
+# Whether a T parameter written twice is refused (xyce: Xyce runs the line with the last value,
+# decision 0033 item 4; the repeat row). ngspice and LTspice read such a line as they always have.
+_T_REPEATS_REFUSED: dict[Dialect, bool] = {
+    Dialect.NGSPICE: False,
+    Dialect.LTSPICE: False,
+    _XYCE: True,
+}
+# What the refusal of a field after an O line's model adds (decision 0033 item 5): on xyce, what
+# Xyce does with it, and the hint for `IC=`, which Xyce stops on although its Table 6-2 p850 says
+# the lossy line takes initial conditions.
+_LINE_EXTRA: dict[Dialect, str] = {
+    Dialect.NGSPICE: "",
+    Dialect.LTSPICE: "",
+    _XYCE: (
+        "; Xyce stops on a field after the model, and silently drops a fifth or sixth node "
+        "written before it"
+    ),
+}
+_LINE_EXTRA_HINTS: dict[Dialect, dict[str, str]] = {
+    Dialect.NGSPICE: {},
+    Dialect.LTSPICE: {},
+    _XYCE: {
+        "ic": (
+            "Xyce's O line takes no initial condition, although the Xyce reference manual's "
+            "Table 6-2 p850 says the lossy line does"
+        ),
+    },
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,26 +158,48 @@ class LinesRules(ElementsRules):
 
     def t_unlisted(self, children: list[Any]) -> NoReturn:
         keyword = _field_token(children)
-        if self._dialect is Dialect.LTSPICE:
-            why = (
-                "LTspice runs it, but the reference lists only `Zo=` (or `Z0=`) and `Td=` for T; "
-                "write the delay as `Td=`"
-            )
-        else:
-            why = "ngspice runs it, but the ngspice manual §6.1 does not list it for T"
-        raise self._parse_error(keyword, f"`{keyword}=`: {why}")
+        why = _T_UNLISTED[self._dialect]
+        hint = _T_UNLISTED_HINTS[self._dialect].get(self._fold(str(keyword)))
+        raise self._parse_error(
+            keyword, f"`{keyword}=`: {why}" + (f"; {hint}" if hint is not None else "")
+        )
 
-    def line_extra(self, children: list[Any]) -> NoReturn:
+    def t_noeq(self, children: list[Any]) -> NoReturn:
+        # xyce only (decision 0033 item 4): Xyce runs `Z0 100 TD 2n`.
+        keyword = _field_token(children)
+        raise self._parse_error(
+            keyword,
+            f"`{keyword}` without `=`: write `{keyword}=` and its value; Xyce reads the line, but "
+            "its manual writes each parameter of T as `name=<value>` (Xyce reference manual "
+            "§2.3.25 p769)",
+        )
+
+    def t_positional(self, children: list[Any]) -> NoReturn:
+        # xyce only (decision 0033 item 4; xm6-tasks 5.1 point 2).
         token = _field_token(children)
         raise self._parse_error(
             token,
-            f"`{token}` after the model: an O line takes four nodes and its LTRA model, and "
-            "nothing after it",
+            f"`{token}`: a T line takes four nodes, then only `name=value` parameters, `Z0=` (or "
+            "`ZO=`), `TD=`, `F=` and `NL=`; Xyce stops on a fifth node, a model or a positional "
+            "value",
+        )
+
+    def line_extra(self, children: list[Any]) -> NoReturn:
+        token = _field_token(children)
+        written = f"{token}=" if token.type == "INST_KEY" else str(token)
+        hint = _LINE_EXTRA_HINTS[self._dialect].get(self._fold(str(token)))
+        raise self._parse_error(
+            token,
+            f"`{written}` after the model: an O line takes four nodes and its LTRA model, and "
+            f"nothing after it{_LINE_EXTRA[self._dialect]}"
+            + (f"; {hint}" if hint is not None else ""),
         )
 
     def lossless_line(self, children: list[Any]) -> _Item:
         element = _Element(children)
         params = element.all(ParamAssignment)
+        if _T_REPEATS_REFUSED[self._dialect]:
+            self._refuse_repeats(params)
         end = self._fields_end(element)
         found: dict[str, list[ParamAssignment]] = {}
         for param in params:
@@ -116,7 +213,7 @@ class LinesRules(ElementsRules):
             raise self._error_at(
                 second.name_span.start,
                 f"`{second.name}=` repeats the impedance `{first.name}=`: `Z0=` and `Zo=` are one "
-                "parameter, so the line would have two impedances",
+                f"parameter, {_TWO_IMPEDANCES[self._dialect]}",
             )
         delay, frequency, length = (found.get(key, []) for key in ("td", "f", "nl"))
         if delay and frequency:
@@ -124,7 +221,7 @@ class LinesRules(ElementsRules):
             raise self._error_at(
                 later.name_span.start,
                 f"`{later.name}=`: the line gives its length as `TD=` and as `F=`; write one of "
-                "the two (the solvers use `TD=` and ignore the other)",
+                f"the two ({_TWO_LENGTHS[self._dialect]})",
             )
         if length and not frequency:
             raise self._error_at(
@@ -133,11 +230,10 @@ class LinesRules(ElementsRules):
                 "frequency `F=`",
             )
         if not delay and not frequency:
-            dialect_form = "`Td=`" if self._dialect is Dialect.LTSPICE else "`TD=`, or `F=`"
             raise self._error_at(
                 end,
-                f"the line's length must be given, as {dialect_form} (the solvers would use a "
-                "default delay)",
+                f"the line's length must be given, as {_LENGTH_FORMS[self._dialect]} "
+                f"({_NO_LENGTH[self._dialect]})",
             )
         for param in found.get("ic", []):
             assert isinstance(param.value, ValueList)

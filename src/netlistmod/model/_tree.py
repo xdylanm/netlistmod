@@ -36,8 +36,9 @@ _BARE_FORMULA = "BARE_FORMULA"
 # Which function takes each fn_param (ngspice manual §4.1.4, §4.1.9; LTspice reference, WAV File).
 _FN_PARAM_OWNERS = {"r": "pwl", "td": "pwl", "m": "external", "chan": "wavefile"}
 # Text kept as a value and never read: the value of mfg, pn or type, the only parameters whose
-# grammar offers WORD; a file's path; a trigger expression.
-_TEXT_VALUES = frozenset({"WORD", "FILE_PATH", "TRIGGER_EXPR", "DOTTED_VALUE"})
+# grammar offers WORD; a file's path; a trigger expression; an xyce `.MODEL` value that is a word
+# (MODEL_WORD, a logical `TRUE` or `FALSE`, decision 0033 item 8).
+_TEXT_VALUES = frozenset({"WORD", "FILE_PATH", "TRIGGER_EXPR", "DOTTED_VALUE", "MODEL_WORD"})
 _MODEL_BARE = "MODEL_BARE"
 _STEP_VARIATIONS = frozenset({"DEC_KW", "OCT_KW", "LIN_KW"})
 # RKM terminals that ngspice reads differently from IEC 60062 (decision 0004).

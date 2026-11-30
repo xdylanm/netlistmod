@@ -1,0 +1,23 @@
+id: XY-LTR-001
+dialect: xyce
+construct: O lossy transmission line lines (four nodes and a required LTRA model)
+manual_ref:
+- '[xyce-ref] §2.3.21 p760–761 "Lossy Transmission Line (LTRA)"'
+status: documented
+validation_note: Read from the manual and the X-M6 stage 1 probes (decision 0033 items 5 and 6; xm6-tasks 5.1 points 16 to 24); the solver tests that compare it with XyceNF 7.10 come with X-M6 B6.
+grammar:
+- lossy_line
+- line_extra
+- O_NAME
+tests:
+- tests/grammar/xyce/test_xyce_lines.py::test_o_takes_four_nodes_and_a_model
+- tests/grammar/xyce/test_xyce_lines.py::test_refused_o_lines
+- tests/grammar/xyce/test_xyce_lines.py::test_o_refuses_ic_with_the_manual_hint
+- tests/grammar/xyce/test_xyce_lines.py::test_o_requires_its_model
+- tests/grammar/xyce/test_xyce_lines.py::test_ngspice_keeps_its_o_message
+- tests/grammar/xyce/test_xyce_lines.py::test_o_takes_an_ltra_model
+- tests/grammar/xyce/test_xyce_lines.py::test_another_model_type_on_o_stops_xyce
+- tests/grammar/xyce/test_xyce_lines.py::test_ltra_options_are_name_value_and_take_true_or_false
+- tests/grammar/xyce/test_xyce_lines.py::test_t_and_o_read_in_a_netlist
+- tests/grammar/xyce/test_xyce_statements.py::test_xyce_has_its_own_model_types
+notes: '`LossyLine`, reused from decision 0019 (decision 0033 items 5 and 10): four nodes, then the model, which is required (Table 2-35; §2.3.21 brackets it, and Xyce stops without it), then nothing: a field after the model is refused (`line_extra`, with the xyce note that Xyce stops on it and drops a fifth or sixth node written before the model; for `IC=` the hint that Xyce stops although Table 6-2 p850 says the lossy line takes initial conditions). A number in the model''s place is refused. The model type is LTRA only (`model-types.json`); another type is a `MODEL_TYPE_MISMATCH` warning that says Xyce stops (`_MISMATCH_STOPS`). The LTRA model''s options are `name=value` (Table 2-150 p760), its logical options take `TRUE` or `FALSE` (XY-MOD-002), its parameter names and contents are not checked (decision 0033 items 6 and 12).'

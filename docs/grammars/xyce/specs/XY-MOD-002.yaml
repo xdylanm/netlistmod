@@ -1,0 +1,21 @@
+id: XY-MOD-002
+dialect: xyce
+construct: words on a .MODEL line (a bare word refused; TRUE or FALSE for a logical parameter)
+manual_ref:
+- '[xyce-ref] §2.1.21 p89 ".MODEL (Model Definition)"'
+- '[xyce-ref] §2.3.21 p760–761 "Lossy Transmission Line (LTRA)"'
+status: documented
+validation_note: Read from the manual and the X-M6 stage 1 probes (decision 0033 items 6 and 8; xm6-tasks 5.1 points 20 to 23, 50 and 51); the solver tests that compare it with XyceNF 7.10 come with X-M6 B6.
+grammar:
+- param
+- model_flag
+- model_flag_first
+- MODEL_WORD
+tests:
+- tests/grammar/xyce/test_xyce_lines.py::test_ltra_options_are_name_value_and_take_true_or_false
+- tests/grammar/xyce/test_xyce_lines.py::test_the_logical_parameters_of_ltra_are_those_of_table_2_150
+- tests/grammar/xyce/test_xyce_lines.py::test_the_values_table_is_checked
+- tests/grammar/xyce/test_xyce_lines.py::test_a_word_as_a_model_value_is_refused_unless_logical
+- tests/grammar/xyce/test_xyce_lines.py::test_a_bare_word_on_a_model_line_is_refused
+- tests/grammar/xyce/test_xyce_lines.py::test_ngspice_and_ltspice_keep_their_ltra_flags
+notes: 'Beside XY-MOD-001, which stays validated. A bare word among a `.MODEL` line''s parameters, first, last or in parentheses, on every model type (an ngspice LTRA flag such as `nosteplimit`, or any other word), is refused through `_LTRA_FLAG_REFUSALS`: Xyce silently ignores it after the parameters, and its LTRA options are `name=value` (decision 0033 item 6, `refuses/ignores`, `manual`). A word as a value (MODEL_WORD) is read, as an `Identifier`, only for a logical parameter of the model type''s table in `model/xyce-values.json` (decision 0033 item 8; LTRA: the eight "logical (T/F)" parameters of Table 2-150 p760) and only as `TRUE` or `FALSE`, in any case; a logical parameter also takes a number, braced or quoted. Refused: `T` and `F`, which Xyce stops on although the manual writes T/F (`refuses/stops`, `manual-error`), any other word there, and a word in any other parameter (Xyce stops: "Cannot convert parameter"), with the hint to brace a parameter. The other dialects keep their flags and refusals.'

@@ -10,7 +10,7 @@
 // The element lines of B5 are R, C, L, K, V and I (DC and AC parts), D and X; X-M3 adds P and the
 // transient functions (decision 0030), X-M4 the transistors Q, M, J and Z (decision 0031), X-M5
 // the dependent sources E, F, G and H, the behavioural source B and the switches S and W
-// (decision 0032). X-M2
+// (decision 0032), X-M6 the transmission lines T and O (decision 0033). X-M2
 // (decision 0028) reads the directives, and closes the list of dot-commands (B4, decision 0028 item 1): the
 // typed ones, the untyped ones read as UnknownDirective (DOT_NAME), and `.PREPROCESS ADDRESISTORS`;
 // any other dot-command has no terminal, so the parser stops at its first character and the
@@ -113,6 +113,8 @@ first_line: TITLE_TEXT LINE_END             -> implicit_title
                | behavioral
                | vswitch
                | cswitch
+               | lossless_line
+               | lossy_line
                | xy_ic_stmt
                | xy_nodeset_stmt
                | stray_enddata
@@ -635,14 +637,30 @@ RESERVED_DEFAULT.4: /(?:time|freq|hertz|vt|temp|temper|gmin|pi|exp)(?=[ \t]*=)/i
 // .MODEL name type, then name=value parameters, without or within one pair of parentheses, with
 // no comma ([xyce-ref] §2.1.21 p89; decision 0027 item 7). A value is a number of the device
 // reader or an expression in braces or quotes. Binned names (`nch.1`, §2.1.21.2 p90) are names.
-// The transformer refuses a parameter written twice, which stops Xyce.
+// The transformer refuses a parameter written twice, which stops Xyce. A bare word among the
+// parameters and a word as a value are XY-MOD-002's.
 // spec: XY-MOD-001
-model_stmt: MODEL_KW x_name x_name param* (NL | eol)
+model_stmt: MODEL_KW x_name x_name (param | model_flag)* (NL | eol)
           | MODEL_KW x_name x_name model_paren (NL | eol)
-model_paren: LPAR (model_param_first param*)? rparen
+model_paren: LPAR ((model_param_first | model_flag_first) (param | model_flag)*)? rparen
            | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) model_paren
-model_param_first: WORD EQ (NUMBER | BRACE_FORMULA | QUOTE_FORMULA)
+model_param_first: WORD EQ (NUMBER | BRACE_FORMULA | QUOTE_FORMULA | MODEL_WORD)
                  | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) model_param_first
+
+// Words on a .MODEL line (decision 0033 items 6 and 8): a bare word among the parameters (an
+// ngspice LTRA flag such as `nosteplimit`, or any other) is recognised only to be refused, since
+// Xyce silently ignores it after the parameters (model_flag, model_flag_first). A value that is a
+// word (MODEL_WORD: a letter or `_`, then name characters) is read as a name only where the
+// per-type table of logical parameters (model/xyce-values.json) lists the parameter and the word
+// is `TRUE` or `FALSE`, in any case; the transformer refuses any other (`T`, `F`, `yes`, a word
+// in a numeric parameter). It starts with a letter or `_`, so it never meets a number.
+// spec: XY-MOD-002
+%extend param: SEP WORD EQ MODEL_WORD
+model_flag: SEP WORD
+          | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) model_flag
+model_flag_first: WORD
+                | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) model_flag_first
+MODEL_WORD.2: /[A-Za-z_]/ _XY_CHAR*
 
 // .INC, .INCL and .INCLUDE take one path, in single or double quotes or none ([xyce-ref] §2.1.15
 // p49), and may be continued by `+` lines. The statement is kept as opaque text.
@@ -1253,3 +1271,37 @@ sw_control: SEP CONTROL_KW EQ (BRACE_FORMULA | QUOTE_FORMULA | BARE_FORMULA | NU
 sw_noeq: SEP CONTROL_KW REST_TEXT* NL
        | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) sw_noeq
 CONTROL_KW.4: /control(?=[ \t]*[={'])/i
+
+// ---------------------------------------------------------------------------------------------
+// Transmission lines (X-M6 B2; decisions 0019 and 0033 items 4 and 5).
+
+// T ([xyce-ref] §2.3.25 p769–770, Table 2-153): exactly four nodes, then the closed list Z0, ZO,
+// TD, F and NL, in any case and any order, each `name=` and an instance value (decision X-D5).
+// The transformer checks what the list must hold: `Z0=` or `ZO=` once, and the length as `TD=` or
+// `F=` with an optional `NL=` (decision 0019 item 2). Recognised with the rest of the line only to
+// be refused: a `name=` outside the list (t_unlisted: ngspice's `IC=`, `rel=`, `abs=`, `M=`,
+// `LEN=`, `TEMP=`), a listed name without `=` (t_noeq, `Z0 100`), and any other field
+// (t_positional: a fifth node, a model name, a positional value).
+// spec: XY-TLL-001
+lossless_line: T_NAME node node node node t_param* (t_unlisted | t_noeq | t_positional | NL | eol)
+t_param: SEP T_PARAM_KW EQ _inst_value
+       | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) t_param
+t_unlisted: SEP INST_KEY REST_TEXT* NL
+          | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) t_unlisted
+t_noeq: SEP T_NOEQ_KW REST_TEXT* NL
+      | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) t_noeq
+t_positional: SEP (NODE_WORD | NUMBER | BRACE_FORMULA | QUOTE_FORMULA) REST_TEXT* NL
+            | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) t_positional
+T_PARAM_KW.4: /(?:z0|zo|td|f|nl)(?=[ \t]*=)/i
+T_NOEQ_KW.4: /(?:z0|zo|td|f|nl)(?![^ \t\r\n;])(?![ \t]*=)/i
+T_NAME.4: /[Tt]/ _XY_CHAR*
+
+// O ([xyce-ref] §2.3.21 p760–761, Table 2-35 p177): four nodes, then the LTRA model, which is
+// required (decision 0033 item 5), then nothing. A field after the model is recognised with the
+// rest of the line only to be refused (line_extra): a fifth or sixth node before the model, which
+// Xyce drops, leaves the model's name there; `IC=` and any other `name=` are INST_KEY.
+// spec: XY-LTR-001
+lossy_line: O_NAME node node node node model (NL | eol | line_extra)
+line_extra: SEP (INST_KEY | WORD | NUMBER | BRACE_FORMULA | QUOTE_FORMULA) REST_TEXT* NL
+          | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) line_extra
+O_NAME.4: /[Oo]/ _XY_CHAR*
