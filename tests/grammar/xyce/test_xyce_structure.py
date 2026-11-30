@@ -139,14 +139,17 @@ def test_every_element_line_is_unsupported(letter: str) -> None:
         _parse(f"title\n{letter.lower()}1 a 0 1\n.END\n")
 
 
-def test_the_x_m1_to_x_m5_letters_are_supported_and_the_rest_planned() -> None:
+def test_the_x_m1_to_x_m6_letters_are_supported_and_the_rest_planned() -> None:
     matrix = device_matrix(_XYCE)
     supported = {letter for letter, entry in matrix.items() if entry["status"] == "supported"}
-    assert supported == set("CDIKLRVXPQMJZEFGHBSW")
-    assert all(matrix[letter]["milestone"] == "X-M1" for letter in supported - set("PQMJZEFGHBSW"))
+    assert supported == set("CDIKLRVXPQMJZEFGHBSWTO")
+    assert all(
+        matrix[letter]["milestone"] == "X-M1" for letter in supported - set("PQMJZEFGHBSWTO")
+    )
     assert matrix["P"]["milestone"] == "X-M3"
     assert all(matrix[letter]["milestone"] == "X-M4" for letter in "QMJZ")
     assert all(matrix[letter]["milestone"] == "X-M5" for letter in "EFGHBSW")
+    assert all(matrix[letter]["milestone"] == "X-M6" for letter in "TO")
     assert {entry["status"] for entry in matrix.values()} == {"planned", "supported"}
     # A and N are not Xyce letters ([xyce-ref] Table 2-35 p177–178).
     assert "A" not in matrix
@@ -178,7 +181,7 @@ def test_a_continued_planned_line_is_unsupported_whole() -> None:
     # No dot-command stays unsupported since X-M4 read `.PREPROCESS REMOVEUNUSED` (decision 0031
     # item 10); a planned letter's line is refused with its `+` lines.
     with pytest.raises(UnsupportedConstruct) as captured:
-        _parse("title\nT1 a 0\n+ b 0 z0=50 td=1n\n.END\n")
+        _parse("title\nU1 AND(2) dp\n+ dg a b c dmod\n.END\n")
     assert (captured.value.line, captured.value.column) == (2, 1)
 
 

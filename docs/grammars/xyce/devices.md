@@ -32,12 +32,12 @@ checked against [`xyce-devices.json`](../../../src/netlistmod/grammar/xyce-devic
 | K | supported | 1 | X-M1 |
 | L | supported | 1 | X-M1 |
 | M | supported | 2 | X-M4 |
-| O | planned | 2 | X-M6 |
+| O | supported | 2 | X-M6 |
 | P | supported | 2 | X-M3 |
 | Q | supported | 2 | X-M4 |
 | R | supported | 1 | X-M1 |
 | S | supported | 2 | X-M5 |
-| T | planned | 2 | X-M6 |
+| T | supported | 2 | X-M6 |
 | U | planned | 2 | X-M7 |
 | V | supported | 1 | X-M1 |
 | W | supported | 2 | X-M5 |

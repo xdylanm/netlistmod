@@ -1,0 +1,26 @@
+id: XY-TLL-001
+dialect: xyce
+construct: T lossless transmission line lines (four nodes and the closed list Z0, ZO, TD, F, NL)
+manual_ref:
+- '[xyce-ref] §2.3.25 p769–770 "Lossless (Ideal) Transmission Line"'
+status: documented
+validation_note: Read from the manual and the X-M6 stage 1 probes (decision 0033 item 4; xm6-tasks 5.1 points 1 to 15); the solver tests that compare it with XyceNF 7.10 come with X-M6 B6.
+grammar:
+- lossless_line
+- t_param
+- t_unlisted
+- t_noeq
+- t_positional
+- T_PARAM_KW
+- T_NOEQ_KW
+- T_NAME
+tests:
+- tests/grammar/xyce/test_xyce_lines.py::test_t_takes_its_closed_parameter_list
+- tests/grammar/xyce/test_xyce_lines.py::test_t_values_are_numbers_or_expressions
+- tests/grammar/xyce/test_xyce_lines.py::test_refused_t_lines_name_the_rule
+- tests/grammar/xyce/test_xyce_lines.py::test_a_name_outside_the_list_is_refused_at_the_name
+- tests/grammar/xyce/test_xyce_lines.py::test_other_t_forms_are_refused_with_their_own_message
+- tests/grammar/xyce/test_xyce_lines.py::test_malformed_t_lines_are_refused
+- tests/grammar/xyce/test_xyce_lines.py::test_ngspice_and_ltspice_keep_their_t_messages
+- tests/grammar/xyce/test_xyce_lines.py::test_t_and_o_read_in_a_netlist
+notes: '`LosslessLine`, reused from decision 0019 (decision 0033 items 4 and 10): exactly four nodes, then `Z0=` (or `ZO=`, folded) and the length as `TD=` or `F=` with an optional `NL=`, in any order, each `name=` and an instance value of decision X-D5 (a number, braced, quoted, or bare without blanks); values are not range-checked. Refused, each at its first offending character: no impedance; `Z0=` beside `ZO=`, saying Xyce uses `Z0=` (Xyce runs it); a name written twice (the repeat row); no length, `TD=` with `F=` (both stop Xyce, and the messages say so, per dialect: `_TWO_LENGTHS`, `_NO_LENGTH`), `NL=` without `F=` (beside `TD=` Xyce runs it and ignores NL); a `name=` outside the list (`t_unlisted`, the xyce message of `_T_UNLISTED`, and for `IC=` the hint that Xyce''s T takes no initial condition, Table 6-2 p850); a listed name without `=` (`t_noeq`; Xyce runs `Z0 100 TD 2n`); any other field (`t_positional`: a fifth node, a model or a positional value, which stop Xyce). The lead currents keep their warnings (`I(T1)` is `CONTROL_SOURCE_MISMATCH`, `I1(T1)` an `UNRESOLVED_PARAM`). Xyce runs T in `.AC` as a DC through-connection, a row only (decision 0033 item 12).'

@@ -49,7 +49,7 @@ X-M6 makes the hidden xyce dialect read T, O and five Y-types, which it refuses 
 ### Stage 2
 
 - [x] **B1 — Decision record** for X-D4 and the G1 decisions.
-- [ ] **B2 — T and O** in `xyce.lark` and the line rules.
+- [x] **B2 — T and O** in `xyce.lark` and the line rules.
 - [ ] **B3 — The Y-type designator (X-D4)** in the grammar, the names layer and the document's uniqueness and reference checks.
 - [ ] **B4 — The five Y devices,** with their model types.
 - [ ] **B5 — The document and edit layers:** the section 8.1 sites, the model and parameter edits, edits that take a Y designator.
@@ -215,3 +215,4 @@ Probes: `scratchpad/xm6-a3` (about 230).
 - 2026-11-29: A1, A2 and A3 done (section 5.1, points 1 to 77; about 175, 145 and 230 probes); G1 questions on points 13, 23 with 50 and 51 (one rule for values that are not numbers), 24, 37, 41 (X-D4), 42, 43, 54, 60, 64, 69 and 77 for the maintainer. Plan 8.1's third X-M6 site (`_rules_lines.py:175`, U's `l=`) is unreachable on xyce and moves to X-M7.
 - 2026-11-29: G1: the maintainer decided the 12 questions (section 5.1), all as recommended; for points 23, 50 and 51, A3's per-parameter tables.
 - 2026-11-30: B1 done: [decision 0033](../decisions/0033-xyce-lines-and-y-types.md). Beyond section 5.1, the lead: one logical-value row for every logical parameter (`true`/`false` and numbers `reads/runs`, `imprecise`), and `T`/`F` refused with a row `refuses/stops`, `manual-error` (Xyce stops on the manual's own spelling).
+- 2026-11-30: B2 done: T and O on xyce (`XY-TLL-001`, `XY-LTR-001`, and `XY-MOD-002` for bare words and logical values on `.MODEL`, documented until B6; `XY-MOD-001` stays validated); per-dialect tables in `_rules_lines.py`; every bare word on an xyce `.MODEL` line refused (decision 0033 item 6); the logical parameters in `model/xyce-values.json` (LTRA's eight; B4 adds LIN, MEMRISTOR and YDELAY); T and O `supported` in `xyce-devices.json` and the `devices.md` rows; the reject `structure_rejects/unsupported_letter.cir` moved from T to a U line (Xyce runs it, probed). For B5: `set_param` on T per dialect, `set_model` on O, `set_model_param` with words, `edit-layer.md`. For B6: validate the three entries; rows per decision 0033 (a first-position bare word on an R model runs with warnings, its pairs shifted); `devices.md` prose.
