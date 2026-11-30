@@ -268,7 +268,9 @@ def _element(netlist: Netlist, designator: str, scope: ScopePath, in_definition:
     found = resolve_scope(netlist, scope, in_definition)
     elements = found.elements.get(found.fold(designator), ())
     if not elements:
-        raise EditError(f"no element `{designator}` in {found.describe()}")
+        raise EditError(
+            f"no element `{designator}` in {found.describe()}{found.designator_hint(designator)}"
+        )
     if len(elements) > 1:
         raise EditError(
             f"designator `{designator}` is repeated in {found.describe()} "

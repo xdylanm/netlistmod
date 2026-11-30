@@ -126,7 +126,12 @@ def test_end_may_end_with_a_semicolon_comment(comment: str) -> None:
 
 @pytest.mark.parametrize(
     "letter",
-    sorted(k for k, v in device_matrix(_XYCE).items() if v["status"] == "planned"),
+    # A Y line is refused by its type, not its letter (decision 0033 item 3; XY-YDS-001).
+    sorted(
+        k
+        for k, v in device_matrix(_XYCE).items()
+        if v["status"] == "planned" and len(k) == 1 and k != "Y"
+    ),
 )
 def test_every_element_line_is_unsupported(letter: str) -> None:
     with pytest.raises(UnsupportedConstruct, match="not yet supported on Xyce") as captured:
