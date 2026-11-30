@@ -363,7 +363,7 @@ def test_a_constant_control_is_read_and_xyce_crashes_at_setup(
         ("W1 out in Vnone im", [(DiagnosticCode.UNRESOLVED_ELEMENT, "warning")], "stops"),
         (
             f"{_SUB}X1 c x sub\nRx x 0 1k\nW1 out in X1:V9 im",
-            [(DiagnosticCode.UNRESOLVED_ELEMENT, "info")],
+            [(DiagnosticCode.UNRESOLVED_ELEMENT, "warning")],
             "stops",
         ),
     ],
@@ -373,8 +373,8 @@ def test_w_runs_on_the_currents_xyce_reads(
     solver: Solver, tmp_path: Path, lines: str, finding: object, outcome: str
 ) -> None:
     """The shared xyce table: V, E, H, L and a B with `V=` run (the row `reads/runs`,
-    `imprecise`), any other element stops (X-M3's P row gains W); `X1:Vq` is text the library
-    cannot check (the row `reads/runs`; `reads/stops`, `library-limit`)."""
+    `imprecise`), any other element stops (X-M3's P row gains W); `X1:Vq` is text, and a path
+    to no element is a warning (X-M5 R1; the row `reads/runs`; `reads/stops`, `library-limit`)."""
     text = _text(lines)
     assert [(d.code, d.severity) for d in _netlist(text).diagnostics] == finding
     for item in _netlist(text).diagnostics:

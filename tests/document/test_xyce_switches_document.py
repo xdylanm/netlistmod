@@ -103,8 +103,8 @@ def test_w_reads_a_source_inside_an_instance_as_text() -> None:
         (
             DiagnosticCode.UNRESOLVED_ELEMENT,
             "info",
-            "element `X1:Vq` is not defined (searched: top level); it names a source inside "
-            "instance `X1`, which Xyce 7.10 reads and the library does not resolve",
+            "source `X1:Vq` names `Vq` inside instance `X1`, which Xyce 7.10 reads and the "
+            "library does not resolve",
         )
     ]
     assert netlist.topology.connections("W1")[0].net.name == "out"
@@ -170,3 +170,56 @@ def test_a_bare_control_and_its_model_resolve() -> None:
     assert model.target is not None
     missing = _netlist("S1 out 0 sm CONTROL=V(c)*2\n")
     assert [d.code for d in missing.diagnostics] == [DiagnosticCode.UNRESOLVED_MODEL]
+
+
+# --- controlling sources through an instance (X-M5 R1) ----------------------------------------
+
+
+@pytest.mark.parametrize("line", ["H1 out 0 X1:Vq 3", "F1 out 0 X1:Vq 3", "W1 out 0 X1:Vq sm"])
+def test_a_control_path_to_a_v_is_info(line: str) -> None:
+    findings = _findings(_netlist(f"{_SUB}{line}\n.model sm iswitch\n"))
+    assert findings == [
+        (
+            DiagnosticCode.UNRESOLVED_ELEMENT,
+            "info",
+            "source `X1:Vq` names `Vq` inside instance `X1`, which Xyce 7.10 reads and the "
+            "library does not resolve",
+        )
+    ]
+
+
+@pytest.mark.parametrize("line", ["H1 out 0 X1:zz 3", "W1 out 0 X1:zz sm"])
+def test_a_control_path_to_no_element_stops(line: str) -> None:
+    # Probed (X-M5 R1): Xyce 7.10 aborts on `H1 o 0 X1:zz 3`.
+    findings = _findings(_netlist(f"{_SUB}{line}\n.model sm iswitch\n"))
+    assert findings == [
+        (
+            DiagnosticCode.UNRESOLVED_ELEMENT,
+            "warning",
+            "source `X1:zz` names no element inside instance `X1`; Xyce 7.10 stops on it",
+        )
+    ]
+
+
+def test_a_control_path_to_a_resistor_is_a_mismatch() -> None:
+    codes = [
+        (code, severity) for code, severity, _ in _findings(_netlist(f"{_SUB}H1 out 0 X1:R1 3\n"))
+    ]
+    assert codes == [
+        (DiagnosticCode.UNRESOLVED_ELEMENT, "info"),
+        (DiagnosticCode.CONTROL_SOURCE_MISMATCH, "warning"),
+    ]
+    (mismatch,) = [
+        m
+        for c, _, m in _findings(_netlist(f"{_SUB}H1 out 0 X1:R1 3\n"))
+        if c is DiagnosticCode.CONTROL_SOURCE_MISMATCH
+    ]
+    assert mismatch.startswith("`H1` is controlled by `X1:R1`, a resistor")
+    assert mismatch.endswith("Xyce 7.10 stops on it")
+
+
+def test_a_control_path_is_unchanged_on_ltspice() -> None:
+    netlist = _netlist(f"{_SUB}H1 out 0 X1:zz 3\n", Dialect.LTSPICE)
+    assert [(d.code, d.severity) for d in netlist.diagnostics] == [
+        (DiagnosticCode.UNRESOLVED_ELEMENT, "info")
+    ]

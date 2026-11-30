@@ -514,23 +514,35 @@ def test_a_missing_controlling_source_stops_xyce(solver: Solver, tmp_path: Path)
 
 
 @pytest.mark.parametrize(
-    ("lines", "outcome"),
+    ("lines", "findings", "outcome"),
     [
-        (f"{_SUB}F1 out 0 X1:Vq 2", "runs"),
-        (f"{_SUB}H1 out 0 POLY(1) X1:Vq 0 1k", "runs"),
-        (f"{_SUB}F1 out 0 X1:V9 2", "stops"),
-        (f"{_SUB}F1 out 0 X1:Rx 2", "stops"),
+        (f"{_SUB}F1 out 0 X1:Vq 2", [(DiagnosticCode.UNRESOLVED_ELEMENT, "info")], "runs"),
+        (
+            f"{_SUB}H1 out 0 POLY(1) X1:Vq 0 1k",
+            [(DiagnosticCode.UNRESOLVED_ELEMENT, "info")],
+            "runs",
+        ),
+        (f"{_SUB}F1 out 0 X1:V9 2", [(DiagnosticCode.UNRESOLVED_ELEMENT, "warning")], "stops"),
+        (
+            f"{_SUB}F1 out 0 X1:Rx 2",
+            [
+                (DiagnosticCode.UNRESOLVED_ELEMENT, "info"),
+                (DiagnosticCode.CONTROL_SOURCE_MISMATCH, "warning"),
+            ],
+            "stops",
+        ),
     ],
     ids=["v", "poly", "missing", "resistor"],
 )
 def test_a_controlling_source_inside_an_instance_is_kept_as_text(
-    solver: Solver, tmp_path: Path, lines: str, outcome: str
+    solver: Solver, tmp_path: Path, lines: str, findings: object, outcome: str
 ) -> None:
-    """`X1:Vq` is read as text with `UNRESOLVED_ELEMENT` info, which the library cannot check:
-    Xyce runs it on a V of the instance and stops on a missing or other element (the row
+    """`X1:Vq` is read as text with `UNRESOLVED_ELEMENT` info: Xyce runs it on a V of the
+    instance and stops on a missing element (a warning) or another kind of element
+    (`CONTROL_SOURCE_MISMATCH`), as the paths of `I()` reads are judged (X-M5 R1; the row
     `reads/runs`; `reads/stops`, `library-limit`)."""
     text = _text(lines)
-    assert _findings(text) == [(DiagnosticCode.UNRESOLVED_ELEMENT, "info")]
+    assert _findings(text) == findings
     result = run(solver, tmp_path, text)
     assert result.ok if outcome == "runs" else result.returncode != 0
 

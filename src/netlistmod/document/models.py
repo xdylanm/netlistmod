@@ -79,8 +79,7 @@ _TYPE_HINTS: dict[Dialect, dict[type[Component], str]] = {
 def model_type_outcome(element: Component, dialect: Dialect) -> str:
     """What a message about a model of the wrong type adds: on xyce, for a transistor or a switch,
     that Xyce 7.10 stops and, on an M, the VDMOS hint, on a switch the switch types; empty
-    elsewhere. Starts with ``; `` when not
-    empty."""
+    elsewhere. Starts with ``; `` when not empty."""
     parts = []
     if isinstance(element, _MISMATCH_STOPS[dialect]):
         parts.append("Xyce 7.10 stops on the line (it finds no valid model card)")
