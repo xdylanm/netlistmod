@@ -36,15 +36,15 @@ X-M6 makes the hidden xyce dialect read T, O and five Y-types, which it refuses 
 
 ### Stage 1
 
-- [ ] **A1 — T and O.** The manual against decision 0019 and today's ngspice and LTspice rules: T's nodes, `Z0=`/`ZO=`, `TD=`, `F=` and `NL=` (which are required, which together, their repeats), other instance parameters (open or closed), the length rule (`_rules_lines.py`); O's nodes and its LTRA model, the model's parameters and type, and what Xyce does with other model types. The edits (`set_param`, `set_model`). Relocate the section 8.1 sites. Probes; options with a recommendation.
-- [ ] **A2 — X-D4, the Y-type designator.** How Xyce reads `Y<type> <name>`:
+- [x] **A1 — T and O.** The manual against decision 0019 and today's ngspice and LTspice rules: T's nodes, `Z0=`/`ZO=`, `TD=`, `F=` and `NL=` (which are required, which together, their repeats), other instance parameters (open or closed), the length rule (`_rules_lines.py`); O's nodes and its LTRA model, the model's parameters and type, and what Xyce does with other model types. The edits (`set_param`, `set_model`). Relocate the section 8.1 sites. Probes; options with a recommendation.
+- [x] **A2 — X-D4, the Y-type designator.** How Xyce reads `Y<type> <name>`:
   1. folding, and blanks or `+` lines between the type and the name;
   2. which names are unique: the same name under two types, a Y name equal to another element's;
   3. how other lines refer to a Y device: `X1:…` paths into an instance, `I()` in an expression, accessors, `.PRINT`, and whether `Y<type>!<name>` is accepted anywhere in a netlist;
   4. unknown types and the excluded types (refused today; X-M7 decides them).
 
   Against the names layer, `Net`/`Element` designators, the signature entries, the uniqueness check, `ELEMENT_NAMES`, `rename` and other edits that take a designator, and ngspice's `Y` (`TxlLine`). Options for X-D4 with a recommendation. Probes.
-- [ ] **A3 — The five Y devices.** YTRANSLINE, YDELAY, YLIN, YACC and YMEMRISTOR: node counts (the manual's YLIN example against its rule, plan section 9 risk 6), the model (required or not, its type), instance and model parameters, YLIN's Touchstone file (a file reference, as PWL FILE and `tablefile`), against decisions 0019 and 0020; reuse or new nodes. Probes; options with a recommendation.
+- [x] **A3 — The five Y devices.** YTRANSLINE, YDELAY, YLIN, YACC and YMEMRISTOR: node counts (the manual's YLIN example against its rule, plan section 9 risk 6), the model (required or not, its type), instance and model parameters, YLIN's Touchstone file (a file reference, as PWL FILE and `tablefile`), against decisions 0019 and 0020; reuse or new nodes. Probes; options with a recommendation.
 
 ### Stage 2
 
@@ -59,8 +59,158 @@ X-M6 makes the hidden xyce dialect read T, O and five Y-types, which it refuses 
 
 ### 5.1 G1 decisions
 
-(Filled in at Stage 1.)
+Stage 1 findings (A1: points 1 to 24; A2: points 25 to 45; A3: points 46 to 77), probed on XyceNF 7.10.0 with `-syntax`, `-norun`, `-namesfile` and `.tran`, `.ac`, `.dc`, `.op` and `.hb` runs. Each point gives the recommendation; **(G1)** marks a question for the maintainer. Rows are `discrepancies.md` rows, given as Library/Xyce and category (decision 0029; its item 2 limits the categories of a `reads/stops` row). "Stops" means Xyce aborts; "the repeat row" is the row on a value or parameter written twice.
+
+**Today** every T, O and Y line on xyce is `UnsupportedConstruct` (planned, `xyce-devices.json`, by letter through `grammar/loader.py`); `.model` lines of type LTRA, TRANSLINE or MEMRISTOR with numeric values load with no type check.
+
+**Across the stages.**
+- (i) **Values that are not numbers on a `.model` line or a Y instance** come up three times: LTRA's logical options (point 23), the path and logical parameters of LIN and MEMRISTOR (point 50) and YDELAY's logical instance parameters (point 51). Xyce runs `1`, `0`, `{1}` and `true`/`false` in any case, and stops on `T`, `F` and `yes` (although the manual writes "logical (T/F)"). A path runs bare or in `"…"`, and stops in `'…'` or `{…}`. So G1 decides one rule for all three (points 23, 50 and 51 together).
+- (ii) **Numeric model names** (`.model 5 ltra`, `transline`, `memristor`) run: refused, as on transistors and switches; the existing row gains O and the Y devices (points 19 and 48).
+- (iii) **A Y-type that X-M6 does not read** must stay refused: the excluded types `UnsupportedConstruct` (planned for X-M7), the rest a `ParseError` (points 39 and 76).
+
+**T** ([xyce-ref] §2.3.25 p769, Table 2-153 p770). Four nodes, `Z0=` (`ZO` a synonym) and the length as `TD=` or `F=` with an optional `NL=` (default 0.25); not both. Decision 0019's length rule holds on xyce: the three refused forms stop Xyce.
+
+1. Exactly four nodes; paths and `GND` as on other devices. No row.
+2. **A closed list** `Z0 ZO TD F NL`, folded, any order. ngspice's `IC=`, `rel=`, `abs=`, `M=`, `LEN=`, `TEMP=`, a positional value, a model name, a comma and an empty value stop: refused by an xyce `t_unlisted` (`INST_KEY`), with the hint that Xyce's T takes no initial condition for `IC=` (Table 6-2 p850 agrees). No rows.
+3. **Values** fit X-D5's instance value (units, `{}`, `''`, bare without blanks run; a bare value with a blank stops); LTspice's `LINE_BARE` refusal is not xyce's. `V(a)` in `Z0=` stops: the solution-variable row gains it (`reads/stops`, `library-limit`).
+4. **No `=`** (`Z0 100 TD 2n`) runs: refused; row `refuses/runs`, `manual`.
+5. Without `Z0`/`ZO` Xyce stops and the library refuses. No row.
+6. **Both spellings:** Xyce uses `Z0=` in any order and ignores `ZO=`: refused at the second; row `refuses/runs`, `imprecise`; the message adds that Xyce uses `Z0=`.
+7. A repeat of one spelling runs with the last: the repeat row.
+8. `TD=` alone and `F=` alone run; TD = NL/F, NL's default confirmed.
+9. **No length, `TD=` with `F=`, `NL=` alone** stop Xyce, and the library refuses: no rows, but the messages (`_rules_lines.py:127`, `:139`) say the solvers run, false on xyce: per-dialect wording.
+10. **`NL=` beside `TD=`** runs, NL ignored: refusal kept (the manual nests `[NL=]` in `[F=]`); row `refuses/runs`, `manual`.
+11. Repeats of TD, F, NL run with the last: the repeat row.
+12. Zero or negative values stop at setup: read, no value checks, no row.
+13. **(G1) T and O in `.AC`:** the manual says neither works in AC (p769, p760, §2.1.1 p25, Table 6-2 p850); Xyce runs `.AC` silently as a DC through-connection (`VM` 0.667, `VP` 0 at every frequency into a matched divider). (a) **recommended:** read; row `reads/ignores`, `library-limit`; (b) an xyce warning when a T or O meets `.AC` (a new `DiagnosticCode`, X-M8).
+14. **Lead currents:** `.PRINT I1(T1)`/`I2(T1)` work, `I(T1)` stops; in expressions `I(T1)`, `I1(T1)`, `I1(O1)` and an H controlled by T stop. The library already warns (`CONTROL_SOURCE_MISMATCH` "Xyce stops"; `I1()` an `UNRESOLVED_PARAM`). No change, no row.
+15. `+` lines, comments, tabs, case, a T in a body and `.STEP T1:TD` run. No row.
+
+**O** ([xyce-ref] §2.3.21 p760–761, Table 2-150). Four nodes and an LTRA model.
+
+16. **The model is required** (Table 2-35 and Xyce), though §2.3.21 brackets it: kept required; row `refuses/stops`, `manual-error`.
+17. Five or six nodes then the model run, the extra node dropped: refused (`line_extra`); row `refuses/ignores`, `manual`.
+18. Nothing after the model (`len=`, `IC=`, `M=`, words) stop: refused, no row; Table 6-2 p850 claims an initial condition on the lossy line but no form exists and `IC=` stops: row `refuses/stops`, `manual-error`.
+19. **Model type LTRA** only, folded; an undefined model, another type and a binned `lm.1` named `lm` stop. `model-types.json` `xyce` gains `LossyLine: [LTRA]`; `_MISMATCH_STOPS[_XYCE]` gains `LossyLine`. A numeric model name: across (ii).
+
+**LTRA model** (Table 2-150).
+
+20. Parameters ABS, C, COMPACTABS, COMPACTREL, COMPLEXSTEPCONTROL, G, L, LEN, LININTERP, MIXEDINTERP, NOSTEPLIMIT, QUADINTERP, R, REL, STEPLIMIT, TRUNCDONTCUT, TRUNCNR; the options are `name=value`, not ngspice's bare flags. `LEVEL=2` stops: the switch `LEVEL=2` row gains LTRA (`reads/stops`, `library-limit`). An unknown name warns and is ignored (point 49). A repeat stops (refused).
+21. **A bare word after the parameters** is silently ignored on any xyce `.MODEL` line (first, it shifts the pairs and stops). The library refuses with a generic message: `_LTRA_FLAG_REFUSALS[_XYCE]` (`_rules_statements.py:153`) for ngspice's flag words, "Xyce silently ignores a bare word on a `.MODEL` line; write `NOSTEPLIMIT=1`"; row `refuses/ignores`, `manual`, for every model type.
+22. **`NOSTEPLIMIT=1`** (p761's advice) conflicts with STEPLIMIT, true by default, which wins: read; row `reads/ignores`, `manual-error`.
+23. **(G1, with 50 and 51) Logical values:** see across (i). A1 recommends refusing `true`/`false` with the hint "write `1` or `0`" (row `refuses/runs`, `imprecise`); the alternative is reading them (a new value shape, X-M8).
+24. **(G1) The model's contents:** no parameters, R alone, RL, RLCG, negative values and a missing or zero `LEN` stop; LC, RC, RG run. (a) **recommended:** read (decision 0019 checks no model contents; `.STEP lm:len` runs); row `reads/stops`, `library-limit`; (b) a warning on literal values (a new code).
+
+**Edits (A1).** `set_param` on T uses the generic `_assign` (the reparse refuses `ic`, `rel`, `abs`, `m`; `TD=` to `F=` in one `batch()` works), docstring per dialect; `set_param`/`remove_param` and `set_value` on O, and `set_value` on T, are already `EditError`s; `set_model` on O checks LTRA ("Xyce stops"); `set_model_param` values follow point 23.
+
+**Code sites (A1):** plan 8.1's `_rules_lines.py:85` is now `:86` (`t_unlisted`: a table `_T_UNLISTED[_XYCE]`), `:135` is `:136` (`dialect_form`: "`TD=`, or `F=`"), `:174` is `:175` (U's `l=`: unreachable on xyce, moves to X-M7); also `:126–127`, `:139` (and `:118–119`); `model/model-types.json`; `document/models.py:54`; `model/_rules_statements.py:153`; `grammar/xyce.lark` (`lossless_line`, `lossy_line`, `T_PARAM_KW`, `t_unlisted`, `line_extra`, the `.MODEL` flag words); `xyce-devices.json` (O, T); `devices.md`; specs `XY-TLL-001`, `XY-LTR-001`, `XY-MOD-001`. Not reached on xyce: `_rules_lines.py:63–76`, `:142–149`, `:250–260`, `grammar/loader.py:771`.
+
+Probes: `scratchpad/xm6-a1` (about 175).
+
+**The Y designator (X-D4)** ([xyce-ref] Table 2-35 p178; §2.3.29 p780 "unique with the type"; §2.3.31 p786–796; K §2.3.6 p197, internally `YMIN!K1`; `!` a name character §2.3.2 p184). Xyce reads a Y line as two fields, the type and then always the name; everywhere else it names the device `Y<type>!<name>` (its messages, `.PRINT`, `.MEASURE`, `.STEP`, `.DC`, F/H/W, `I()`, accessors), with a path before it (`X1:YDELAY!d1`). The two tokens or the bare name in a reference stop, and so does `YDELAY!d1` on the Y line. Names are unique by type as written plus name, folded, per scope.
+
+25. **The line:** type and name fold; blanks, tabs, `+` lines and comments between them run. A terminal per X-M6 type, ending at a blank, then the usual gap rules, then the name. No row.
+26. The name is any `WORD`; `d:1`, `d(1)` and `TD=…` are `ParseError`s, agreeing. No row.
+27. **A missing name:** Xyce takes the field after the type as the name (`YDELAY 2 0 1 0 TD=1n` is `YDELAY!2` with a node too few); the library refuses by the node count, its message naming that rule. No row.
+28. `YDELAY!d1 …` and `YDELAY_d1 …` on the line stop: a `ParseError` with the hint "write the type and the name as two fields (`YDELAY d1`)". No row.
+29. **Uniqueness:** the same type and name twice stops; one name under two types, and `YDELAY R1` beside `R1`, run. `DUPLICATE_ELEMENT` is right on either key. Row "a Y device's name is unique only with its type" `reads/runs`, `imprecise`. The manual's YDELAY example (p773) writes four `delay1` lines that stop together; read as alternatives, no row.
+30. K lines are `YMIL!`/`YMIN!` devices inside Xyce; those types are undocumented and refused (point 39), so no collision is reachable. No row.
+31. Synonym types (`YPGBR`, `YPowerGridBranch`) are distinct keys in Xyce: for X-M7.
+32. **References** use `Y<type>!<name>` in `.PRINT` (`I()`, `P()`, `W()`, accessors, wildcards, `N(YMEMRISTOR!mr1_x)`), `.MEASURE`, `.STEP` and `.DC`; the bare name, the two tokens and the type alone stop. `.PRINT` and `.MEASURE` are text (decision 0029 item 5). No row.
+33. **Paths:** `X1:YDELAY!d1` runs (`I()`, `P()`, accessors, `.STEP`); `_path_element` resolves it under option (b) with no change. Internal variables in a body are spelled `y:x1:delay!d1_branch` (`.PRINT` text). No row.
+34. A device-line node spelled like an internal variable is a net of its own, agreeing. No row.
+35. **Currents:** `I()` of YDELAY, YMEMRISTOR or YACC in an expression, and each as the controlling source of F, H or W, stop; under (b) they resolve and are `CONTROL_SOURCE_MISMATCH` "Xyce stops" (not in `_CONTROL_RUNS[_XYCE]`), with no change; the `I()`-target row gains them (`reads/stops`, `library-limit`).
+36. **Accessors** (`{YDELAY!d1:TD}`) stop in expressions, as decision 0032 item 7 says; but `IDENT` (`formula_xyce.lark:77`) has no `!`, so the scan drops them silently. `IDENT` takes `!` not followed by `=` (`{a!=b}` stays a comparison, probed); the accessor row gains the Y form. `_sweep_target` resolves `YDELAY!d1:TD` under (b).
+37. **(G1) `.STEP YDELAY!d1` with no parameter** passes `-norun` and stops at run ("no default parameter"); the library is silent, as on `.STEP D1`. (a) **recommended:** a row only, `reads/stops`, `library-limit`, for every device without a default parameter; (b) a warning when the swept class has no `_PRIMARY_PARAMS` entry (X-M8).
+38. K coupling a Y device stops; the library's `L_REF` refuses it. No row.
+39. **Unknown types** (`YFOO`, `YDELAY2`, `Y DELAY d1`, ngspice's `Y1 … txl`) stop. Xyce reads YPGBR, the deprecated digital Y and YPDE (X-M7's). A closed list of Y types: the five read; the excluded types `UnsupportedConstruct` planned for X-M7 through type-level entries beside the letter's; any other a `ParseError` "not an Xyce Y device type", with point 28's hint and, for `Y1`, "ngspice's TXL line; on Xyce write T or YTRANSLINE". No row.
+40. ngspice and LTspice are unchanged (`TxlLine` stays ngspice's).
+41. **(G1) X-D4, the designator string:**
+    - (a) the two tokens joined by one blank, `"YDELAY d1"`: every reference (`I()`, F/H/W, `.STEP`, paths) is written `YDELAY!d1`, so each lookup must translate, and a caller's lookup must normalise blanks;
+    - (b) **recommended:** `"YDELAY!d1"`, the type and name as written joined by `!`: Xyce's own name everywhere but the line; the folded key is Xyce's; references resolve with today's index; messages read as Xyce's;
+    - (c) the name `"d1"` with a type field: false duplicates (`YDELAY d1` beside `YMEMRISTOR d1`, `R1` beside `YDELAY R1`) and a lookup signature change.
+42. **(G1) The designator span:** (i) **recommended:** one span from the type's first character to the name's last (its slice the two tokens as written); the `Component` docstring says so; (ii) also `type_span` and `name_span` (X-M8). B5 checks `_field_spans` with a `+` line between the tokens.
+43. **(G1) What a caller passes:** (i) **recommended:** only `Y<type>!<name>`, in any case; a designator with a blank gets a `KeyError`/`EditError` naming the `!` form; (ii) also the two tokens.
+44. **The type** is the designator's prefix and the class (point 77); no `y_type` field. `ELEMENT_NAMES` entries per class (X-M8). X-D4 adds no `Literal` value and no `DiagnosticCode` member.
+45. **Grammar:** a two-field designator (`Y_TYPE`, a gap, `WORD`) joined by the transformer; the loader's letter test gains type-level entries; `IDENT` takes `!`; names.md gains N8; the X-M8 checklist gains the designator form for the usage docs (decision 0024 item 11).
+
+**Code sites (A2):** `grammar/xyce.lark:208–210`, `:741`; `xyce-devices.json:24`; `grammar/loader.py:646–657`; `grammar/formula_xyce.lark:77`; `model/_tree.py:329`, `:378–379`; `model/nodes.py:168–182`, `:1171`; `document/index.py:170`, `:296`, `:360`, `:781`, `:835`, `:911`, `:916`; `document/diagnostics.py:717`, `:757`, `:870–930`, `:1130–1140`; `document/document.py:162`; `document/topology.py:163`, `:189`, `:282`; `edit/_ops_common.py:267`; `edit/_ops_remove.py:281`. Unchanged: `dialects.py` `fold_name`, `document/names.py`.
+
+Probes: `scratchpad/xm6-a2` (145).
+
+**The five Y devices.**
+
+46. **Node counts:** YTRANSLINE 2, YDELAY 4, YACC 3, YMEMRISTOR 2; YLIN point 60. On YTRANSLINE and YMEMRISTOR Xyce takes N nodes, then the first word that names a model, dropping any word between silently; exact counts, a `ParseError` otherwise; row `refuses/ignores`, `manual`. On YDELAY and YACC (no model) an extra field stops.
+47. **Instance parameters** are closed lists per type (points 54, 58, 61, 66, 70); unknown names, `M=`, `TEMP=`, `IC=`, positional values, flags and model parameters stop (refused, no row). Folded, any order, `+` lines; braced, quoted and bare values run (X-D5). A comma stops. A repeat runs with the last: the repeat row. A missing `=` runs: refused, row `refuses/runs`, `manual`.
+48. **The model** of YTRANSLINE, YLIN and YMEMRISTOR is required, right after the nodes; missing, undefined or wrongly typed stops. Types TRANSLINE, LIN and MEMRISTOR, folded, no synonyms; `model-types.json` `xyce` gains them and `_MISMATCH_STOPS[_XYCE]` the three classes. Numeric model names: across (ii).
+49. **Model parameter names** are not checked by the library; Xyce warns and ignores an unknown one (also another memristor level's): row `reads/ignores`, `library-limit` (B6 checks for an existing row). A repeat stops (refused).
+50. **(G1, with 23 and 51) Values that are not numbers on `.model`:** LIN's `TSTONEFILE` and MEMRISTOR's `FXPDATA`/`FXMDATA` take a path; LIN's `ISC_FD` and MEMRISTOR's `RESNOISE`/`XNOISE` are logical (Table 2-152 p767; Tables 2-171, 2-173 p800–802). The library refuses the manual's own `.MODEL YLIN_MOD1 LIN TSTONEFILE=yparams.y2p` today. (a) **recommended (A3):** a closed table per model type of path parameters (a bare path without blanks or a `"…"` string, never an expression; `'…'` and `{…}` refused, Xyce stops) and of logical parameters (`TRUE`/`FALSE` in any case, or a number, `{}`, `''`), kept as data beside `model-types.json`; every other parameter as today; (b) any `.model` value may be a bare word or a `"…"` string (a word in a numeric parameter `reads/stops`, `library-limit`); (c) today's rule (YLIN and level 4 memristors cannot be written; `refuses/runs`, `library-limit`).
+51. **(G1, with 23 and 50) Logical instance values** on YDELAY (`EXTRAPOLATION`, `BPENABLED`, `LINEARINTERP`; Table 2-156 p774): `true`/`false`, `1`, `0`, `2`, `{1}` run; `yes`, `T` stop; today X-D5 would read `true` as a parameter (a false `UNRESOLVED_PARAM`). (a) **recommended (A3):** on these names `TRUE`/`FALSE` is an `Identifier` and numbers, `{}`, `''` read as usual; row for numbers `reads/runs`, `imprecise`; (b) `TRUE`/`FALSE` only; row `refuses/runs`, `manual`.
+52. **Ranges** are not checked: `LUMPS` non-integer, negative or 0 (a segmentation fault), `TD` zero or negative stop; one row `reads/stops`, `library-limit`. A negative `LEN` runs: no row.
+
+**YTRANSLINE** ([xyce-ref] §2.3.26 p771–772, Tables 2-154, 2-155).
+
+53. `YTRANSLINE <name> <in> <out> <model> LEN= LUMPS=`: two nodes, ground references; `LUMPS` internal R-L-C sections; runs in `.tran` and `.ac`.
+54. **(G1) Required parameters:** the form writes both, Table 2-154 gives defaults (LEN 0, LUMPS 1); without `LEN` the operating point fails silently (exit 1); without `LUMPS` it runs. (a) **recommended:** `LEN=` required, `LUMPS=` optional, no rows; (b) both required, row `refuses/runs`, `library-limit`.
+55. The TRANSLINE model: `R`, `L`, `C`, `G`, `ELEV` (LC alone runs); `LEVEL=2` stops: the `LEVEL=2` row gains TRANSLINE.
+56. Node: point 77.
+
+**YDELAY** ([xyce-ref] §2.3.27 p773–774, Table 2-156).
+
+57. `YDELAY <name> <out+> <out-> <ctl+> <ctl-> TD= [EXTRAPOLATION=] [BPENABLED=] [LINEARINTERP=]`: four nodes, one branch, like an E; the delay observed; a bare flag stops; in `.ac` unity gain (manual silent, no row).
+58. A closed list of the four; `TD=` required (Xyce stops without it). Values point 51, ranges point 52.
+59. **An undocumented `DELAY` model** (`YDELAY d1 2 0 1 0 dm TD=10n`, `.model dm delay`) runs: refused, row `refuses/runs`, `manual`; DELAY stays out of `model-types.json`.
+
+**YLIN** ([xyce-ref] §2.3.24 p767–768, Table 2-152; plan section 9 risk 6).
+
+60. **(G1) The node count:** the form and Table 2-35 write two nodes, the example four; Xyce requires twice the Touchstone file's port count (a 2-port file with 4 nodes runs, giving the expected 1/3; a 1-port with 2 runs; other counts stop at `-norun`; `ISC_FD=true` changes the port count). (a) **recommended:** an even count of at least 2, as `(n+, n-)` pairs per port, a `ParseError` otherwise; rows: the form against the example `reads/runs`, `imprecise`, a count that does not match the file `reads/stops`, `library-limit`; (b) exactly 2 nodes (refuses the manual's example, `refuses/runs`, `manual-error`); (c) any count of at least 2 (an odd count `reads/stops`, `library-limit`).
+61. The LIN model is required (in point 60's form row), though bracketed; no instance parameters (a closed empty list).
+62. **Analyses:** the manual says `.HB` only (p767); in `.tran`, `.ac`, `.dc` and `.op` Xyce runs it as an open circuit, silently. No row, no diagnostic.
+63. Model parameters `TSTONEFILE`, `ISC_FD`, `INTERPOLATION`, `HIGHPASS`, `LOWPASS`; without `TSTONEFILE` Xyce stops: not checked, row `reads/stops`, `library-limit`.
+64. **(G1) The Touchstone file reference** is on the model only; a relative path resolves against the working directory, not the netlist's folder; the extension is not checked; a missing file stops at `-syntax`. (a) **recommended:** as PWL FILE (decision 0030 item 5) and `tablefile` (decision 0032 item 6): the path is text, never read, no file reference; the two PWL FILE rows extend to `TSTONEFILE` and `FXPDATA`/`FXMDATA`; `set_model_param` replaces it, verified by point 50's rule; (b) a new file-reference kind against the netlist's folder (wrong for Xyce; a new `ReferenceKind`, X-M8).
+65. Node: point 77.
+
+**YACC** ([xyce-ref] §2.3.30 p785).
+
+66. `YACC <name> <acc> <vel> <pos> [V0=] [X0=]`: exactly 3 nodes, no model (a model stops), both parameters optional (default 0), either order; the manual's example reproduced; Xyce's one-connection warnings are expected. No row.
+67. Node: point 77.
+
+**YMEMRISTOR** ([xyce-ref] §2.3.32 p797–802, Tables 2-168 to 2-173).
+
+68. `YMEMRISTOR <name> <n+> <n-> <model> [params]`: two nodes, a required model, one internal state `ymemristor!mr1_x`; the manual's level 2 and 3 examples parse.
+69. **(G1) The LEVEL:** MEMRISTOR takes `LEVEL=2`, `3` or `4`; no LEVEL, 1 and 5 stop (with a misleading message naming the first node). (a) **recommended:** no check; row `reads/stops`, `library-limit`; (b) a warning on a visible model without a level or with a literal level outside 2–4, from a level table like decision 0031 item 5's (X-M8).
+70. **Instance parameters** by level: `IVRELATION` (level 2), `XO` (3 and 4); another level's stops. The closed union, both optional; the level row gains YMEMRISTOR (`reads/stops`, `library-limit`).
+71. `FXPDATA`/`FXMDATA` behave as `TSTONEFILE` (point 64); when absent Xyce opens `filep.dat` and `filem.dat` and stops if missing (point 64's rows).
+72. Node: point 77.
+
+**Edits, look-alikes, the nodes.**
+
+73. `model-types.json` `xyce` gains TRANSLINE, LIN and MEMRISTOR; `_MISMATCH_STOPS[_XYCE]` the three classes; `_TYPE_HINTS` nothing.
+74. **Edits:** `set_param`/`remove_param` with the closed lists and point 51's values (removing `LEN` and `TD` refused by verification); YLIN's `set_param` an `EditError` naming `set_model_param`, as O's; `set_model` on YTRANSLINE, YLIN and YMEMRISTOR with point 48's check, an `EditError` on YDELAY and YACC; `set_value` an `EditError` on all five; `set_model_param` with point 50's verification. `_ops_elements.py:142`, `:245`, `:500` and `_ops_remove.py:103` branch on `isinstance(TransmissionLine)`, which a subclass inherits.
+75. ngspice's `Y` (`TxlLine`) is nearest to YTRANSLINE but stays ngspice's; a TXL model on YTRANSLINE is a type mismatch. No other dialect has the other four.
+76. Every Y type that X-M6 does not read keeps a refusal (point 39).
+77. **(G1) The nodes:** (a) **recommended:** one class per type, as decisions 0019 and 0020 did (X-M8 checklist; no existing class changes): `LumpedLine(TransmissionLine)` with `model` (reusing `_MODEL_LINES` and the line edits); `IdealDelay(Component)` with `output_nodes`/`control_nodes`; `LinearDevice(Component)` with `model` and `port_pairs`; `AcceleratedMass(Component)` with `acceleration`/`velocity`/`position`; `Memristor(Component)` with `model`; (b) as (a), with `IdealDelay` under `TransmissionLine` (it would inherit line edits that assume a model); (c) one `YDevice` with `y_type` (rejected as decision 0020 item 2's single class was). Not `TxlLine`, `_TwoPortLine`, `Vcvs` or `Resistor`.
+
+**Code sites (A3):** `grammar/xyce-devices.json:24`; `grammar/loader.py:653`; `grammar/xyce.lark` (the five rules; `:640–645` and core `param` `core.lark:203` for point 50; `TRUE`/`FALSE` for point 51); `model/_rules_lines.py` (`:187` `txl_line` stays ngspice's); `model/_rules_special.py` or a new module; `model/_rules_statements.py:145`; `model/model-types.json`; `model/nodes.py:451–514`, `:566–660`; `document/index.py:107`, `:656`; `document/models.py:55`, `:63`; `edit/_ops_elements.py:137–146`, `:226–245`, `:490–505`; `edit/_ops_remove.py:87`, `:103`; `discrepancies.md` (the repeat row, numeric model names, the level and `LEVEL=2` rows, the PWL FILE rows).
+
+Probes: `scratchpad/xm6-a3` (about 230).
+
+**Maintainer's decisions at G1 (2026-11-29):**
+
+- **41 (X-D4):** (b), a Y device's designator is `Y<type>!<name>`, the type and the name as written joined by `!` (`"YDELAY!d1"`).
+- **42:** (i), one designator span over both tokens as written.
+- **43:** (i), a caller passes only the `!` form, in any case.
+- **77:** (a), one class per type: `LumpedLine`, `IdealDelay`, `LinearDevice`, `AcceleratedMass`, `Memristor` (X-M8 checklist).
+- **23 with 50 and 51:** (a) of point 50, per-parameter tables kept as data: the path parameters (LIN `TSTONEFILE`, MEMRISTOR `FXPDATA`/`FXMDATA`) take a bare path without blanks or a `"…"` string, never an expression; the logical parameters (LTRA's options, LIN `ISC_FD`, MEMRISTOR `RESNOISE`/`XNOISE`, YDELAY's `EXTRAPOLATION`/`BPENABLED`/`LINEARINTERP`) take `TRUE`/`FALSE` as an `Identifier`, or a number, `{}` or `''`; every other parameter as today.
+- **60:** (a), YLIN takes an even node count of at least 2.
+- **64:** (a), the Touchstone and memristor data files as PWL FILE: text, never read.
+- **54:** (a), YTRANSLINE's `LEN=` required, `LUMPS=` optional.
+- **13, 24, 37, 69:** (a), rows only.
+- The other points as recommended.
 
 ### 5.2 Log
 
 - 2026-11-29: task list written; X-M5 merged as #37.
+- 2026-11-29: the maintainer kept X-M6 as one pull request.
+- 2026-11-29: A1, A2 and A3 done (section 5.1, points 1 to 77; about 175, 145 and 230 probes); G1 questions on points 13, 23 with 50 and 51 (one rule for values that are not numbers), 24, 37, 41 (X-D4), 42, 43, 54, 60, 64, 69 and 77 for the maintainer. Plan 8.1's third X-M6 site (`_rules_lines.py:175`, U's `l=`) is unreachable on xyce and moves to X-M7.
+- 2026-11-29: G1: the maintainer decided the 12 questions (section 5.1), all as recommended; for points 23, 50 and 51, A3's per-parameter tables.
