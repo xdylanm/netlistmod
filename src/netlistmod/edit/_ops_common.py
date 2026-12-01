@@ -31,6 +31,8 @@ from netlistmod.model.nodes import (
     IndentedLine,
     Inductor,
     Jfet,
+    LinearDevice,
+    LossyLine,
     Mesfet,
     ModelStatement,
     Mosfet,
@@ -191,6 +193,18 @@ _BARE_ENDS_AT_BLANK: dict[Dialect, bool] = {
     Dialect.LTSPICE: False,
     _XYCE: True,
 }
+
+
+# The elements whose values are all in their model, by the model's type: set_value, set_param and
+# remove_param refuse them and name set_model_param or remove_model_param. O and its LTRA model
+# (decision 0019), and xyce's YLIN and its LIN model, which takes no instance parameters (decision
+# 0033 item 13; Xyce reference manual §2.3.24 p767). Only an xyce parse produces a YLIN.
+_VALUES_IN_MODEL: dict[type[Component], str] = {LossyLine: "LTRA", LinearDevice: "LIN"}
+
+
+def _values_in_model(element: Component) -> str | None:
+    """The type of the model that holds all of ``element``'s values, or ``None``."""
+    return next((kind for cls, kind in _VALUES_IN_MODEL.items() if isinstance(element, cls)), None)
 
 
 # The name of a positional area, which set_param routes to its slot.
