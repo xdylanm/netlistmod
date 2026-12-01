@@ -89,7 +89,8 @@ class ParamAssignment:
     default values. The value is a :class:`ValueList` for an LTspice ``tc=``, an ``ic=`` and a CPL
     model's matrix, and an
     :class:`Identifier` only for an LTspice bare word in ``mfg``, ``pn`` or ``type``, which is kept
-    verbatim.
+    verbatim, and on xyce for a logical ``TRUE`` or ``FALSE`` (a ``.MODEL`` parameter or a YDELAY
+    parameter) and a bare path (a ``.MODEL`` path parameter such as LIN's ``TSTONEFILE``).
     """
 
     name: str

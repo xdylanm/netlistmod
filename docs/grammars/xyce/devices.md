@@ -42,20 +42,20 @@ checked against [`xyce-devices.json`](../../../src/netlistmod/grammar/xyce-devic
 | V | supported | 1 | X-M1 |
 | W | supported | 2 | X-M5 |
 | X | supported | 1 | X-M1 |
-| Y | planned | 2 | X-M6 |
-| YACC | planned | 2 | X-M6 |
+| Y | supported | 2 | X-M6 |
+| YACC | supported | 2 | X-M6 |
 | YADD | planned | 2 | X-M7 |
 | YAND | planned | 2 | X-M7 |
 | YBUF | planned | 2 | X-M7 |
-| YDELAY | planned | 2 | X-M6 |
+| YDELAY | supported | 2 | X-M6 |
 | YDFF | planned | 2 | X-M7 |
 | YDLTCH | planned | 2 | X-M7 |
 | YINV | planned | 2 | X-M7 |
 | YJKFF | planned | 2 | X-M7 |
-| YLIN | planned | 2 | X-M6 |
+| YLIN | supported | 2 | X-M6 |
 | YMIL | planned | 2 | X-M7 |
 | YMIN | planned | 2 | X-M7 |
-| YMEMRISTOR | planned | 2 | X-M6 |
+| YMEMRISTOR | supported | 2 | X-M6 |
 | YNAND | planned | 2 | X-M7 |
 | YNEURONPOP | planned | 2 | X-M7 |
 | YNOR | planned | 2 | X-M7 |
@@ -72,15 +72,15 @@ checked against [`xyce-devices.json`](../../../src/netlistmod/grammar/xyce-devic
 | YPOWERGRIDGENBUS | planned | 2 | X-M7 |
 | YPOWERGRIDTRANSFORMER | planned | 2 | X-M7 |
 | YTFF | planned | 2 | X-M7 |
-| YTRANSLINE | planned | 2 | X-M6 |
+| YTRANSLINE | supported | 2 | X-M6 |
 | YXOR | planned | 2 | X-M7 |
 | Z | supported | 2 | X-M4 |
 
 A Y line is named by its type, the first field (decision X-D4,
 [decision 0033](../../decisions/0033-xyce-lines-and-y-types.md) items 2 and 3), so the rows below the
 letter Y are its types, and the letter's own row is not used: a Y line whose type is one of
-YTRANSLINE, YDELAY, YLIN, YACC and YMEMRISTOR is read by its grammar rule (`XY-YDS-001`; until X-M6 B4
-reads their bodies, each raises `UnsupportedConstruct`, planned for X-M6); the power-grid types with
+YTRANSLINE, YDELAY, YLIN, YACC and YMEMRISTOR is read by its grammar rule (`XY-YDS-001`; the
+devices `XY-YTL-001`, `XY-YDL-001`, `XY-YLN-001`, `XY-YAC-001` and `XY-YMR-001`); the power-grid types with
 their verbose synonyms, the deprecated digital types, YPDE, and YNEURONPOP, YMIL and YMIN, which Xyce 7.10 reads (probed in X-M6
 B3; the last three by the maintainer's decision), raise `UnsupportedConstruct`, planned for X-M7, by their own rows; any other first field is a
 `ParseError`, not an Xyce Y device type.

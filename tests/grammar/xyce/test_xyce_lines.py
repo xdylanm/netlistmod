@@ -333,7 +333,8 @@ def test_the_logical_parameters_of_ltra_are_those_of_table_2_150() -> None:
     [
         ({}, "under `models`"),
         ({"models": {"LTRA": {"logical": []}}}, "manual `reference`"),
-        ({"models": {"LTRA": {"reference": "x", "path": []}}}, "a kind is one of"),
+        ({"models": {"LTRA": {"reference": "x", "words": []}}}, "a kind is one of"),
+        ({"models": {}, "devices": []}, "under `devices`"),
         ({"models": {"LTRA": {"reference": "x", "logical": "R"}}}, "a kind is one of"),
     ],
 )

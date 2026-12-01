@@ -521,6 +521,79 @@ class CoupledLine(_TwoPortLine):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class LumpedLine(TransmissionLine):
+    """An xyce ``YTRANSLINE`` line (decision 0033 items 7 and 10): two nodes, the input and the
+    output port, each referred to ground, a ``TRANSLINE`` model, and ``LEN=`` (required) and
+    ``LUMPS=`` in ``params``. Only an xyce parse produces it."""
+
+    model: ModelReference
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class IdealDelay(Component):
+    """An xyce ``YDELAY`` line (decision 0033 items 7 and 10): four nodes, the output pair and
+    then the control pair, as on an ``E`` line, and no model; ``TD=`` (required),
+    ``EXTRAPOLATION=``, ``BPENABLED=`` and ``LINEARINTERP=`` are in ``params``, the last three a
+    number, an expression, or ``TRUE`` or ``FALSE`` as an
+    :class:`~netlistmod.model.values.Identifier`. Only an xyce parse produces it."""
+
+    @property
+    def output_nodes(self) -> tuple[Node, ...]:
+        """The positive and the negative output node."""
+        return self.nodes[:2]
+
+    @property
+    def control_nodes(self) -> tuple[Node, ...]:
+        """The positive and the negative control node."""
+        return self.nodes[2:]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LinearDevice(Component):
+    """An xyce ``YLIN`` line (decision 0033 items 7 and 10): an even number of nodes, at least
+    two, a ``(+, -)`` pair for each port of its Touchstone file, then a ``LIN`` model; it takes no
+    instance parameters. Only an xyce parse produces it."""
+
+    model: ModelReference
+
+    @property
+    def port_pairs(self) -> tuple[tuple[Node, Node], ...]:
+        """Each port's positive and negative node, in order."""
+        return tuple(zip(self.nodes[::2], self.nodes[1::2], strict=True))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AcceleratedMass(Component):
+    """An xyce ``YACC`` line (decision 0033 items 7 and 10): three nodes, the acceleration, the
+    velocity and the position, and no model; ``V0=`` and ``X0=`` are in ``params``. Only an xyce
+    parse produces it."""
+
+    @property
+    def acceleration(self) -> Node:
+        """The node whose voltage is the acceleration."""
+        return self.nodes[0]
+
+    @property
+    def velocity(self) -> Node:
+        """The node whose voltage is the velocity."""
+        return self.nodes[1]
+
+    @property
+    def position(self) -> Node:
+        """The node whose voltage is the position."""
+        return self.nodes[2]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Memristor(Component):
+    """An xyce ``YMEMRISTOR`` line (decision 0033 items 7 and 10): two nodes, ``(+)`` then
+    ``(-)``, a ``MEMRISTOR`` model, and ``IVRELATION=`` and ``XO=`` in ``params``. Only an xyce
+    parse produces it."""
+
+    model: ModelReference
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class BehavioralSource(Component):
     """A ``B`` line (decision 0016).
 
@@ -1113,6 +1186,11 @@ BodyItem: TypeAlias = (
     | RcLine
     | TxlLine
     | CoupledLine
+    | LumpedLine
+    | IdealDelay
+    | LinearDevice
+    | AcceleratedMass
+    | Memristor
     | CodeModelDevice
     | OsdiDevice
     | SpecialFunction
@@ -1199,6 +1277,11 @@ ELEMENT_NAMES: dict[type[Component], str] = {
     RcLine: "uniform RC line",
     TxlLine: "TXL transmission line",
     CoupledLine: "coupled transmission line",
+    LumpedLine: "lumped transmission line",
+    IdealDelay: "ideal delay",
+    LinearDevice: "linear device",
+    AcceleratedMass: "accelerated mass",
+    Memristor: "memristor",
     CodeModelDevice: "code model",
     OsdiDevice: "OSDI device",
     SpecialFunction: "special function",

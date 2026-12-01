@@ -1,0 +1,22 @@
+id: XY-YAC-001
+dialect: xyce
+construct: YACC accelerated mass lines (three nodes, no model, V0= and X0=)
+manual_ref:
+- '[xyce-ref] §2.3.30 p785 "Accelerated mass"'
+status: documented
+validation_note: Read from the manual and the X-M6 stage 1 probes (decision 0033 items 7 and 10; xm6-tasks 5.1 points 66 and 67); the solver tests that compare it with XyceNF 7.10 come with X-M6 B6.
+grammar:
+- yacc
+- yac_param
+- YAC_PARAM_KW
+tests:
+- tests/grammar/xyce/test_xyce_ydevices.py::test_each_y_device_reads_its_form
+- tests/grammar/xyce/test_xyce_ydevices.py::test_the_typed_views_of_the_y_devices
+- tests/grammar/xyce/test_xyce_ydevices.py::test_a_wrong_node_count_is_refused
+- tests/grammar/xyce/test_xyce_ydevices.py::test_a_name_after_the_nodes_and_the_model_is_refused
+- tests/grammar/xyce/test_xyce_ydevices.py::test_a_parameter_without_equals_is_refused
+- tests/grammar/xyce/test_xyce_ydevices.py::test_a_name_outside_the_list_is_refused
+- tests/grammar/xyce/test_xyce_ydevices.py::test_other_refused_y_forms_name_the_rule
+- tests/grammar/xyce/test_xyce_ydevices.py::test_malformed_y_lines_are_refused
+- tests/grammar/xyce/test_xyce_ydevices.py::test_the_current_of_a_y_device_stops_xyce
+notes: '`AcceleratedMass` (decision 0033 item 10): after the name, exactly three nodes, the acceleration, the velocity and the position (`acceleration`, `velocity`, `position`), no model, then the optional `V0=` and `X0=`, folded, in either order, each an instance value of decision X-D5. Refused: another node count, with the two-field hint; a fourth name, a model among them (Xyce stops on a model); a listed name without `=`; a name outside the list (`IC=`); a positional or braced field; a repeat. `I(YACC!a1)` and YACC as the control of F, H or W are `CONTROL_SOURCE_MISMATCH` (Xyce stops). Xyce''s warnings about the velocity and position nodes are expected (§2.3.30).'
