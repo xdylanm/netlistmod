@@ -37,12 +37,14 @@ from netlistmod.edit._ops_common import (
     _refuse_impedance_flag,
     _refuse_over_comment,
     _removal_edit,
+    _values_in_model,
 )
 from netlistmod.edit._ops_nonlinear import use_instead
 from netlistmod.edit._ops_remove import _removal
 from netlistmod.edit.plan import Edit, SlotCheck
 from netlistmod.errors import EditError
 from netlistmod.model.nodes import (
+    AcceleratedMass,
     BehavioralSource,
     BipolarTransistor,
     Capacitor,
@@ -56,10 +58,12 @@ from netlistmod.model.nodes import (
     ExpressionSwitch,
     FraProbe,
     FrequencyAnalyzer,
+    IdealDelay,
     Inductor,
     Jfet,
+    LinearDevice,
     LosslessLine,
-    LossyLine,
+    Memristor,
     Mesfet,
     MutualCoupling,
     OsdiDevice,
@@ -99,7 +103,11 @@ def set_value(
     """Replace the value of an R, C or L line, or add one after the nodes (on xyce after the
     model, which comes first; decision 0027 item 5); replace a source's DC value (never adding
     one or a ``DC`` keyword); or replace the gain of an E, F, G or H line (decision 0015 item
-    10)."""
+    10).
+
+    On xyce T, O and the five Y devices have no value slot (decision 0033 item 13): YLIN, like
+    O, keeps its values in its model (use ``set_model_param``); T, YTRANSLINE, YDELAY, YACC and
+    YMEMRISTOR take ``set_param``."""
     element = _element(netlist, designator, scope, in_definition)
     reason = reason or f"set_value {designator}"
     if isinstance(element, _TWO_TERMINAL):
@@ -134,12 +142,22 @@ def set_value(
         return [Edit(element.value.span, value, reason, (_VALUE,))]
     if isinstance(element, MutualCoupling):
         raise EditError(f"`{designator}` is a coupling; use set_coupling to set its value")
-    if isinstance(element, LossyLine):
+    held = _values_in_model(element)
+    if held is not None:
         raise EditError(
             f"`{designator}` is {_a_kind(element)} and has no value slot; its values are in its "
-            "LTRA model (use set_model_param)"
+            f"{held} model (use set_model_param)"
         )
-    if isinstance(element, TransmissionLine | OsdiDevice | SpecialFunction | FrequencyAnalyzer):
+    if isinstance(
+        element,
+        TransmissionLine
+        | OsdiDevice
+        | SpecialFunction
+        | FrequencyAnalyzer
+        | IdealDelay
+        | AcceleratedMass
+        | Memristor,
+    ):
         raise EditError(
             f"`{designator}` is {_a_kind(element)} and has no value slot; use set_param to set "
             "its parameters"
@@ -179,7 +197,16 @@ def set_param(
     a linear G and a G with ``VALUE=`` or ``CUR=``, ``RCCONST=`` and ``SMOOTHBSRC=`` on an E with
     ``VALUE=`` or ``VOL=``, nothing on F, H or the other forms; B's parameters are checked by the
     reparse against its list. S and W take none, and ``control`` on S points to
-    ``set_expression`` (decision 0032 item 10)."""
+    ``set_expression`` (decision 0032 item 10).
+
+    On xyce a T takes the closed list ``Z0`` (or ``ZO``), ``TD``, ``F`` and ``NL`` (decision 0033
+    items 4 and 13): any other name, ``IC=`` among them, is refused by the reparse, as is a
+    second length; to switch from ``TD=`` to ``F=``, set one and remove the other in one
+    ``batch()``. The Y devices take their closed lists, which the reparse checks with their
+    values (decision 0033 items 7 and 8): YTRANSLINE ``LEN`` and ``LUMPS``, YDELAY ``TD``,
+    ``EXTRAPOLATION``, ``BPENABLED`` and ``LINEARINTERP`` (a logical value is ``TRUE``,
+    ``FALSE``, a number or an expression), YACC ``V0`` and ``X0``, YMEMRISTOR ``IVRELATION`` and
+    ``XO``. YLIN, like O, takes none: its values are in its LIN model (use ``set_model_param``)."""
     element = _element(netlist, designator, scope, in_definition)
     reason = f"set_param {designator} {name}"
     found_fold = netlist.scope(scope).fold
@@ -223,10 +250,11 @@ def set_param(
                 only = "; on ngspice only F and G take `m=`"
             raise EditError(f"`{designator}` takes no parameter `{name}`{only}")
         return _assign(element.params, element, name, value, reason, folded=found_fold)
-    if isinstance(element, LossyLine):
+    held = _values_in_model(element)
+    if held is not None:
         raise EditError(
             f"`{designator}` is {_a_kind(element)} and takes no parameter; its values are in its "
-            "LTRA model (use set_model_param)"
+            f"{held} model (use set_model_param)"
         )
     if isinstance(element, CodeModelDevice):
         raise EditError(
@@ -240,7 +268,8 @@ def set_param(
         )
     if isinstance(element, FrequencyAnalyzer):
         return _analyzer_param(netlist, element, name, value, reason, found_fold)
-    if isinstance(element, OsdiDevice | SpecialFunction):
+    if isinstance(element, OsdiDevice | SpecialFunction | IdealDelay | AcceleratedMass | Memristor):
+        # The xyce Y devices' closed lists and values are the grammar's (decision 0033 item 13).
         return _assign(element.params, element, name, value, reason, folded=found_fold)
     if isinstance(element, TransmissionLine):
         if isinstance(element, LosslessLine) and folded in _IMPEDANCE:
@@ -474,7 +503,9 @@ def set_model(
     """Replace the model name of an R, C, L, D, Q, M, J, Z, S, W, O, U, Y, P, ngspice A or N line,
     or add one after the value of an R, C or L line that has none (decision 0007 item 3; review
     round 1; decision 0019: O takes LTRA, U URC, Y TXL and P CPL; decision 0020: A and N take any
-    type that is not built in). The switch types are the dialect's: on ngspice and LTspice S takes
+    type that is not built in; decision 0033: on xyce O takes LTRA, YTRANSLINE TRANSLINE, YLIN LIN
+    and YMEMRISTOR MEMRISTOR, and a wrong type says that Xyce stops; YDELAY and YACC take no
+    model). The switch types are the dialect's: on ngspice and LTspice S takes
     an SW model and W a CSW model (decisions 0014 and 0015); on xyce every form of S and W takes
     VSWITCH, ISWITCH or SWITCH (decision 0032 item 9). On
     xyce the model of an R, C or L goes right after the nodes, also beside a value written ``R=``,
@@ -484,6 +515,10 @@ def set_model(
     element = _element(netlist, designator, scope, in_definition)
     if isinstance(element, LosslessLine):
         raise EditError(f"`{designator}` is {_a_kind(element)} and has no model")
+    if isinstance(element, IdealDelay | AcceleratedMass):
+        raise EditError(
+            f"`{designator}` is {_a_kind(element)} and has no model ({_NO_MODEL[type(element)]})"
+        )
     if isinstance(element, SpecialFunction):
         raise EditError(
             f"`{designator}` is {_a_kind(element)}: its function `{element.function.name}` is not "
@@ -500,6 +535,8 @@ def set_model(
             TransmissionLine,
             CodeModelDevice,
             OsdiDevice,
+            LinearDevice,
+            Memristor,
         ),
     ):
         raise EditError(f"`{designator}` is {_a_kind(element)} line and has no model")
@@ -565,6 +602,16 @@ def set_model(
     # Without a model the grammar requires a value; the model goes right after it.
     assert isinstance(element, _TWO_TERMINAL) and element.value is not None
     return [_insert(element.value.span.end, conventions.field(model), reason, _MODEL, 1)]
+
+
+# Why an xyce Y device without a model takes none (decision 0033 item 7).
+_NO_MODEL: dict[type[Component], str] = {
+    IdealDelay: (
+        "Xyce reference manual §2.3.27 p773; Xyce also runs an undocumented DELAY model, which "
+        "the library refuses"
+    ),
+    AcceleratedMass: "Xyce reference manual §2.3.30 p785; Xyce stops on a model",
+}
 
 
 def remove_value(

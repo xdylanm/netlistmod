@@ -27,11 +27,13 @@ from netlistmod.edit._ops_common import (
     _refuse_over_comment,
     _removal_edit,
     _spans,
+    _values_in_model,
     resolve_scope,
 )
 from netlistmod.edit.plan import Edit
 from netlistmod.errors import EditError
 from netlistmod.model.nodes import (
+    AcceleratedMass,
     BehavioralSource,
     BipolarTransistor,
     Capacitor,
@@ -41,10 +43,11 @@ from netlistmod.model.nodes import (
     CurrentSource,
     Diode,
     FrequencyAnalyzer,
+    IdealDelay,
     Inductor,
     Jfet,
     LosslessLine,
-    LossyLine,
+    Memristor,
     Mesfet,
     ModelStatement,
     OsdiDevice,
@@ -73,7 +76,12 @@ def remove_param(
 ) -> list[Edit]:
     """Remove the named parameter ``name`` of an element line: every line on which
     :func:`~netlistmod.edit._ops_elements.set_param` sets one. ``z0`` and ``zo`` name one
-    parameter of a T line."""
+    parameter of a T line.
+
+    On xyce (decision 0033 item 13) the Y devices' parameters are removed as any other; the
+    reparse refuses removing a required one (YTRANSLINE's ``LEN=``, YDELAY's ``TD=``, a T's
+    ``Z0=`` and length). YLIN, like O, takes no parameter on its line (use
+    ``remove_model_param``)."""
     element = _element(netlist, designator, scope, in_definition)
     reason = f"remove_param {designator} {name}"
     fold = netlist.scope(scope).fold
@@ -84,10 +92,11 @@ def remove_param(
             f"`{designator}` is a subcircuit call: its instance parameters cannot be removed "
             "(set_instance_param sets them)"
         )
-    if isinstance(element, LossyLine):
+    held = _values_in_model(element)
+    if held is not None:
         raise EditError(
-            f"`{designator}` is a lossy transmission line and takes no parameter; its values are "
-            "in its LTRA model (use remove_model_param)"
+            f"`{designator}` is {_a_kind(element)} and takes no parameter; its values are in its "
+            f"{held} model (use remove_model_param)"
         )
     if isinstance(element, CodeModelDevice):
         raise EditError(
@@ -107,6 +116,9 @@ def remove_param(
         OsdiDevice,
         SpecialFunction,
         FrequencyAnalyzer,
+        IdealDelay,
+        AcceleratedMass,
+        Memristor,
     )
     if not isinstance(element, takes):
         raise EditError(f"`{designator}` is {_a_kind(element)} line and takes no parameters")

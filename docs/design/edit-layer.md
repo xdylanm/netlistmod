@@ -356,6 +356,28 @@ verification and placement. The dialect branches of the operations are tables ke
   every switch form; `set_switch_state` puts a new state right after the model, before
   `CONTROL=`. `tests/edits/test_xyce_controlled_edits.py` holds their golden diffs and refusals.
 
+- **Transmission lines and Y devices** (X-M6 B5; decision 0033 items 2, 8, 9 and 13; the
+  class-keyed tables `_VALUES_IN_MODEL` in `_ops_common.py` and `_NO_MODEL` in `_ops_elements.py`,
+  since only an xyce parse produces the Y classes): every operation that takes a designator takes a
+  Y device's `Y<type>!<name>` in any case; a designator with a blank is an `EditError` naming the
+  `!` form. `set_param` on T is the generic assignment: the reparse refuses
+  names outside `Z0 ZO TD F NL` (`IC=` with its hint) and a second length, so a switch from `TD=`
+  to `F=` sets one and removes the other in one `batch()`. `set_param` and `remove_param` on
+  YTRANSLINE (through the `TransmissionLine` branches, as `LumpedLine`), YDELAY, YACC and YMEMRISTOR
+  follow their closed lists and decision 0033 item 8's logical values, which the reparse checks
+  (`T`, `F` and other words refused); removing YTRANSLINE's `LEN=` or YDELAY's `TD=` is refused by
+  it. YLIN, like O, takes no parameter: `set_param`, `remove_param` and `set_value` name
+  `set_model_param` or `remove_model_param` and its LIN model. `set_model` takes LTRA on O,
+  TRANSLINE on YTRANSLINE, LIN on YLIN and MEMRISTOR on YMEMRISTOR, a wrong type saying that Xyce
+  stops (`_MISMATCH_STOPS`); on YDELAY and YACC it is an `EditError` citing the manual. `set_value`
+  is an `EditError` on all seven. `set_model_param` writes a path (bare, a `"…"` string, or a number,
+  which reads as the path it spells) or a logical value, verified by the reparse (a path in `'…'`
+  or `{…}`, `T`/`F`, a word in a numeric parameter refused). Renaming is not an operation (section 5;
+  architecture §7.3): a crafted plan that changes a Y device's name is a `TopologyViolation`, and one that
+  changes its type makes another device. A `+` line between the type and the name is inside the
+  designator's span, so removals and insertions find the fields across it.
+  `tests/edits/test_xyce_line_edits.py` holds their golden diffs and refusals.
+
 `tests/edits/test_xyce_edits.py` holds the golden diffs and refusals, and
 `tests/solver/test_xyce_edit_results.py` checks that edited netlists still run in Xyce with the
 expected value.
