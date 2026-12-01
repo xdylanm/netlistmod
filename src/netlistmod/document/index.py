@@ -68,7 +68,10 @@ from netlistmod.model.nodes import (
     GlobalParamStatement,
     IcDirective,
     Inductor,
+    LinearDevice,
     LossyLine,
+    LumpedLine,
+    Memristor,
     ModelStatement,
     Mosfet,
     MutualCoupling,
@@ -104,7 +107,7 @@ from netlistmod.source import SourceText, Span
 
 _T = TypeVar("_T")
 # The transmission lines that refer to a model (T has none; decision 0019).
-_MODEL_LINES = LossyLine | RcLine | TxlLine | CoupledLine
+_MODEL_LINES = LossyLine | RcLine | TxlLine | CoupledLine | LumpedLine
 # The ngspice devices whose model may be any type that is not built in (decision 0020).
 _OPEN_MODEL = CodeModelDevice | OsdiDevice
 
@@ -674,6 +677,8 @@ def _collect(
                 | Switch
                 | MutualCoupling
                 | _MODEL_LINES
+                | LinearDevice
+                | Memristor
                 | _OPEN_MODEL,
             )
             and item.model is not None

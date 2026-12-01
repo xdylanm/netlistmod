@@ -77,7 +77,7 @@ from netlistmod.model.values import (
     Value,
     ValueList,
 )
-from netlistmod.model.xyce_values import model_values
+from netlistmod.model.xyce_values import LOGICAL_WORDS, logical_refusal, model_values
 from netlistmod.source import Span
 
 _CPL_MATRICES = frozenset({"r", "l", "g", "c"})
@@ -160,16 +160,15 @@ _LTRA_FLAG_REFUSALS: dict[Dialect, str | None] = {
         "it silently ignores one); write each parameter as `name=value`, as `NOSTEPLIMIT=1`"
     ),
 }
-# Whether a `.model` value may be a word, read through the per-type table of logical parameters
-# (xyce: `model/xyce-values.json`, decision 0033 item 8). On ngspice and LTspice a word value is
-# one of their own forms (a dotted value, a code model's boolean or string), checked elsewhere.
+# Whether a `.model` value may be a word or a string, read through the per-type table of logical
+# and path parameters (xyce: `model/xyce-values.json`, decision 0033 items 8 and 9). On ngspice and
+# LTspice a word value is one of their own forms (a dotted value, a code model's boolean or
+# string), checked elsewhere.
 _WORD_VALUES: dict[Dialect, bool] = {
     Dialect.NGSPICE: False,
     Dialect.LTSPICE: False,
     _XYCE: True,
 }
-# The words a logical parameter takes, folded (decision 0033 item 8).
-_LOGICAL_WORDS = frozenset({"true", "false"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -253,7 +252,7 @@ class StatementsRules(ElementsRules):
         fields = paren.fields if paren is not None else tuple(element.fields)
         params, flags = self._model_fields(str(model_type), fields)
         if _WORD_VALUES[self._dialect]:
-            self._check_word_values(str(model_type), params)
+            params = self._check_model_values(str(model_type), params)
         if _MODEL_REPEAT_REFUSED[self._dialect]:
             seen: set[str] = set()
             for param in params:
@@ -344,40 +343,66 @@ class StatementsRules(ElementsRules):
                 flags.append(node)
         return tuple(params), tuple(flags)
 
-    def _check_word_values(self, model_type: str, params: tuple[ParamAssignment, ...]) -> None:
-        """Refuse a word as an xyce `.MODEL` value unless the parameter is logical in the model
-        type's table and the word is `TRUE` or `FALSE`, in any case (decision 0033 item 8): Xyce
-        7.10 stops on any other word, `T` and `F` among them."""
+    def _check_model_values(
+        self, model_type: str, params: tuple[ParamAssignment, ...]
+    ) -> tuple[ParamAssignment, ...]:
+        """Read an xyce `.MODEL` value that is a word or a string by the model type's table
+        (decision 0033 items 8 and 9): a logical parameter takes `TRUE` or `FALSE`, in any case,
+        and Xyce 7.10 stops on any other word, `T` and `F` among them; a path parameter takes a
+        word or a string, and a number there is a path as written, kept as text; any other word
+        or string, and an expression as a path, are refused. Returns the parameters, a path
+        written as a number read as text."""
         table = model_values(model_type)
+        checked: list[ParamAssignment] = []
         for param in params:
             value = param.value
-            if not isinstance(value, Identifier):
-                continue
             kind = table.kinds.get(param.name.lower()) if table is not None else None
-            word = value.name
-            if kind == "logical" and word.lower() in _LOGICAL_WORDS:
+            if kind == "path":
+                assert table is not None
+                checked.append(self._model_path(param, table.reference))
                 continue
-            if table is not None and kind == "logical":
-                if word.lower() in ("t", "f"):
-                    why = (
-                        f"Xyce stops on `T` and `F`, although its manual writes the logical values "
-                        f"as T/F (Xyce reference manual {table.reference})"
-                    )
-                else:
-                    why = (
-                        "a logical value is `TRUE` or `FALSE`, in any case, or a number, and Xyce "
-                        f"stops on any other word (Xyce reference manual {table.reference})"
-                    )
+            checked.append(param)
+            if isinstance(value, Formula) and value.delimiter == '"':
                 raise self._error_at(
                     value.span.start,
-                    f"`{word}` for `{param.name}=`: {why}; write `TRUE` or `FALSE`, or `1` or `0`",
+                    f'`"{value.text}"` for `{param.name}=`: a `.MODEL` value is a number or an '
+                    "expression in braces or quotes, and only a file's path is written in double "
+                    "quotes",
+                )
+            if not isinstance(value, Identifier):
+                continue
+            word = value.name
+            if kind == "logical" and word.lower() in LOGICAL_WORDS:
+                continue
+            if table is not None and kind == "logical":
+                raise self._error_at(
+                    value.span.start, logical_refusal(word, param.name, table.reference)
                 )
             raise self._error_at(
                 value.span.start,
                 f"`{word}` for `{param.name}=`: a `.MODEL` value is a number or an expression in "
                 f"braces or quotes (`{{{word}}}` for a parameter), and Xyce stops on a word; only "
-                f"a logical parameter takes one, `TRUE` or `FALSE`",
+                f"a logical parameter takes one, `TRUE` or `FALSE`, and a path parameter a path",
             )
+        return tuple(checked)
+
+    def _model_path(self, param: ParamAssignment, reference: str) -> ParamAssignment:
+        """A path parameter's value: a word or a double-quoted string as written, and a number
+        as the path it spells (Xyce opens a file named `10`; probed in X-M6 B4); never an
+        expression, which Xyce stops on (decision 0033 items 8 and 9)."""
+        value = param.value
+        if isinstance(value, NumericValue):
+            text = Identifier(value.text, value.span)
+            return ParamAssignment(param.name, text, param.span, param.name_span)
+        if isinstance(value, Formula) and value.delimiter in ("{", "'"):
+            written = self._source.text[value.span.start : value.span.end]
+            raise self._error_at(
+                value.span.start,
+                f"`{written}` for `{param.name}=`: a file's path is written bare, without blanks, "
+                f"or in double quotes, and Xyce stops on a path in braces or single quotes (Xyce "
+                f'reference manual {reference}); write `"{value.text}"`',
+            )
+        return param
 
     def model_paren(self, children: list[Any]) -> _Field:
         fields = [child for child in children if isinstance(child, _Field)]

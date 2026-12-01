@@ -10,7 +10,7 @@
 // The element lines of B5 are R, C, L, K, V and I (DC and AC parts), D and X; X-M3 adds P and the
 // transient functions (decision 0030), X-M4 the transistors Q, M, J and Z (decision 0031), X-M5
 // the dependent sources E, F, G and H, the behavioural source B and the switches S and W
-// (decision 0032), X-M6 the transmission lines T and O and the Y designator (decision 0033). X-M2
+// (decision 0032), X-M6 the transmission lines T and O, the Y designator and five Y devices (decision 0033). X-M2
 // (decision 0028) reads the directives, and closes the list of dot-commands (B4, decision 0028 item 1): the
 // typed ones, the untyped ones read as UnknownDirective (DOT_NAME), and `.PREPROCESS ADDRESISTORS`;
 // any other dot-command has no terminal, so the parser stops at its first character and the
@@ -115,7 +115,11 @@ first_line: TITLE_TEXT LINE_END             -> implicit_title
                | cswitch
                | lossless_line
                | lossy_line
-               | y_planned
+               | ytransline
+               | ydelay
+               | ylin
+               | yacc
+               | ymemristor
                | xy_ic_stmt
                | xy_nodeset_stmt
                | stray_enddata
@@ -645,23 +649,28 @@ model_stmt: MODEL_KW x_name x_name (param | model_flag)* (NL | eol)
           | MODEL_KW x_name x_name model_paren (NL | eol)
 model_paren: LPAR ((model_param_first | model_flag_first) (param | model_flag)*)? rparen
            | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) model_paren
-model_param_first: WORD EQ (NUMBER | BRACE_FORMULA | QUOTE_FORMULA | MODEL_WORD)
+model_param_first: WORD EQ (NUMBER | BRACE_FORMULA | QUOTE_FORMULA | MODEL_WORD | STRING_VALUE)
                  | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) model_param_first
 
-// Words on a .MODEL line (decision 0033 items 6 and 8): a bare word among the parameters (an
+// Words on a .MODEL line (decision 0033 items 6, 8 and 9): a bare word among the parameters (an
 // ngspice LTRA flag such as `nosteplimit`, or any other) is recognised only to be refused, since
-// Xyce silently ignores it after the parameters (model_flag, model_flag_first). A value that is a
-// word (MODEL_WORD: a letter or `_`, then name characters) is read as a name only where the
-// per-type table of logical parameters (model/xyce-values.json) lists the parameter and the word
-// is `TRUE` or `FALSE`, in any case; the transformer refuses any other (`T`, `F`, `yes`, a word
-// in a numeric parameter). It starts with a letter or `_`, so it never meets a number.
+// Xyce silently ignores it after the parameters (model_flag, model_flag_first). A value that is
+// neither a number nor an expression in braces or quotes is a word (MODEL_WORD: any characters
+// but blanks, `;`, quotes, parentheses, braces, `=` and `,`, so also a path such as
+// `../data/y2.s2p` or `C:/data/y2.s2p`) or a string in double quotes (STRING_VALUE); the
+// transformer reads them by the per-type table of model/xyce-values.json. A logical parameter
+// takes the word `TRUE` or `FALSE`, in any case, as a name; a path parameter (LIN's TSTONEFILE,
+// MEMRISTOR's FXPDATA and FXMDATA) takes a word or a string as its path, kept as text and never
+// read, and a number as written is a path there too; the transformer refuses every other word or
+// string (`T`, `F`, `yes`, a word in a numeric parameter, a string outside a path). MODEL_WORD
+// ranks below NUMBER, so a number is never a word.
 // spec: XY-MOD-002
-%extend param: SEP WORD EQ MODEL_WORD
+%extend param: SEP WORD EQ (MODEL_WORD | STRING_VALUE)
 model_flag: SEP WORD
           | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) model_flag
 model_flag_first: WORD
                 | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) model_flag_first
-MODEL_WORD.2: /[A-Za-z_]/ _XY_CHAR*
+MODEL_WORD.2: /[^ \t\r\n;'"(){}=,]+/
 
 // .INC, .INCL and .INCLUDE take one path, in single or double quotes or none ([xyce-ref] §2.1.15
 // p49), and may be continued by `+` lines. The statement is kept as opaque text.
@@ -1317,18 +1326,69 @@ O_NAME.4: /[Oo]/ _XY_CHAR*
 // with one span from the type's first character to the name's last. Any other first field of a Y
 // line matches no terminal, so the parser stops at its `Y`: the loader refuses it as not an Xyce Y
 // device type, or, for a type X-M7 decides (xyce-devices.json), as UnsupportedConstruct.
-// y_planned stands for the five devices until X-M6 B4 gives each its body: the rest of the line
-// is read only so that the transformer can refuse the device, planned for X-M6, by its
-// designator.
+// After the name, each device's rule (X-M6 B4, below) takes the same fields, as S and W do: every
+// name is one field (y_word, a NODE_WORD), which the transformer classifies by its place (the
+// device's nodes, then its model where it has one), so that a wrong count gets a message naming
+// the device's form; then the device's own closed list of parameters, each `name=` and an
+// instance value (decision X-D5), in any order with the words, which the transformer orders.
+// Recognised with the rest of the line only to be refused: a `name=` outside the device's list
+// (y_unlisted, INST_KEY) and a braced or quoted field (y_extra), which Xyce stops on.
 // spec: XY-YDS-001
-y_planned: _y_type y_name y_rest* (NL | eol)
-_y_type: Y_TRANSLINE | Y_DELAY | Y_LIN | Y_ACC | Y_MEMRISTOR
 y_name: SEP WORD
       | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) y_name
-y_rest: SEP REST_TEXT
-      | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) y_rest
+y_word: SEP NODE_WORD
+      | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) y_word
+y_unlisted: SEP INST_KEY REST_TEXT* NL
+          | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) y_unlisted
+y_extra: SEP (BRACE_FORMULA | QUOTE_FORMULA) REST_TEXT* NL
+       | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) y_extra
 Y_TRANSLINE.4: /ytransline(?![^ \t\r\n;])/i
 Y_DELAY.4: /ydelay(?![^ \t\r\n;])/i
 Y_LIN.4: /ylin(?![^ \t\r\n;])/i
 Y_ACC.4: /yacc(?![^ \t\r\n;])/i
 Y_MEMRISTOR.4: /ymemristor(?![^ \t\r\n;])/i
+
+// YTRANSLINE ([xyce-ref] §2.3.26 p771–772, Table 2-154; decision 0033 item 7): two nodes, the
+// TRANSLINE model, then `LEN=` (required) and `LUMPS=`, in any case and any order.
+// spec: XY-YTL-001
+ytransline: Y_TRANSLINE y_name (y_word | ytl_param)* (y_unlisted | y_extra | NL | eol)
+ytl_param: SEP YTL_PARAM_KW EQ _inst_value
+         | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) ytl_param
+YTL_PARAM_KW.4: /(?:len|lumps)(?=[ \t]*=)/i
+
+// YDELAY ([xyce-ref] §2.3.27 p773–774, Table 2-156; decision 0033 items 7 and 8): four nodes,
+// the output pair and then the control pair, no model, then `TD=` (required), `EXTRAPOLATION=`,
+// `BPENABLED=` and `LINEARINTERP=`, the last three logical. A bare value that is one word
+// (YDL_WORD: a letter or `_`, then name characters, up to a blank, `;` or the line's end) is its
+// own terminal, above BARE_FORMULA, so that the transformer reads `TRUE` or `FALSE`, in any case,
+// as a name on a logical parameter and refuses any other word there (`T`, `F`, `yes`; decision
+// 0033 item 8); on `TD=` it is a bare expression, as BARE_FORMULA would be (decision X-D5).
+// spec: XY-YDL-001
+ydelay: Y_DELAY y_name (y_word | ydl_param)* (y_unlisted | y_extra | NL | eol)
+ydl_param: SEP YDL_PARAM_KW EQ (_inst_value | YDL_WORD)
+         | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) ydl_param
+YDL_PARAM_KW.4: /(?:td|extrapolation|bpenabled|linearinterp)(?=[ \t]*=)/i
+YDL_WORD.6: /[A-Za-z_][A-Za-z0-9_.#@$`]*(?![^ \t\r\n;])/
+
+// YLIN ([xyce-ref] §2.3.24 p767–768; decision 0033 items 7 and 9): an even number of nodes, at
+// least two, a `(+, -)` pair for each port of the Touchstone file, then the LIN model, which is
+// required; no instance parameters (its file is the model's TSTONEFILE, XY-MOD-002).
+// spec: XY-YLN-001
+ylin: Y_LIN y_name y_word* (y_unlisted | y_extra | NL | eol)
+
+// YACC ([xyce-ref] §2.3.30 p785; decision 0033 item 7): three nodes, the acceleration, the
+// velocity and the position, no model, then `V0=` and `X0=`.
+// spec: XY-YAC-001
+yacc: Y_ACC y_name (y_word | yac_param)* (y_unlisted | y_extra | NL | eol)
+yac_param: SEP YAC_PARAM_KW EQ _inst_value
+         | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) yac_param
+YAC_PARAM_KW.4: /(?:v0|x0)(?=[ \t]*=)/i
+
+// YMEMRISTOR ([xyce-ref] §2.3.32 p797–802, Tables 2-168, 2-170 and 2-172; decision 0033 item 7):
+// two nodes, the MEMRISTOR model, then `IVRELATION=` (level 2) and `XO=` (levels 3 and 4), the
+// union over the levels, since the level is the model's.
+// spec: XY-YMR-001
+ymemristor: Y_MEMRISTOR y_name (y_word | ymr_param)* (y_unlisted | y_extra | NL | eol)
+ymr_param: SEP YMR_PARAM_KW EQ _inst_value
+         | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) ymr_param
+YMR_PARAM_KW.4: /(?:ivrelation|xo)(?=[ \t]*=)/i

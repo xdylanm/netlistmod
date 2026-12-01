@@ -147,14 +147,18 @@ def test_every_element_line_is_unsupported(letter: str) -> None:
 def test_the_x_m1_to_x_m6_letters_are_supported_and_the_rest_planned() -> None:
     matrix = device_matrix(_XYCE)
     supported = {letter for letter, entry in matrix.items() if entry["status"] == "supported"}
-    assert supported == set("CDIKLRVXPQMJZEFGHBSWTO")
+    # A Y line is read by its type (decision 0033 item 3): the letter and the five X-M6 types.
+    y_types = {"YTRANSLINE", "YDELAY", "YLIN", "YACC", "YMEMRISTOR"}
+    assert supported - y_types == set("CDIKLRVXPQMJZEFGHBSWTOY")
+    assert y_types <= supported
+    supported -= y_types
     assert all(
-        matrix[letter]["milestone"] == "X-M1" for letter in supported - set("PQMJZEFGHBSWTO")
+        matrix[letter]["milestone"] == "X-M1" for letter in supported - set("PQMJZEFGHBSWTOY")
     )
     assert matrix["P"]["milestone"] == "X-M3"
     assert all(matrix[letter]["milestone"] == "X-M4" for letter in "QMJZ")
     assert all(matrix[letter]["milestone"] == "X-M5" for letter in "EFGHBSW")
-    assert all(matrix[letter]["milestone"] == "X-M6" for letter in "TO")
+    assert all(matrix[letter]["milestone"] == "X-M6" for letter in ("T", "O", "Y", *y_types))
     assert {entry["status"] for entry in matrix.values()} == {"planned", "supported"}
     # A and N are not Xyce letters ([xyce-ref] Table 2-35 p177–178).
     assert "A" not in matrix

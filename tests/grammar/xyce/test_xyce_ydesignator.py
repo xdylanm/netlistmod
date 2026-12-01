@@ -3,10 +3,9 @@ points 25 to 45).
 
 A Y line writes its type and its name as two fields, and the designator joins them as written,
 `Y<type>!<name>`, Xyce's own name for the device everywhere but its line. The type is one of the
-closed list YTRANSLINE, YDELAY, YLIN, YACC and YMEMRISTOR; X-M6 B4 reads their bodies, so until
-then each is UnsupportedConstruct, planned for X-M6, which names the joined designator. The types
-X-M7 decides are UnsupportedConstruct by their own entries in the device matrix; any other first
-field is a ParseError. References and lookups use the `!` form.
+closed list YTRANSLINE, YDELAY, YLIN, YACC and YMEMRISTOR, whose bodies X-M6 B4 reads
+(test_xyce_ydevices.py). The types X-M7 decides are UnsupportedConstruct by their own entries in
+the device matrix; any other first field is a ParseError. References and lookups use the `!` form.
 """
 
 from __future__ import annotations
@@ -59,13 +58,13 @@ def _error(line: str) -> ParseError:
         ("YDELAY d1 2 0 1 0 TD=1n", "YDELAY!d1"),
         # Both fields fold, and the designator keeps them as written.
         ("ydelay D1 2 0 1 0 TD=1n", "ydelay!D1"),
-        ("YDelay\td1 2 0 1 0", "YDelay!d1"),
+        ("YDelay\td1 2 0 1 0 TD=1n", "YDelay!d1"),
         # Blanks, tabs, `+` lines and comments may stand between them (point 25).
-        ("YDELAY   \t d1", "YDELAY!d1"),
-        ("YDELAY\n+ d1 2 0 1 0", "YDELAY!d1"),
-        ("YDELAY ; c\n* a comment\n+ d1\n+ 2 0 1 0", "YDELAY!d1"),
-        ("YDELAY\n  indented\n+ d1 2 0", "YDELAY!d1"),
-        ("YDELAY d1;c", "YDELAY!d1"),
+        ("YDELAY   \t d1 2 0 1 0 TD=1n", "YDELAY!d1"),
+        ("YDELAY\n+ d1 2 0 1 0 TD=1n", "YDELAY!d1"),
+        ("YDELAY ; c\n* a comment\n+ d1\n+ 2 0 1 0 TD=1n", "YDELAY!d1"),
+        ("YDELAY\n  indented\n+ d1 2 0 1 0 TD=1n", "YDELAY!d1"),
+        ("YACC a1;c\n+ 1 2 3", "YACC!a1"),
         # The name is any WORD (point 26), `!` among its characters.
         ("YMEMRISTOR a.b[1]! 1 2 m", "YMEMRISTOR!a.b[1]!"),
         ("YTRANSLINE 5 1 2 tm LEN=1", "YTRANSLINE!5"),
@@ -74,13 +73,13 @@ def _error(line: str) -> ParseError:
     ],
 )
 def test_a_y_line_joins_its_type_and_its_name(line: str, designator: str) -> None:
-    # Until X-M6 B4 reads the bodies, each of the five is refused by its designator.
-    error = _unsupported(line)
-    assert (error.line, error.column) == (2, 1)
-    kind = designator.split("!")[0].upper()
-    assert error.construct == (
-        f"{kind} device `{designator}`, not yet supported on Xyce (planned for X-M6)"
-    )
+    text = f"t\n{line}\n.END\n"
+    item = _parse(text).items[1]
+    assert item.designator == designator
+    span = item.designator_span
+    assert span.start == 2
+    written = text[span.start : span.end]
+    assert written.split()[0] + "!" + written.split()[-1] == designator
 
 
 @pytest.mark.parametrize(
@@ -178,7 +177,9 @@ def test_the_matrix_lists_each_y_type() -> None:
     matrix = device_matrix(_XYCE)
     types = {key: entry for key, entry in matrix.items() if len(key) > 1}
     assert {key for key, entry in types.items() if entry["milestone"] == "X-M6"} == set(_READ)
-    assert all(key.startswith("Y") and entry["status"] == "planned" for key, entry in types.items())
+    # X-M6 B4 reads the five; the rest are planned for X-M7.
+    assert all(key.startswith("Y") for key in types)
+    assert {key for key, entry in types.items() if entry["status"] == "supported"} == set(_READ)
     assert {
         "YPGBR",
         "YPOWERGRIDBRANCH",

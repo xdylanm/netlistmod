@@ -245,7 +245,7 @@ the switches S and W (B4):
   crashes at setup on a constant `CONTROL=`: rows of [discrepancies.md](./discrepancies.md).
 
 X-M6 ([decision 0033](../../decisions/0033-xyce-lines-and-y-types.md)) reads the transmission
-lines T and O (B2; the Y devices follow in B3 and B4):
+lines T and O (B2), the Y designator (B3) and five Y devices (B4):
 
 - **T** (`XY-TLL-001`): four nodes, then `Z0=` (or `ZO=`) and the length as `TD=` or `F=` with an
   optional `NL=`, each an instance value. Both impedance spellings, a name written twice, no
@@ -256,15 +256,26 @@ lines T and O (B2; the Y devices follow in B3 and B4):
   a `MODEL_TYPE_MISMATCH` that says Xyce stops.
 - **Words on `.MODEL`** (`XY-MOD-002`): a bare word among the parameters (ngspice's LTRA flags
   among them) is refused, as Xyce ignores it; a word as a value is read only as `TRUE` or `FALSE`
-  of a logical parameter (LTRA's options, `model/xyce-values.json`); `T`, `F` and other words are
-  refused.
+  of a logical parameter (LTRA's options, LIN's `ISC_FD`, MEMRISTOR's `RESNOISE` and `XNOISE`;
+  `model/xyce-values.json`), and a word, a number or a string in double quotes as the path of a
+  path parameter (LIN's `TSTONEFILE`, MEMRISTOR's `FXPDATA` and `FXMDATA`), kept as text and never
+  read; `T`, `F`, other words, other strings and a path in braces or single quotes are refused.
 - **The Y designator** (`XY-YDS-001`, B3; decision X-D4): a Y line writes its type and its name as
   two fields, with blanks, `+` lines or comments between them, and the designator is the two joined
   by `!` as written, `YDELAY!d1`, with one span over both fields; references and lookups use that
-  form. The type is one of YTRANSLINE, YDELAY, YLIN, YACC and YMEMRISTOR, each refused as planned for
-  X-M6 until B4 reads its body; the types X-M7 decides (power grid, the deprecated digital types,
-  YPDE) are `UnsupportedConstruct` by their own rows in [devices.md](./devices.md); the type and the
-  name in one field (`YDELAY!d1`), and any other type, are a `ParseError`.
+  form. The type is one of YTRANSLINE, YDELAY, YLIN, YACC and YMEMRISTOR; the types X-M7 decides
+  (power grid, the deprecated digital types, YPDE) are `UnsupportedConstruct` by their own rows in
+  [devices.md](./devices.md); the type and the name in one field (`YDELAY!d1`), and any other type,
+  are a `ParseError`.
+- **The five Y devices** (B4; decision 0033 item 7): YTRANSLINE (`XY-YTL-001`, a `LumpedLine`: two
+  nodes, a TRANSLINE model, `LEN=` required and `LUMPS=`), YDELAY (`XY-YDL-001`, an `IdealDelay`:
+  four nodes, no model, `TD=` required and three logical parameters), YLIN (`XY-YLN-001`, a
+  `LinearDevice`: an even number of nodes, at least two, and a LIN model), YACC (`XY-YAC-001`, an
+  `AcceleratedMass`: three nodes, `V0=` and `X0=`) and YMEMRISTOR (`XY-YMR-001`, a `Memristor`: two
+  nodes, a MEMRISTOR model, `IVRELATION=` and `XO=`). After the name every name is classified by
+  its place; another node count, a name after the nodes and the model, a listed parameter without
+  `=`, a name outside the closed list, a parameter written twice, a positional value and a missing
+  `LEN=` or `TD=` are refused. Another model type is a `MODEL_TYPE_MISMATCH` that says Xyce stops.
 
 Every other line is refused (`XY-UNS-001`): an element line of another letter is
 `UnsupportedConstruct`, naming the milestone of its letter ([devices.md](./devices.md)); A and N, not Xyce letters, are a
@@ -358,7 +369,7 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-MEA-001](./specs/XY-MEA-001.yaml) | .MEASURE and .MEAS (a required mode of the closed list; the body kept as text) | observed | 5 + 11 solver | xyce XyceNF Release 7.10.0 (2026-11-16, 2026-11-22) |
 | [XY-MES-001](./specs/XY-MES-001.yaml) | Z MESFET lines (3 nodes, area and the closed parameter list) | validated | 7 + 9 solver | xyce XyceNF Release 7.10.0 (2026-11-23) |
 | [XY-MOD-001](./specs/XY-MOD-001.yaml) | .MODEL statements (parameters with or without parentheses; xyce model types) | validated | 8 + 4 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
-| [XY-MOD-002](./specs/XY-MOD-002.yaml) | words on a .MODEL line (a bare word refused; TRUE or FALSE for a logical parameter) | documented | 6 + 0 solver |  |
+| [XY-MOD-002](./specs/XY-MOD-002.yaml) | words on a .MODEL line (a bare word refused; TRUE or FALSE for a logical parameter; a path for a path parameter) | documented | 9 + 0 solver |  |
 | [XY-MOS-001](./specs/XY-MOS-001.yaml) | M MOSFET lines (3 to 7 nodes, no area, OFF, IC=, TNODEOUT= and the closed parameter list) | validated | 17 + 19 solver | xyce XyceNF Release 7.10.0 (2026-11-23) |
 | [XY-MUT-001](./specs/XY-MUT-001.yaml) | K mutual inductors (coupling and optional CORE model) | validated | 4 + 4 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-NAM-001](./specs/XY-NAM-001.yaml) | node and device names (legal characters) | validated | 4 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
@@ -400,9 +411,14 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-VCC-001](./specs/XY-VCC-001.yaml) | G voltage-controlled current source lines (gain, VALUE=, CUR=, TABLE, POLY; M) | validated | 7 + 7 solver | xyce XyceNF Release 7.10.0 (2026-11-28) |
 | [XY-VCV-001](./specs/XY-VCV-001.yaml) | E voltage-controlled voltage source lines (gain, VALUE=, VOL=, TABLE, POLY) | validated | 5 + 7 solver | xyce XyceNF Release 7.10.0 (2026-11-28) |
 | [XY-XTR-001](./specs/XY-XTR-001.yaml) | shared transistor line shape (Q, M, J, Z), with the model types, binned M models, the node count against the model's LEVEL and the area edits | validated | 31 + 25 solver | xyce XyceNF Release 7.10.0 (2026-11-23) |
-| [XY-YDS-001](./specs/XY-YDS-001.yaml) | the Y designator (the type and the name as two fields, joined as `Y<type>!<name>`; the closed list of Y types) | documented | 15 + 0 solver |  |
+| [XY-YAC-001](./specs/XY-YAC-001.yaml) | YACC accelerated mass lines (three nodes, no model, V0= and X0=) | documented | 9 + 0 solver |  |
+| [XY-YDL-001](./specs/XY-YDL-001.yaml) | YDELAY ideal delay lines (four nodes, no model, TD= and three logical parameters) | documented | 19 + 0 solver |  |
+| [XY-YDS-001](./specs/XY-YDS-001.yaml) | the Y designator (the type and the name as two fields, joined as `Y<type>!<name>`; the closed list of Y types) | documented | 23 + 0 solver |  |
+| [XY-YLN-001](./specs/XY-YLN-001.yaml) | YLIN linear device lines (an even number of nodes and a LIN model) | documented | 8 + 0 solver |  |
+| [XY-YMR-001](./specs/XY-YMR-001.yaml) | YMEMRISTOR memristor lines (two nodes, a MEMRISTOR model, IVRELATION= and XO=) | documented | 13 + 0 solver |  |
+| [XY-YTL-001](./specs/XY-YTL-001.yaml) | YTRANSLINE lumped transmission line lines (two nodes, a TRANSLINE model, LEN= and LUMPS=) | documented | 10 + 0 solver |  |
 
-74 entries: 63 validated, 6 observed, 0 disputed, 5 documented.
+79 entries: 63 validated, 6 observed, 0 disputed, 10 documented.
 
 ## Lookaround terminals
 
@@ -450,3 +466,5 @@ parse states. The blocks are a `.LIB` definition (B4) and a `.DATA` table (X-M2 
 | `B_QUANTITY_KW.4`, `B_LT_QUANTITY_KW.4`, `B_PARAM_KW.4` | `v` or `i`; `r` or `p`; `m`, `rcconst`, `smoothbsrc` or `temp`; in any case, when blanks and a `=` follow (lookaheads; X-M5 B3) | after B's nodes (the quantities); after B's expression (`B_QUANTITY_KW`, refused, and `B_PARAM_KW`) | `INST_KEY.3`, `REST_TEXT.2` | They outrank `INST_KEY`, so a quantity or a listed name is read and any other `name=` is `INST_KEY`, refused; their words differ, and the lookahead makes `m` never take the start of `mult=` or `v` that of `value=`. |
 | `T_PARAM_KW.4`, `T_NOEQ_KW.4` | `z0`, `zo`, `td`, `f` or `nl`, in any case, when blanks and a `=` follow (`T_PARAM_KW`), or when a blank, `;` or a line end follows and no blanks and `=` do (`T_NOEQ_KW`, refused) (lookaheads; X-M6 B2) | after a T line's four nodes and each of its parameters | `INST_KEY.3`, `NODE_WORD.2`, `NUMBER.3`, `BRACE_FORMULA.3`, `QUOTE_FORMULA.3`; at their priority each other | They outrank `INST_KEY` and `NODE_WORD`, so a listed name before `=` is a parameter, any other `name=` is `INST_KEY` (refused), and a listed name without `=` is recognised to be refused with its own message; their lookaheads exclude each other and make `f` never take the start of `fx=` or `td` that of `td2`. `NODE_WORD` there is only a field to refuse (`t_positional`), so a word they outrank is never a node. |
 | `Y_TRANSLINE.4`, `Y_DELAY.4`, `Y_LIN.4`, `Y_ACC.4`, `Y_MEMRISTOR.4` | `ytransline`, `ydelay`, `ylin`, `yacc` or `ymemristor`, in any case, when no character but a blank, a tab, `;` or a line end follows (a negative lookahead; X-M6 B3) | at the start of a statement | the other designator terminals (`R_NAME.4` and the rest), none of which begins with `y` | The lookahead ends the type where its field ends, so `YDELAY2`, `YLINX`, `YDELAY!d1` and `YDELAY_d1` match no terminal: the parser stops at the line's `Y` and the loader refuses the field by the type list (`XY-YDS-001`). The five words differ, and none is a prefix of another followed by a blank. |
+| `YTL_PARAM_KW.4`, `YDL_PARAM_KW.4`, `YAC_PARAM_KW.4`, `YMR_PARAM_KW.4` | `len` or `lumps`; `td`, `extrapolation`, `bpenabled` or `linearinterp`; `v0` or `x0`; `ivrelation` or `xo`; in any case, when blanks and a `=` follow (lookaheads; X-M6 B4) | after a YTRANSLINE, YDELAY, YACC or YMEMRISTOR line's name, wherever a name may stand, each in its own device's rule | `INST_KEY.3`, `NODE_WORD.2`, `BRACE_FORMULA.3`, `QUOTE_FORMULA.3` | They outrank `INST_KEY` and `NODE_WORD`, so a listed name before `=` is a parameter and any other `name=` is `INST_KEY` (refused, `y_unlisted`); without a `=` the lookahead fails, so a node or model named `td` or `len` stays a `NODE_WORD`, and a listed name without `=` is refused by its place. The lookahead makes `len` never take the start of `length=` or `td` that of `td2=`. |
+| `YDL_WORD.6` | a letter or `_`, then letters, digits and `_ . # @ $` and the backtick, when no character but a blank, a tab, `;` or a line end follows (a negative lookahead; X-M6 B4) | the value of a YDELAY parameter, after `=` | `BARE_FORMULA.5`, `NUMBER.3`, `BRACE_FORMULA.3`, `QUOTE_FORMULA.3` | It outranks `BARE_FORMULA`, so a bare value that is one word is its own token, which the transformer reads as `TRUE` or `FALSE` on a logical parameter, refuses as another word there, and reads as a bare expression on `TD=`; the lookahead leaves `p*2` or `max(a,b)` to `BARE_FORMULA`. It starts with a letter or `_`, so it never meets a number, and the expressions start with `{` or `'`. |

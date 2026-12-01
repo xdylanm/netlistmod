@@ -1,0 +1,26 @@
+id: XY-YMR-001
+dialect: xyce
+construct: YMEMRISTOR memristor lines (two nodes, a MEMRISTOR model, IVRELATION= and XO=)
+manual_ref:
+- '[xyce-ref] §2.3.32 p797–802 "Memristor Device"'
+status: documented
+validation_note: Read from the manual and the X-M6 stage 1 probes (decision 0033 items 7 and 10; xm6-tasks 5.1 points 68 to 72); the solver tests that compare it with XyceNF 7.10 come with X-M6 B6.
+grammar:
+- ymemristor
+- ymr_param
+- YMR_PARAM_KW
+tests:
+- tests/grammar/xyce/test_xyce_ydevices.py::test_each_y_device_reads_its_form
+- tests/grammar/xyce/test_xyce_ydevices.py::test_the_typed_views_of_the_y_devices
+- tests/grammar/xyce/test_xyce_ydevices.py::test_a_wrong_node_count_is_refused
+- tests/grammar/xyce/test_xyce_ydevices.py::test_a_name_after_the_nodes_and_the_model_is_refused
+- tests/grammar/xyce/test_xyce_ydevices.py::test_a_parameter_without_equals_is_refused
+- tests/grammar/xyce/test_xyce_ydevices.py::test_a_name_outside_the_list_is_refused
+- tests/grammar/xyce/test_xyce_ydevices.py::test_other_refused_y_forms_name_the_rule
+- tests/grammar/xyce/test_xyce_ydevices.py::test_a_netlist_of_the_five_reads_without_findings
+- tests/grammar/xyce/test_xyce_ydevices.py::test_another_model_type_is_a_mismatch_that_stops_xyce
+- tests/grammar/xyce/test_xyce_ydevices.py::test_an_undefined_model_is_unresolved
+- tests/grammar/xyce/test_xyce_ydevices.py::test_the_y_model_types_are_xyces
+- tests/grammar/xyce/test_xyce_ydevices.py::test_a_name_under_two_types_or_beside_another_letter_is_distinct
+- tests/grammar/xyce/test_xyce_ydevices.py::test_the_current_of_a_y_device_stops_xyce
+notes: '`Memristor` (decision 0033 item 10): after the name, exactly two nodes, (+) and then (-), then the MEMRISTOR model, required, right after the nodes, then `IVRELATION=` (level 2, Table 2-168) and `XO=` (levels 3 and 4, Tables 2-170 and 2-172), the union over the levels, since the level is the model''s (another level''s parameter `reads/stops`: the level row), each an instance value of decision X-D5. Refused: another node count, with the two-field hint; a name after the model, which Xyce drops between the nodes and the model it finds (`refuses/ignores`, `manual`); a listed name without `=`; a name outside the list (`level=` and the model''s parameters); a positional field; a repeat; a numeric model name or one with `:`. Another model type is a `MODEL_TYPE_MISMATCH` that says Xyce stops. The MEMRISTOR model''s `LEVEL` is not checked (G1 point 69, a row); its `FXPDATA` and `FXMDATA` are paths and `RESNOISE` and `XNOISE` logical (XY-MOD-002). `I(YMEMRISTOR!mr1)` and YMEMRISTOR as a control are `CONTROL_SOURCE_MISMATCH` (Xyce stops).'

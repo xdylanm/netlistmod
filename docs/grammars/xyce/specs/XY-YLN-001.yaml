@@ -1,0 +1,19 @@
+id: XY-YLN-001
+dialect: xyce
+construct: YLIN linear device lines (an even number of nodes and a LIN model)
+manual_ref:
+- '[xyce-ref] §2.3.24 p767–768 "Linear device"'
+status: documented
+validation_note: Read from the manual and the X-M6 stage 1 probes (decision 0033 items 7, 9 and 10; xm6-tasks 5.1 points 60 to 65); the solver tests that compare it with XyceNF 7.10 come with X-M6 B6.
+grammar:
+- ylin
+tests:
+- tests/grammar/xyce/test_xyce_ydevices.py::test_each_y_device_reads_its_form
+- tests/grammar/xyce/test_xyce_ydevices.py::test_the_typed_views_of_the_y_devices
+- tests/grammar/xyce/test_xyce_ydevices.py::test_a_wrong_node_count_is_refused
+- tests/grammar/xyce/test_xyce_ydevices.py::test_ylin_takes_no_instance_parameter
+- tests/grammar/xyce/test_xyce_ydevices.py::test_other_refused_y_forms_name_the_rule
+- tests/grammar/xyce/test_xyce_ydevices.py::test_a_netlist_of_the_five_reads_without_findings
+- tests/grammar/xyce/test_xyce_ydevices.py::test_another_model_type_is_a_mismatch_that_stops_xyce
+- tests/grammar/xyce/test_xyce_ydevices.py::test_the_y_model_types_are_xyces
+notes: '`LinearDevice` (decision 0033 item 10): after the name, an even number of nodes, at least two, a `(+, -)` pair for each port of the model''s Touchstone file (`port_pairs`; G1 point 60: the manual''s form against its four-node example is a row, `reads/runs`, `imprecise`, and a count that does not match the file `reads/stops`, `library-limit`), then the LIN model, required; no instance parameters. The last name is the model, so an odd count or a missing model is one refusal, with the two-field hint. Refused: any `name=` (its parameters, the Touchstone file among them, are the model''s); a positional or braced field; a numeric model name. The Touchstone file is the LIN model''s `TSTONEFILE`, a path kept as text and never read (XY-MOD-002, decision 0033 item 9). Another model type is a `MODEL_TYPE_MISMATCH` that says Xyce stops. Xyce runs YLIN outside `.HB` as an open circuit, silently (no diagnostic, point 62).'
