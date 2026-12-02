@@ -1,6 +1,6 @@
 # X-M6 task list — xyce transmission lines and Y-types
 
-> **Status:** COMPLETE (2026-12-02) — approved by the maintainer as #39; the outcome is [decision 0033](../../../decisions/0033-xyce-lines-and-y-types.md)
+> **Status:** COMPLETE (2026-12-02) — approved by the maintainer and merged as #39; the outcome is [decision 0033](../../../decisions/0033-xyce-lines-and-y-types.md)
 > **Follows:** [X-M5](./xm5-tasks.md) (merged as #37) and decisions [0026](../../../decisions/0026-the-xyce-dialect.md) to [0032](../../../decisions/0032-xyce-controlled-sources-and-switches.md). Plan: [xyce-plan.md](../../xyce-plan.md) sections 3, 5, 6 (X-D4), 8 and 8.1. Governed by [architecture.md](../../../architecture.md) (§2, §6, §7, §9.3, §10, §11, §12) and decisions [0019](../../../decisions/0019-transmission-lines.md) and [0020](../../../decisions/0020-special-and-mixed-signal-devices.md).
 
 ## 1. Scope
