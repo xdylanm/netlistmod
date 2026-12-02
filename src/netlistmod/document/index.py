@@ -45,6 +45,7 @@ from netlistmod.dialects import _XYCE, Dialect
 from netlistmod.document.lines import Line, Lines, ScopePath
 from netlistmod.document.names import fold, is_automatic_global, is_ground, net_name
 from netlistmod.grammar.formula import builtin_functions, parse_formula
+from netlistmod.grammar.loader import element_types
 from netlistmod.model._numbers import reads_as_number
 from netlistmod.model.nodes import (
     AcDirective,
@@ -180,8 +181,9 @@ _PRIMARY_PARAMS: dict[type, str] = {
 }
 
 # What a caller is told when a designator it passes holds a blank or a tab, which no designator
-# does (decision 0033 item 2, X-D4): on xyce, a Y device's designator is its type and its name
-# joined by `!`, never the two fields as written; `{joined}` is the designator so joined.
+# does, and its first word is a type the dialect reads (`grammar.loader.element_types`; decision
+# 0033 item 2, X-D4): on xyce, a Y device's designator is its type and its name joined by `!`,
+# never the two fields as written; `{joined}` is the designator so joined.
 _DESIGNATOR_HINTS: dict[Dialect, str | None] = {
     Dialect.NGSPICE: None,
     Dialect.LTSPICE: None,
@@ -405,11 +407,15 @@ class Scope:
 
     def designator_hint(self, designator: str) -> str:
         """What a ``KeyError`` or ``EditError`` for a designator that names no element adds: on
-        xyce, a designator with a blank gets the ``!`` form of a Y device; otherwise nothing."""
+        xyce, a designator with a blank whose first word is a Y type it reads (``YDELAY d1``, in
+        any case) gets the ``!`` form of a Y device; otherwise nothing (``R 1``; X-M6 R1)."""
         hint = _DESIGNATOR_HINTS[self.dialect]
-        if hint is None or not any(blank in designator for blank in " 	"):
+        words = designator.split()
+        if hint is None or not any(blank in designator for blank in " 	") or not words:
             return ""
-        return "; " + hint.format(joined="!".join(designator.split()))
+        if words[0].upper() not in element_types(self.dialect):
+            return ""
+        return "; " + hint.format(joined="!".join(words))
 
     def describe(self) -> str:
         """A human-readable name for messages: ``top level`` or ``subcircuit `a > b```."""

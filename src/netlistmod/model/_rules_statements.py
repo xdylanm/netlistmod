@@ -347,10 +347,11 @@ class StatementsRules(ElementsRules):
         self, model_type: str, params: tuple[ParamAssignment, ...]
     ) -> tuple[ParamAssignment, ...]:
         """Read an xyce `.MODEL` value that is a word or a string by the model type's table
-        (decision 0033 items 8 and 9): a logical parameter takes `TRUE` or `FALSE`, in any case,
-        and Xyce 7.10 stops on any other word, `T` and `F` among them; a path parameter takes a
-        word or a string, and a number there is a path as written, kept as text; any other word
-        or string, and an expression as a path, are refused. Returns the parameters, a path
+        (decision 0033 items 8 and 9): a logical parameter takes `TRUE` or `FALSE`, in any case;
+        a path parameter takes a word or a string, and a number there is a path as written, kept
+        as text; any other word or string, and an expression as a path, are refused. Xyce 7.10
+        reads a `.param` name as a value and stops on any other word, `T` and `F` among them; the
+        library refuses both (`{p}` for a parameter; X-M6 R1). Returns the parameters, a path
         written as a number read as text."""
         table = model_values(model_type)
         checked: list[ParamAssignment] = []
@@ -376,13 +377,15 @@ class StatementsRules(ElementsRules):
                 continue
             if table is not None and kind == "logical":
                 raise self._error_at(
-                    value.span.start, logical_refusal(word, param.name, table.reference)
+                    value.span.start,
+                    logical_refusal(word, param.name, table.reference, model=True),
                 )
             raise self._error_at(
                 value.span.start,
                 f"`{word}` for `{param.name}=`: a `.MODEL` value is a number or an expression in "
-                f"braces or quotes (`{{{word}}}` for a parameter), and Xyce stops on a word; only "
-                f"a logical parameter takes one, `TRUE` or `FALSE`, and a path parameter a path",
+                f"braces or quotes (`{{{word}}}` for a parameter); Xyce reads a parameter name "
+                f"there and stops on any other word; only a logical parameter takes a word, "
+                f"`TRUE` or `FALSE`, and a path parameter a path",
             )
         return tuple(checked)
 

@@ -372,7 +372,9 @@ verification and placement. The dialect branches of the operations are tables ke
   stops (`_MISMATCH_STOPS`); on YDELAY and YACC it is an `EditError` citing the manual. `set_value`
   is an `EditError` on all seven. `set_model_param` writes a path (bare, a `"…"` string, or a number,
   which reads as the path it spells) or a logical value, verified by the reparse (a path in `'…'`
-  or `{…}`, `T`/`F`, a word in a numeric parameter refused). Renaming is not an operation (section 5;
+  or `{…}`, `T`/`F`, a word in a numeric parameter refused); a path with a blank that is not in
+  double quotes is an `EditError` telling the caller to quote it, never quoted for it (X-M6 R1;
+  P11). Renaming is not an operation (section 5;
   architecture §7.3): a crafted plan that changes a Y device's name is a `TopologyViolation`, and one that
   changes its type makes another device. A `+` line between the type and the name is inside the
   designator's span, so removals and insertions find the fields across it.

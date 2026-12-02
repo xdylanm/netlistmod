@@ -144,6 +144,12 @@ def test_a_name_outside_the_list_is_refused_at_the_name(line: str) -> None:
         # Xyce runs `Z0 100 TD 2n` (5.1 point 4).
         ("T1 a 0 b 0 Z0 100 TD 2n", 12, "`Z0` without `=`: write `Z0=` and its value"),
         ("T1 a 0 b 0 Z0=50 td 1n", 18, "`td` without `=`"),
+        ("T1 a 0 b 0 Z0=50 TD {1n}", 18, "Xyce runs it, reading the next field as the value"),
+        # Xyce stops on a listed name that no value follows (X-M6 R1; probed).
+        ("T1 a 0 b 0 Z0=50 TD=1n f", 24, "Xyce stops on a parameter name that no value follows"),
+        ("T1 a 0 b 0 Z0=50 F=1g NL", 23, "Xyce stops on a parameter name that no value follows"),
+        ("T1 a 0 b 0 Z0=50 TD F=1g", 18, "Xyce stops on a parameter name that no value follows"),
+        ("T1 a 0 b 0 Z0=50 TD=1n f ; c", 24, "Xyce stops on a parameter name that no value"),
         # Xyce stops on a fifth node, a model or a positional value (5.1 point 2; probed).
         ("T1 a 0 b 0 e Z0=50 TD=1n", 12, "`e`: a T line takes four nodes"),
         ("T1 a 0 b 0 Z0=50 TD=1n tmod", 24, "Xyce stops on a fifth node, a model or a"),
@@ -157,6 +163,19 @@ def test_other_t_forms_are_refused_with_their_own_message(
     error = _error(line)
     assert (error.line, error.column) == (2, column)
     assert reason in error.reason
+
+
+def test_a_listed_name_without_equals_gives_the_full_message() -> None:
+    # Xyce runs the paired form (5.1 point 4) and stops on a name alone (X-M6 R1).
+    manual = "its manual writes each parameter of T as `name=<value>` (Xyce reference manual "
+    assert _error("T1 a 0 b 0 Z0 100 TD 2n").reason == (
+        "`Z0` without `=`: write `Z0=` and its value; Xyce runs it, reading the next field as "
+        f"the value, and {manual}§2.3.25 p769)"
+    )
+    assert _error("T1 a 0 b 0 Z0=50 TD=1n f").reason == (
+        "`f` without `=`: write `f=` and its value; Xyce stops on a parameter name that no value "
+        f"follows, and {manual}§2.3.25 p769)"
+    )
 
 
 @pytest.mark.parametrize(
@@ -362,6 +381,35 @@ def test_a_word_as_a_model_value_is_refused_unless_logical(
     error = _error(line)
     assert (error.line, error.column) == (2, column)
     assert reason in error.reason
+
+
+@pytest.mark.parametrize(
+    ("line", "column", "reason"),
+    [
+        # Xyce reads a `.param` name as a `.MODEL` value, and stops on any other word (X-M6 R1;
+        # probed): `refuses/runs`, `imprecise`.
+        (
+            ".model dm D IS=p",
+            16,
+            "`p` for `IS=`: a `.MODEL` value is a number or an expression in braces or quotes "
+            "(`{p}` for a parameter); Xyce reads a parameter name there and stops on any other "
+            "word; only a logical parameter takes a word, `TRUE` or `FALSE`, and a path parameter "
+            "a path",
+        ),
+        (
+            ".model lm ltra STEPLIMIT=p",
+            26,
+            "`p` for `STEPLIMIT=`: a logical value is `TRUE` or `FALSE`, in any case, or a "
+            "number; Xyce reads a parameter name there (write `{p}` for one) and stops on any "
+            "other word (Xyce reference manual Table 2-150 p760); write `TRUE` or `FALSE`, or "
+            "`1` or `0`",
+        ),
+    ],
+)
+def test_a_parameter_name_as_a_model_value_is_refused(line: str, column: int, reason: str) -> None:
+    error = _error(f".param p=0\n{line}")
+    assert (error.line, error.column) == (3, column)
+    assert error.reason == reason
 
 
 @pytest.mark.parametrize(
