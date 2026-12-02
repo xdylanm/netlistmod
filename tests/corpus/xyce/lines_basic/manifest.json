@@ -1,0 +1,17 @@
+{
+  "family": "lines_basic",
+  "origin": "Authored in this repository for the X-M6 xyce grammar (task B6)",
+  "license": "MIT",
+  "author": "xdylanm",
+  "date": "2026-12-01",
+  "notes": "The T and O lines, the LTRA model and the five Y devices of X-M6 (decision 0033): T with Z0= or ZO= and TD= or F= with NL=, values braced, quoted or bare, over a `+` line; O with LTRA models whose logical options take true/false and numbers; YTRANSLINE, YDELAY (the type and the name on two lines), YLIN with its Touchstone file, YACC (sharing the name d1 with a YDELAY, as Xyce allows) and YMEMRISTOR on levels 2 and 3. The solver test adds `.op` before `.END`, in which YLIN is an open circuit (xm6-tasks 5.1 point 62). The `_crlf` file is the CRLF variant of its LF twin.",
+  "fixtures": {
+    "lines.cir": "de7164f823f95f88c8c53a868612440ca37ae7d47d355f882a9439f6787bd623",
+    "series.y2p": {
+      "sha256": "1c92c17b5d9d8913f5f16a333c62796afeb19c648cd7feb7ce9ddc5a3bf1c20f",
+      "role": "the Touchstone file that `TSTONEFILE=series.y2p` in ydevices.cir names (Y parameters of a 50 Ohm series element); Xyce finds it in the working directory, the family's folder"
+    },
+    "ydevices.cir": "460bc6b60e6d0272060433209cf67e9117dabe8c6e0dae2fa6a064e6beb34dc6",
+    "ydevices_crlf.cir": "b8db363d4e98fda15c2beff57bd070de95c78ee5a6779db48aba3c8ed3f8e658"
+  }
+}

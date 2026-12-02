@@ -13,7 +13,8 @@ L, K, D, V and I (their DC and AC parts) and X
 (`XY-CTL-001`, `XY-VCV-001`, `XY-VCC-001`, `XY-CCC-001`, `XY-CCV-001`, `XY-NLS-001`, `XY-TBL-001`,
 `XY-PLY-001`), the behavioural source B (`XY-BEH-001`) and the switches S and W (`XY-SWV-001`,
 `XY-SWC-001`, `XY-SWG-001`; [decision 0032](../../decisions/0032-xyce-controlled-sources-and-switches.md); validated on XyceNF 7.10.0 by
-`tests/solver/test_xyce_controlled_probes.py` and `tests/solver/test_xyce_switch_probes.py`, X-M5 B6). Every other letter is `planned`, and a line that starts with one
+`tests/solver/test_xyce_controlled_probes.py` and `tests/solver/test_xyce_switch_probes.py`, X-M5 B6). X-M6 adds the transmission lines T (`XY-TLL-001`, a `LosslessLine`) and O (`XY-LTR-001`, a `LossyLine` with an LTRA model), and the Y devices by their types below ([decision 0033](../../decisions/0033-xyce-lines-and-y-types.md); validated on XyceNF 7.10.0 by
+`tests/solver/test_xyce_line_probes.py` and `tests/solver/test_xyce_ydevice_probes.py`, X-M6 B6). Every other letter is `planned`, and a line that starts with one
 raises `UnsupportedConstruct` ("not yet supported on Xyce", with the milestone). The Milestone column is the milestone of the [xyce plan](../../design/xyce-plan.md)
 section 8 that adds the letter; Phase is 1 for the X-M1 letters and 2 for the rest, P included. The table is
 checked against [`xyce-devices.json`](../../../src/netlistmod/grammar/xyce-devices.json).
@@ -80,7 +81,7 @@ A Y line is named by its type, the first field (decision X-D4,
 [decision 0033](../../decisions/0033-xyce-lines-and-y-types.md) items 2 and 3), so the rows below the
 letter Y are its types, and the letter's own row is not used: a Y line whose type is one of
 YTRANSLINE, YDELAY, YLIN, YACC and YMEMRISTOR is read by its grammar rule (`XY-YDS-001`; the
-devices `XY-YTL-001`, `XY-YDL-001`, `XY-YLN-001`, `XY-YAC-001` and `XY-YMR-001`); the power-grid types with
+devices `XY-YTL-001`, a `LumpedLine` with a TRANSLINE model; `XY-YDL-001`, an `IdealDelay`; `XY-YLN-001`, a `LinearDevice` with a LIN model and its Touchstone file; `XY-YAC-001`, an `AcceleratedMass`; and `XY-YMR-001`, a `Memristor` with a MEMRISTOR model), and its designator is `Y<type>!<name>`; the power-grid types with
 their verbose synonyms, the deprecated digital types, YPDE, and YNEURONPOP, YMIL and YMIN, which Xyce 7.10 reads (probed in X-M6
 B3; the last three by the maintainer's decision), raise `UnsupportedConstruct`, planned for X-M7, by their own rows; any other first field is a
 `ParseError`, not an Xyce Y device type.

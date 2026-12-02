@@ -3,8 +3,12 @@ dialect: xyce
 construct: YACC accelerated mass lines (three nodes, no model, V0= and X0=)
 manual_ref:
 - '[xyce-ref] §2.3.30 p785 "Accelerated mass"'
-status: documented
-validation_note: Read from the manual and the X-M6 stage 1 probes (decision 0033 items 7 and 10; xm6-tasks 5.1 points 66 and 67); the solver tests that compare it with XyceNF 7.10 come with X-M6 B6.
+status: validated
+validated_on:
+- solver: xyce
+  version: XyceNF Release 7.10.0
+  date: '2026-12-01'
+validation_note: 'Validated on XyceNF Release 7.10.0: YACC integrates its acceleration node into its velocity and position nodes from `V0=` and `X0=` (0 by default), with Xyce''s expected one-connection warnings; Xyce stops on a model, another node count and `M=`, and runs a parameter without `=` and one written twice (the last): discrepancies.md.'
 grammar:
 - yacc
 - yac_param
@@ -19,4 +23,11 @@ tests:
 - tests/grammar/xyce/test_xyce_ydevices.py::test_other_refused_y_forms_name_the_rule
 - tests/grammar/xyce/test_xyce_ydevices.py::test_malformed_y_lines_are_refused
 - tests/grammar/xyce/test_xyce_ydevices.py::test_the_current_of_a_y_device_stops_xyce
+- tests/solver/test_xyce_ydevice_probes.py::test_yacc_integrates_its_acceleration
+- tests/solver/test_xyce_ydevice_probes.py::test_a_yacc_form_the_library_refuses_runs
+- tests/solver/test_xyce_ydevice_probes.py::test_a_yacc_form_xyce_stops_on_is_refused
+- tests/solver/test_xyce_edit_results.py::test_set_param_of_yacc
+- tests/solver/test_xyce_solver_corpus.py::test_accept_fixture_runs_in_xyce
+- tests/solver/test_xyce_solver_corpus.py::test_xyce_stops_on_or_runs_each_rejection
+- tests/grammar/xyce/test_xyce_corpus.py::test_accept_files_round_trip_and_tile
 notes: '`AcceleratedMass` (decision 0033 item 10): after the name, exactly three nodes, the acceleration, the velocity and the position (`acceleration`, `velocity`, `position`), no model, then the optional `V0=` and `X0=`, folded, in either order, each an instance value of decision X-D5. Refused: another node count, with the two-field hint; a fourth name, a model among them (Xyce stops on a model); a listed name without `=`; a name outside the list (`IC=`); a positional or braced field; a repeat. `I(YACC!a1)` and YACC as the control of F, H or W are `CONTROL_SOURCE_MISMATCH` (Xyce stops). Xyce''s warnings about the velocity and position nodes are expected (§2.3.30).'

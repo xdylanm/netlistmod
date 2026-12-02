@@ -1,0 +1,7 @@
+reject: an odd node count on YLIN
+V1 in 0 1
+Rs in p1 50
+Rl p2 0 50
+YLIN yl p1 0 p2 lm
+.model lm lin tstonefile=nofile.y2p
+.END

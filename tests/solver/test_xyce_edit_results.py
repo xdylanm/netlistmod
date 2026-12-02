@@ -1,5 +1,6 @@
 """Edited xyce netlists still run in XyceNF 7.10 with the expected value (X-M1 B6; decision
-0027 items 5 and 9; xm1-tasks 5.1 points 10, 11 and 22).
+0027 items 5 and 9; xm1-tasks 5.1 points 10, 11 and 22; and X-M6 B6 for T, O and the Y devices,
+decision 0033 item 13, whose circuits are described beside their tests).
 
 Each circuit is a 1 V source ``V1`` across the element under test, so the current through ``V1``
 is the closed form. The library edits the netlist; the ``.op`` line is added to the edited text
@@ -17,7 +18,7 @@ import pytest
 from netlistmod import Netlist
 from netlistmod.dialects import _XYCE
 from tests.support.solvers import Solver
-from tests.support.xyce import op
+from tests.support.xyce import Plot, op, run
 
 pytestmark = pytest.mark.solver("xyce")
 
@@ -110,3 +111,225 @@ def test_set_instance_param(solver: Solver, tmp_path: Path) -> None:
     assert _current(solver, tmp_path / "before", netlist) == pytest.approx(1e-3, rel=LINEAR)
     edited = netlist.set_instance_param("X1", "r", "2k")
     assert _current(solver, tmp_path / "after", edited) == pytest.approx(0.5e-3, rel=LINEAR)
+
+
+# --- T, O and the Y devices (X-M6 B6; decision 0033 item 13; edit-layer.md section 8) ---------
+
+_PULSE = "edit\nV1 in 0 PULSE(0 1 0 10p 10p 1 2)\nRs in a 50\nRL b 0 50\n{lines}.end\n"
+_LTRA = ".model lm ltra l=50n c=20p len=1\n.model lm2 ltra l=100n c=10p len=1\n"
+_M3 = (
+    ".model mm memristor level=3 a1=0.2 a2=0.2 b=1 vp=0.5 vn=0.5 ap=1000 an=1000 xp=0.3 xn=0.5"
+    " alphap=1 alphan=5 eta=1\n"
+)
+# Two-ports of Y parameters: a 50 Ohm and a 100 Ohm series element.
+_SERIES = "# MHZ Y RI R 50\n1 {g} 0 -{g} 0 -{g} 0 {g} 0\n10 {g} 0 -{g} 0 -{g} 0 {g} 0\n"
+
+
+def _transient(solver: Solver, folder: Path, netlist: Netlist, tran: str) -> Plot:
+    text = netlist.text.removesuffix(".end\n") + f"{tran}\n.end\n"
+    result = run(solver, folder, text)
+    assert result.ok, result.log
+    return result.plot("Transient")
+
+
+def _at(plot: Plot, variable: str, time: float) -> float:
+    """``variable`` at ``time``, interpolated between the plot's two points around it."""
+    times, values = plot.real("time"), plot.real(variable)
+    for index in range(1, len(times)):
+        if times[index] >= time:
+            t0, t1, v0, v1 = times[index - 1], times[index], values[index - 1], values[index]
+            return v0 if t1 == t0 else v0 + (v1 - v0) * (time - t0) / (t1 - t0)
+    raise AssertionError(f"{time} is past the plot's end")
+
+
+def _arrived(solver: Solver, folder: Path, netlist: Netlist, time: float) -> float:
+    """`v(b)` at ``time`` of a 3 ns transient: 0 before the line's delay."""
+    return _at(_transient(solver, folder, netlist, ".tran 10p 3n"), "b", time)
+
+
+def test_set_param_switches_t_from_td_to_f_in_a_batch(solver: Solver, tmp_path: Path) -> None:
+    # TD=2n, then F=500meg with the default NL=0.25: TD = 0.5 ns.
+    netlist = Netlist.from_text(_PULSE.format(lines="T1 a 0 b 0 Z0=50 TD=2n\n"), dialect=_XYCE)
+    assert _arrived(solver, tmp_path / "before", netlist, 1e-9) == pytest.approx(0, abs=1e-9)
+    with netlist.batch() as b:
+        b.set_param("T1", "F", "500meg")
+        b.remove_param("T1", "TD")
+    assert b.result is not None
+    assert "T1 a 0 b 0 Z0=50 F=500meg\n" in b.result.text
+    assert _arrived(solver, tmp_path / "after", b.result, 1e-9) == pytest.approx(0.5, rel=1e-3)
+
+
+def test_set_model_on_o(solver: Solver, tmp_path: Path) -> None:
+    # lm: Z0 = 50 Ohm, 1 ns; lm2: Z0 = 100 Ohm, 1 ns, so `v(a)` before the reflection is 2/3.
+    netlist = Netlist.from_text(_PULSE.format(lines=f"O1 a 0 b 0 lm\n{_LTRA}"), dialect=_XYCE)
+    before = _transient(solver, tmp_path / "before", netlist, ".tran 10p 3n")
+    assert _at(before, "a", 0.3e-9) == pytest.approx(0.5, rel=1e-3)
+    edited = netlist.set_model("O1", "lm2")
+    assert "O1 a 0 b 0 lm2\n" in edited.text
+    after = _transient(solver, tmp_path / "after", edited, ".tran 10p 3n")
+    assert _at(after, "a", 0.3e-9) == pytest.approx(2 / 3, rel=1e-3)
+
+
+@pytest.mark.parametrize("value", ["true", "1"])
+def test_set_model_param_of_a_logical_ltra_option(
+    solver: Solver, tmp_path: Path, value: str
+) -> None:
+    # Decision 0033 item 8: `true` is a logical value; with STEPLIMIT off, no conflict warning.
+    netlist = Netlist.from_text(
+        _PULSE.format(lines=f"O1 a 0 b 0 lm\n{_LTRA}.model lm3 ltra l=50n c=20p len=1\n"),
+        dialect=_XYCE,
+    )
+    edited = netlist.set_model_param("lm", "steplimit", "false").set_model_param(
+        "lm", "NOSTEPLIMIT", value
+    )
+    assert f".model lm ltra l=50n c=20p len=1 steplimit=false NOSTEPLIMIT={value}\n" in edited.text
+    text = edited.text.removesuffix(".end\n") + ".tran 10p 3n\n.end\n"
+    result = run(solver, tmp_path, text)
+    assert result.ok, result.log
+    assert not any("STEPLIMIT" in w.message for w in result.warnings)
+
+
+def _line_load(solver: Solver, folder: Path, netlist: Netlist) -> float:
+    """`v(z)` of the YTRANSLINE circuit: 2 V through 10 Ohm, the line, and 10 Ohm."""
+    text = netlist.text.removesuffix(".end\n") + ".op\n.end\n"
+    return op(solver, folder, text)["z"]
+
+
+_YTL = (
+    "edit\nV2 x 0 2\nRx x y 10\nRz z 0 10\n.model tm transline R=10 L=50n C=20p\n"
+    ".model tm2 transline R=30 L=50n C=20p\n{lines}.end\n"
+)
+
+
+def test_set_param_of_ytransline_len(solver: Solver, tmp_path: Path) -> None:
+    # 10 Ohm per unit length: LEN=1 is 10 Ohm, LEN=2 is 20 Ohm.
+    netlist = Netlist.from_text(_YTL.format(lines="YTRANSLINE tl y z tm LEN=1\n"), dialect=_XYCE)
+    assert _line_load(solver, tmp_path / "before", netlist) == pytest.approx(2 / 3, rel=LINEAR)
+    edited = netlist.set_param("YTRANSLINE!tl", "len", "2")
+    assert "YTRANSLINE tl y z tm LEN=2\n" in edited.text
+    assert _line_load(solver, tmp_path / "after", edited) == pytest.approx(0.5, rel=LINEAR)
+
+
+def test_set_model_on_ytransline(solver: Solver, tmp_path: Path) -> None:
+    netlist = Netlist.from_text(_YTL.format(lines="YTRANSLINE tl y z tm LEN=1\n"), dialect=_XYCE)
+    edited = netlist.set_model("ytransline!TL", "tm2")
+    assert "YTRANSLINE tl y z tm2 LEN=1\n" in edited.text
+    assert _line_load(solver, tmp_path, edited) == pytest.approx(0.4, rel=LINEAR)
+
+
+_YDL = "edit\nV1 a 0 PULSE(0 1 0 10p 10p 1 2)\nRL b 0 50\n{lines}.end\n"
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "delay"),
+    [("TD", "2n", 2e-9), ("EXTRAPOLATION", "FALSE", 1e-9)],
+    ids=["td", "extrapolation"],
+)
+def test_set_param_of_ydelay(
+    solver: Solver, tmp_path: Path, name: str, value: str, delay: float
+) -> None:
+    netlist = Netlist.from_text(_YDL.format(lines="YDELAY d1 b 0 a 0 TD=1n\n"), dialect=_XYCE)
+    before = _transient(solver, tmp_path / "before", netlist, ".tran 10p 3n")
+    assert _at(before, "b", 1.5e-9) == pytest.approx(1, rel=1e-3)
+    edited = netlist.set_param("YDELAY!d1", name, value)
+    after = _transient(solver, tmp_path / "after", edited, ".tran 10p 3n")
+    assert _at(after, "b", 1.5e-9) == pytest.approx(1 if delay == 1e-9 else 0, abs=1e-3)
+    assert _at(after, "b", 2.5e-9) == pytest.approx(1, rel=1e-3)
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "velocity", "position"),
+    [("V0", "10", 12, 11), ("X0", "4", 2, 5)],
+    ids=["v0", "x0"],
+)
+def test_set_param_of_yacc(
+    solver: Solver, tmp_path: Path, name: str, value: str, velocity: float, position: float
+) -> None:
+    # The acceleration is 2: after 1 s the velocity is V0 + 2 and the position X0 + V0 + 1.
+    netlist = Netlist.from_text("edit\nV1 acc 0 2\nYACC a1 acc vel pos\n.end\n", dialect=_XYCE)
+    before = _transient(solver, tmp_path / "before", netlist, ".tran 0.01 1")
+    assert _at(before, "vel", 1) == pytest.approx(2, rel=1e-3)
+    edited = netlist.set_param("YACC!a1", name, value)
+    assert f"YACC a1 acc vel pos {name}={value}\n" in edited.text
+    after = _transient(solver, tmp_path / "after", edited, ".tran 0.01 1")
+    assert _at(after, "vel", 1) == pytest.approx(velocity, rel=1e-3)
+    assert _at(after, "pos", 1) == pytest.approx(position, rel=1e-3)
+
+
+def _memristor_current(solver: Solver, folder: Path, netlist: Netlist) -> float:
+    return -_at(_transient(solver, folder, netlist, ".tran 1u 10u"), "v1#branch", 5e-6)
+
+
+def test_set_param_of_ymemristor_xo(solver: Solver, tmp_path: Path) -> None:
+    # Below its thresholds the state stays at XO, and the current is proportional to it.
+    netlist = Netlist.from_text(
+        f"edit\nV1 a 0 0.1\n{_M3}YMEMRISTOR mr1 a 0 mm XO=0.1\n.end\n", dialect=_XYCE
+    )
+    before = _memristor_current(solver, tmp_path / "before", netlist)
+    edited = netlist.set_param("YMEMRISTOR!mr1", "XO", "0.3")
+    after = _memristor_current(solver, tmp_path / "after", edited)
+    assert after / before == pytest.approx(3, rel=1e-3)
+
+
+def test_set_model_on_ymemristor(solver: Solver, tmp_path: Path) -> None:
+    # mm2 doubles a1, and so the current.
+    model2 = _M3.replace(".model mm ", ".model mm2 ").replace("a1=0.2", "a1=0.4")
+    netlist = Netlist.from_text(
+        f"edit\nV1 a 0 0.1\n{_M3}{model2}YMEMRISTOR mr1 a 0 mm XO=0.1\n.end\n", dialect=_XYCE
+    )
+    before = _memristor_current(solver, tmp_path / "before", netlist)
+    edited = netlist.set_model("YMEMRISTOR!mr1", "mm2")
+    assert "YMEMRISTOR mr1 a 0 mm2 XO=0.1\n" in edited.text
+    assert _memristor_current(solver, tmp_path / "after", edited) / before == pytest.approx(
+        2, rel=1e-3
+    )
+
+
+_YLIN = (
+    "edit\nV1 in 0 SIN(0 1 1meg)\nRs in p1 50\nRl p2 0 50\nYLIN yl p1 0 p2 0 lm\n"
+    ".model lm lin tstonefile=a.y2p\n.model lm2 lin tstonefile=b.y2p\n.end\n"
+)
+
+
+def _hb_load(solver: Solver, folder: Path, netlist: Netlist) -> float:
+    """`vm(p2)` at +1 MHz of an `.HB` run, with `a.y2p` a 50 Ohm and `b.y2p`, `10` and
+    `c d.y2p` a 100 Ohm series element: the load's magnitude is 1/6 or 1/8 as Xyce writes it."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, g in (("a.y2p", "0.02"), ("b.y2p", "0.01"), ("10", "0.01"), ("c d.y2p", "0.01")):
+        (folder / name).write_text(_SERIES.format(g=g), encoding="utf-8", newline="\n")
+    text = netlist.text.removesuffix(".end\n") + ".hb 1meg\n.print hb vm(p2)\n.end\n"
+    result = run(solver, folder, text, mode="print")
+    assert result.ok, result.log
+    for row in result.netlist.with_name("probe.cir.HB.FD.prn").read_text().splitlines()[1:]:
+        fields = row.split()
+        if fields and fields[0].isdigit() and float(fields[1]) == 1e6:
+            return float(fields[2])
+    raise AssertionError("no row at 1 MHz")
+
+
+def test_set_model_on_ylin(solver: Solver, tmp_path: Path) -> None:
+    netlist = Netlist.from_text(_YLIN, dialect=_XYCE)
+    assert _hb_load(solver, tmp_path / "before", netlist) == pytest.approx(1 / 6, rel=1e-6)
+    edited = netlist.set_model("YLIN!yl", "lm2")
+    assert "YLIN yl p1 0 p2 0 lm2\n" in edited.text
+    assert _hb_load(solver, tmp_path / "after", edited) == pytest.approx(1 / 8, rel=1e-6)
+
+
+@pytest.mark.parametrize(
+    ("value", "line"),
+    [
+        ("b.y2p", ".model lm lin tstonefile=b.y2p\n"),
+        ('"c d.y2p"', '.model lm lin tstonefile="c d.y2p"\n'),
+        ("10", ".model lm lin tstonefile=10\n"),
+    ],
+    ids=["bare", "quoted", "number"],
+)
+def test_set_model_param_of_a_touchstone_path(
+    solver: Solver, tmp_path: Path, value: str, line: str
+) -> None:
+    # Decision 0033 items 8 and 9: a bare path, a path in double quotes (blanks allowed), and a
+    # number, which is the path it spells (Xyce opens a file named `10`).
+    netlist = Netlist.from_text(_YLIN, dialect=_XYCE)
+    edited = netlist.set_model_param("lm", "TSTONEFILE", value)
+    assert line in edited.text
+    assert _hb_load(solver, tmp_path, edited) == pytest.approx(1 / 8, rel=1e-6)

@@ -155,7 +155,8 @@ X-M0 keyed every dialect branch that an xyce load reaches ([decision 0026](../de
 - **X-M3 (sources):** `model/_rules_sources.py:244`; `edit/_ops_sources.py:171` (done in X-M3 B4: the tables `_PARAM_SOURCES` and `_NEEDS_VALUE`, with `_NAMED_ARGS`).
 - **X-M4 (transistors):** the positional area of Q (`edit/_ops_elements.py:234`).
 - **X-M5 (controlled and behavioural sources):** `model/_rules_controlled.py:70`, `:171` and `:185`; `model/_rules_nonlinear.py:46` and `:206`; `edit/_ops_nonlinear.py:23`, `:98`, `:105` and `:185`; `document/diagnostics.py:325` `_CONTROL_RUNS`.
-- **X-M6 (lines):** `model/_rules_lines.py:85`, `:135` and `:174`.
+- **X-M6 (lines):** `model/_rules_lines.py:85` and `:135` (done in X-M6 B2: the table `_T_UNLISTED` and the per-dialect length messages, at `:86` and `:136`); `:174`, now `:175` (U's `l=`), is unreachable on xyce and moves to X-M7 (decision 0033 item 15).
+- **X-M7 (U):** `model/_rules_lines.py:175` (U's `l=`; from X-M6).
 
 ### 8.2 Held until X-M8
 
@@ -234,6 +235,28 @@ notes:
   the internal docstring of `set_model` per dialect (B5). The public docstrings in `edit/api.py`
   still describe ngspice and LTspice: X-M8 adds xyce's `set_expression` on S's `CONTROL=`,
   `set_poly_coefficients` down to one numeric coefficient, and `set_table` on E's and G's TABLE.
+- [ ] the X-M6 additions (decision 0033 item 14): the nodes `LumpedLine` (a `TransmissionLine`
+  subclass, YTRANSLINE), `IdealDelay` (YDELAY; `output_nodes`, `control_nodes`), `LinearDevice`
+  (YLIN; `model`, `port_pairs`), `AcceleratedMass` (YACC; `acceleration`, `velocity`,
+  `position`) and `Memristor` (YMEMRISTOR; `model`), in `netlistmod.model.nodes`, with their
+  exports from `netlistmod` and `netlistmod.model`, the growth of the `BodyItem` and
+  `TopLevelItem` unions by them, and their `ELEMENT_NAMES` entries `"lumped transmission line"`,
+  `"ideal delay"`, `"linear device"`, `"accelerated mass"` and `"memristor"` (X-M6 B4); the
+  designator form `Y<type>!<name>` (`"YDELAY!d1"`, one span over the type and the name as
+  written; the `Component` docstring) for the usage docs, with a lookup or edit that passes a
+  designator with a blank being a `KeyError` or `EditError` that names the `!` form (X-M6 B3); the
+  data file `model/xyce-values.json` with its loader `model.xyce_values` (`model_values`,
+  `device_values`), whose internal `Kind` gained `"path"` (X-M6 B2 and B4). No `Literal` value of
+  the public API and no `DiagnosticCode` member is added in X-M6 (checked at B6). What changes on
+  xyce only: T's length messages (Xyce stops), the `_T_UNLISTED` message and the `.MODEL`
+  bare-word message (`_LTRA_FLAG_REFUSALS`), `MODEL_TYPE_MISMATCH` on O and on YTRANSLINE, YLIN
+  and YMEMRISTOR, and `CONTROL_SOURCE_MISMATCH` on T and the Y devices (decision 0033 items 4, 6
+  and 11); the internal docstrings of `set_param` (T's closed list and a length switch in one
+  `batch()`), `set_model`, `set_value` and `remove_param` (X-M6 B5). The public docstrings in
+  `edit/api.py` still describe ngspice and LTspice: X-M8 adds xyce's T list and length switch,
+  `set_model` on O and the Y devices (refused on YDELAY and YACC), `set_value` refused on T, O and
+  the Y devices, `set_param` on YLIN naming `set_model_param`, and `set_model_param` with a path or
+  a logical word.
 
 **`docs/usage/errors.md`.** X-M8 puts back these paragraphs, held at X-M1 R1, in the entries
 named:

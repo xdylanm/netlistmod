@@ -1,0 +1,4 @@
+! a two-port of Y parameters: a 50 Ohm series element
+# MHZ Y RI R 50
+1 0.02 0 -0.02 0 -0.02 0 0.02 0
+10 0.02 0 -0.02 0 -0.02 0 0.02 0

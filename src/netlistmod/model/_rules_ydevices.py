@@ -73,6 +73,13 @@ class _YShape:
     extra: str
 
 
+# What Xyce does with a refused parameter where it does not stop (X-M6 B6, probed): on YLIN it
+# takes an undocumented `M=` and ignores it (`M=0` stops, "must be non-negative").
+_XYCE_IGNORES: dict[tuple[str, str], str] = {
+    ("YLIN", "M"): "Xyce takes an undocumented `M=` here and ignores it (`M=0` stops)",
+}
+
+
 _SHAPES: dict[str, _YShape] = {
     "YTRANSLINE": _YShape(
         nodes=2,
@@ -378,7 +385,8 @@ class YDeviceRules(ElementsRules):
                 token,
                 f"`{token}=`: a {kind} line takes no instance parameters ("
                 f"{shape.section}); its parameters, its Touchstone file among them, are on its "
-                f"{shape.model} `.MODEL` line, and Xyce stops on one here",
+                f"{shape.model} `.MODEL` line, and "
+                + _XYCE_IGNORES.get((kind, str(token).upper()), "Xyce stops on one here"),
             )
         raise self._parse_error(
             token,

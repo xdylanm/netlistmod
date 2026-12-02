@@ -1,0 +1,6 @@
+reject: Z0= and ZO= on one T
+V1 in 0 PULSE(0 1 0 10p 10p 1 2)
+Rs in a 50
+RL b 0 50
+T1 a 0 b 0 Z0=50 ZO=100 TD=1n
+.END

@@ -1,0 +1,7 @@
+reject: a bare word after the parameters
+V1 in 0 PULSE(0 1 0 10p 10p 1 2)
+Rs in a 50
+RL b 0 50
+O1 a 0 b 0 lm
+.model lm ltra l=50n c=20p len=1 nosteplimit
+.END

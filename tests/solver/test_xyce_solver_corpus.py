@@ -21,7 +21,7 @@ from typing import Any
 
 import pytest
 
-from netlistmod import Netlist
+from netlistmod import LosslessLine, LossyLine, Netlist
 from netlistmod.dialects import _XYCE
 from tests.support.solvers import Solver
 from tests.support.xyce import Mode, Run, nodes, run
@@ -37,6 +37,7 @@ FAMILIES = (
     "sources_basic",
     "transistors_basic",
     "controlled_basic",
+    "lines_basic",
 )
 REJECT_FAMILIES = (
     "structure_rejects",
@@ -46,6 +47,7 @@ REJECT_FAMILIES = (
     "sources_rejects",
     "transistors_rejects",
     "controlled_rejects",
+    "lines_rejects",
 )
 _END = re.compile(rb"^\.end(?![a-z0-9_])", re.IGNORECASE | re.MULTILINE)
 
@@ -114,14 +116,23 @@ def test_the_top_level_nets_are_xyces_nodes(solver: Solver, tmp_path: Path, path
     """Xyce names a node of an instance `x1:n`; the top level's nodes have no `:`. The library's
     nets of the top level are the same, without ground and with the node paths left out (their
     own nets, decision X-D2), in lower case as Xyce writes them. A nonlinear K's internal
-    variables (`ymin!k2_r`) are not nodes."""
+    variables (`ymin!k2_r`) and a Y device's (`ydelay!d1_branch`, `ymemristor!mr1_x`) are not
+    nodes, nor are a T's and an O's, which Xyce names after the line (`t1_i1`, `t1_int1`,
+    `o1_branch1`; X-M6 B6)."""
     folder = tmp_path / "names"
     found = nodes(solver, folder, _prepare(folder, path), name=path.name)
     netlist = Netlist.load(path, dialect=_XYCE)
     library = {
         net.name.lower() for net in netlist.nets() if net.name != "0" and ":" not in net.name
     }
-    assert library == {node for node in found if ":" not in node and "!" not in node}
+    lines = tuple(
+        f"{element.designator.lower()}_"
+        for element in netlist.elements()
+        if isinstance(element, LosslessLine | LossyLine)
+    )
+    assert library == {
+        node for node in found if ":" not in node and "!" not in node and not node.startswith(lines)
+    }
 
 
 @pytest.mark.parametrize("path", RUNNABLE)

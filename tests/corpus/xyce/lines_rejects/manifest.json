@@ -1,0 +1,209 @@
+{
+  "family": "lines_rejects",
+  "origin": "Authored in this repository for the X-M6 xyce grammar (task B6)",
+  "license": "MIT",
+  "author": "xdylanm",
+  "date": "2026-12-01",
+  "notes": "Each fixture is one T, O, .MODEL or Y construct the library refuses; line and column are 1-based. 'error' is ParseError or UnsupportedConstruct. 'xyce' is what XyceNF 7.10.0 does with the fixture and an added `.op` (stops, or runs: a discrepancies.md row, or for y_planned_type.cir a type X-M7 decides), checked by tests/solver/test_xyce_solver_corpus.py.",
+  "fixtures": {
+    "model_bare_word.cir": {
+      "sha256": "f2bf533c406bef4c6495075c94fba6ebbb884da29add4f005a735601132963dd",
+      "line": 6,
+      "column": 34,
+      "error": "ParseError",
+      "note": "a bare word on .MODEL; Xyce ignores it after the parameters (XY-MOD-002)",
+      "xyce": "runs"
+    },
+    "model_logical_t.cir": {
+      "sha256": "8736fa5b8b0dc27d845b4ae6c6c2ec52db26ae69dcb454599bbbd25f79c84563",
+      "line": 6,
+      "column": 44,
+      "error": "ParseError",
+      "note": "F is no logical value to Xyce, though the manual writes T/F (XY-MOD-002)",
+      "xyce": "stops"
+    },
+    "o_fifth_node.cir": {
+      "sha256": "d72161e6124bdb545e2ea851473bdf1f529e44e6e1e26b30092cf5afc859dc6e",
+      "line": 5,
+      "column": 14,
+      "error": "ParseError",
+      "note": "O takes four nodes; Xyce drops a fifth (XY-LTR-001)",
+      "xyce": "runs"
+    },
+    "o_ic.cir": {
+      "sha256": "95591f7c51d89cc56a033c084203e1cdeab8d522f031b1019cc5e8708864cddd",
+      "line": 5,
+      "column": 15,
+      "error": "ParseError",
+      "note": "nothing after O's model (XY-LTR-001)",
+      "xyce": "stops"
+    },
+    "o_no_model.cir": {
+      "sha256": "3698ff13e9a4617ad2169277c8e6a954d87770961da5e557f0cec41335cc96ee",
+      "line": 5,
+      "column": 11,
+      "error": "ParseError",
+      "note": "O requires its LTRA model (XY-LTR-001)",
+      "xyce": "stops"
+    },
+    "o_numeric_model.cir": {
+      "sha256": "cbaebcaec1c30eafea31c06eb94b48144916050cdf5072aca84baf441fd05fc9",
+      "line": 5,
+      "column": 12,
+      "error": "ParseError",
+      "note": "a model name cannot be a number (XY-LTR-001)",
+      "xyce": "runs"
+    },
+    "t_both_spellings.cir": {
+      "sha256": "c4e2676177831d0fdac95831cba4ecdbe38e7c5fcde8c647b1e201ba8d264bb4",
+      "line": 5,
+      "column": 18,
+      "error": "ParseError",
+      "note": "Z0= and ZO= are one parameter; Xyce uses Z0= (XY-TLL-001)",
+      "xyce": "runs"
+    },
+    "t_ic.cir": {
+      "sha256": "cc7a510a07ad7c363c38d12ffccc38bebfc103d1ab03de02c44b77813560cca6",
+      "line": 5,
+      "column": 24,
+      "error": "ParseError",
+      "note": "Xyce's T takes no initial condition (XY-TLL-001)",
+      "xyce": "stops"
+    },
+    "t_nl_with_td.cir": {
+      "sha256": "3906749b39b694a6ff1e047ea723bef1355dec9077cf4e5058ab7e44f546f1bf",
+      "line": 5,
+      "column": 24,
+      "error": "ParseError",
+      "note": "NL= goes with F=; Xyce ignores it beside TD= (XY-TLL-001)",
+      "xyce": "runs"
+    },
+    "t_no_equals.cir": {
+      "sha256": "ca7fd7015bfcc8f826b17bba44f53ee87a27f29fb71aca2faeb545b0b6bab87a",
+      "line": 5,
+      "column": 12,
+      "error": "ParseError",
+      "note": "a T parameter is name=value (XY-TLL-001)",
+      "xyce": "runs"
+    },
+    "t_twice.cir": {
+      "sha256": "931143582bb047daf4135f7c0c729055865f47fb2eb8c38761c01229bee742e8",
+      "line": 5,
+      "column": 24,
+      "error": "ParseError",
+      "note": "a parameter written twice; Xyce uses the last (XY-TLL-001)",
+      "xyce": "runs"
+    },
+    "t_two_lengths.cir": {
+      "sha256": "2bd1f2e63255d87fc4163432d797ca843d0317d4bc1e159ab171a2cdb53723d1",
+      "line": 5,
+      "column": 24,
+      "error": "ParseError",
+      "note": "the length is TD= or F= (XY-TLL-001)",
+      "xyce": "stops"
+    },
+    "y_bang.cir": {
+      "sha256": "87fcba43b8c3edd5532d773b5bb6603e1352e04d67e5b3e3cd2eaabd314c7f97",
+      "line": 4,
+      "column": 1,
+      "error": "ParseError",
+      "note": "the type and the name are two fields (XY-YDS-001)",
+      "xyce": "stops"
+    },
+    "y_planned_type.cir": {
+      "sha256": "b1d8519ff22695e7c1bc7082798db7cb8a0ec76a1d74d5519ae9e4ea14910de3",
+      "line": 4,
+      "column": 1,
+      "error": "UnsupportedConstruct",
+      "note": "a power-grid type, which X-M7 decides (XY-YDS-001)",
+      "xyce": "runs"
+    },
+    "y_unknown_type.cir": {
+      "sha256": "3932e44f185c8f120c05b58a60c951f125937924932095f18a45be3a0efef9b8",
+      "line": 4,
+      "column": 1,
+      "error": "ParseError",
+      "note": "not an Xyce Y device type (XY-YDS-001)",
+      "xyce": "stops"
+    },
+    "yacc_model.cir": {
+      "sha256": "1d587e3b2f84b0efffcf2bacc294fbd067a7835701aa29028a4aedaf92739f7e",
+      "line": 3,
+      "column": 21,
+      "error": "ParseError",
+      "note": "YACC takes no model (XY-YAC-001)",
+      "xyce": "stops"
+    },
+    "ydelay_delay_model.cir": {
+      "sha256": "af9bdd188c58d378e44ab61d5c4b48d852daf6ea5fd390c8bb67ccd11a54df32",
+      "line": 4,
+      "column": 19,
+      "error": "ParseError",
+      "note": "YDELAY takes no model; Xyce reads a DELAY model (XY-YDL-001)",
+      "xyce": "runs"
+    },
+    "ydelay_logical_t.cir": {
+      "sha256": "8c70756a79489ab311f571d31b6db441ff475e7e592c2ee36b32ab0b1b0f180a",
+      "line": 4,
+      "column": 38,
+      "error": "ParseError",
+      "note": "T is no logical value to Xyce, though the manual writes T/F (XY-YDL-001)",
+      "xyce": "stops"
+    },
+    "ydelay_no_equals.cir": {
+      "sha256": "2a64a19048a9e316b0e23b58a2d1fbe5f3ebad1eadd042d18e18f3624ae9e949",
+      "line": 4,
+      "column": 19,
+      "error": "ParseError",
+      "note": "a YDELAY parameter is name=value (XY-YDL-001)",
+      "xyce": "runs"
+    },
+    "ydelay_no_td.cir": {
+      "sha256": "11216b3ece4a60b844d2864bb29b7664114faacfd918e0278ee3259b72402a91",
+      "line": 4,
+      "column": 18,
+      "error": "ParseError",
+      "note": "YDELAY requires TD= (XY-YDL-001)",
+      "xyce": "stops"
+    },
+    "ylin_odd_nodes.cir": {
+      "sha256": "716c91edfb379bfcf6b076f0d270b879f203d5309efb7ecf5aa6d78e255af791",
+      "line": 5,
+      "column": 19,
+      "error": "ParseError",
+      "note": "YLIN takes (n+, n-) pairs; not run, as Xyce stops on the missing file first (XY-YLN-001)"
+    },
+    "ymemristor_no_equals.cir": {
+      "sha256": "204cc40240a28b62f3a80e36e94a5b9beed88fdbe701c259b81dbc8d340dcee9",
+      "line": 3,
+      "column": 23,
+      "error": "ParseError",
+      "note": "a YMEMRISTOR parameter is name=value (XY-YMR-001)",
+      "xyce": "runs"
+    },
+    "ymemristor_word.cir": {
+      "sha256": "de42afe57ce5f9cf51a67d73f305647c8f5c2fe60c809d66554b2b2e94499ce2",
+      "line": 3,
+      "column": 25,
+      "error": "ParseError",
+      "note": "the model right after the two nodes; Xyce drops a word before it (XY-YMR-001)",
+      "xyce": "runs"
+    },
+    "ytransline_no_len.cir": {
+      "sha256": "7578c2218a680aa829d0e7ae01fec1e61fe985851be06176b1077702ec3fd4e2",
+      "line": 6,
+      "column": 29,
+      "error": "ParseError",
+      "note": "YTRANSLINE requires LEN= (XY-YTL-001)",
+      "xyce": "stops"
+    },
+    "ytransline_word.cir": {
+      "sha256": "fd1f858234808788cb655668f38b2616266e841b430aecc41c3fa981f61021bc",
+      "line": 6,
+      "column": 24,
+      "error": "ParseError",
+      "note": "the model right after the two nodes; Xyce drops a word before it (XY-YTL-001)",
+      "xyce": "runs"
+    }
+  }
+}

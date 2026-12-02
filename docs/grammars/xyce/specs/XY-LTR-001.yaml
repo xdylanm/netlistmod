@@ -3,8 +3,12 @@ dialect: xyce
 construct: O lossy transmission line lines (four nodes and a required LTRA model)
 manual_ref:
 - '[xyce-ref] §2.3.21 p760–761 "Lossy Transmission Line (LTRA)"'
-status: documented
-validation_note: Read from the manual and the X-M6 stage 1 probes (decision 0033 items 5 and 6; xm6-tasks 5.1 points 16 to 24); the solver tests that compare it with XyceNF 7.10 come with X-M6 B6.
+status: validated
+validated_on:
+- solver: xyce
+  version: XyceNF Release 7.10.0
+  date: '2026-12-01'
+validation_note: 'Validated on XyceNF Release 7.10.0: O delays its input by the LTRA model''s line, which must be LTRA (another type, a bin of the model and no model stop Xyce); Xyce stops on `IC=` or any field after the model and on the contents the library does not check (no parameters, R alone, RL, RLCG, no or zero LEN, a negative value, `LEVEL=2`), runs a fifth node (dropped) and a model named by a number, warns that `NOSTEPLIMIT=1` loses to STEPLIMIT, warns on and ignores an unknown model parameter, and runs O in `.AC` as a through-connection: discrepancies.md.'
 grammar:
 - lossy_line
 - line_extra
@@ -20,4 +24,18 @@ tests:
 - tests/grammar/xyce/test_xyce_lines.py::test_ltra_options_are_name_value_and_take_true_or_false
 - tests/grammar/xyce/test_xyce_lines.py::test_t_and_o_read_in_a_netlist
 - tests/grammar/xyce/test_xyce_statements.py::test_xyce_has_its_own_model_types
+- tests/solver/test_xyce_line_probes.py::test_o_runs_with_its_ltra_model
+- tests/solver/test_xyce_line_probes.py::test_an_o_form_the_library_refuses
+- tests/solver/test_xyce_line_probes.py::test_another_model_type_on_o_is_a_mismatch_that_stops_xyce
+- tests/solver/test_xyce_line_probes.py::test_a_binned_ltra_model_is_unresolved_and_stops_xyce
+- tests/solver/test_xyce_line_probes.py::test_nosteplimit_is_read_and_steplimit_wins
+- tests/solver/test_xyce_line_probes.py::test_ltra_contents_are_not_checked_and_xyce_stops
+- tests/solver/test_xyce_line_probes.py::test_other_ltra_contents_run
+- tests/solver/test_xyce_line_probes.py::test_level_2_on_ltra_is_read_and_stops_xyce
+- tests/solver/test_xyce_line_probes.py::test_an_unknown_model_parameter_is_read_and_xyce_ignores_it
+- tests/solver/test_xyce_line_probes.py::test_a_line_in_ac_is_a_dc_through_connection
+- tests/solver/test_xyce_edit_results.py::test_set_model_on_o
+- tests/solver/test_xyce_solver_corpus.py::test_accept_fixture_runs_in_xyce
+- tests/solver/test_xyce_solver_corpus.py::test_xyce_stops_on_or_runs_each_rejection
+- tests/grammar/xyce/test_xyce_corpus.py::test_accept_files_round_trip_and_tile
 notes: '`LossyLine`, reused from decision 0019 (decision 0033 items 5 and 10): four nodes, then the model, which is required (Table 2-35; §2.3.21 brackets it, and Xyce stops without it), then nothing: a field after the model is refused (`line_extra`, with the xyce note that Xyce stops on it and drops a fifth or sixth node written before the model; for `IC=` the hint that Xyce stops although Table 6-2 p850 says the lossy line takes initial conditions). A number in the model''s place is refused. The model type is LTRA only (`model-types.json`); another type is a `MODEL_TYPE_MISMATCH` warning that says Xyce stops (`_MISMATCH_STOPS`). The LTRA model''s options are `name=value` (Table 2-150 p760), its logical options take `TRUE` or `FALSE` (XY-MOD-002), its parameter names and contents are not checked (decision 0033 items 6 and 12).'

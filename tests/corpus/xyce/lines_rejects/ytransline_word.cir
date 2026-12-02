@@ -1,0 +1,7 @@
+reject: a word before YTRANSLINE's model
+V2 x 0 2
+Rx x y 10
+Rz z 0 10
+.model tm transline R=10 L=50n C=20p
+YTRANSLINE tl y z junk tm LEN=1
+.END

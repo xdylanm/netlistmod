@@ -3,8 +3,12 @@ dialect: xyce
 construct: YDELAY ideal delay lines (four nodes, no model, TD= and three logical parameters)
 manual_ref:
 - '[xyce-ref] §2.3.27 p773–774 "Ideal Delay"'
-status: documented
-validation_note: Read from the manual and the X-M6 stage 1 probes (decision 0033 items 7, 8 and 10; xm6-tasks 5.1 points 51, 52 and 57 to 59), and the X-M6 B4 probe of a missing name; the solver tests that compare it with XyceNF 7.10 come with X-M6 B6.
+status: validated
+validated_on:
+- solver: xyce
+  version: XyceNF Release 7.10.0
+  date: '2026-12-01'
+validation_note: 'Validated on XyceNF Release 7.10.0: YDELAY copies its control pair to its output pair after `TD=`, with unity gain in `.AC`; the logical parameters take `true`/`false` in any case and numbers, braced or quoted; Xyce stops on `T`, `F`, `yes`, a flag, `M=`, no `TD=`, a zero or negative `TD` (not checked) and another node count, and runs an undocumented DELAY model, `TD` without `=` and `TD=` written twice (the last): discrepancies.md.'
 grammar:
 - ydelay
 - ydl_param
@@ -30,4 +34,13 @@ tests:
 - tests/grammar/xyce/test_xyce_ydevices.py::test_a_step_of_a_y_device_alone_has_no_default_parameter
 - tests/grammar/xyce/test_xyce_ydevices.py::test_the_current_of_a_y_device_stops_xyce
 - tests/grammar/xyce/test_xyce_ydevices.py::test_a_control_path_into_an_instance_reaches_a_y_device
+- tests/solver/test_xyce_ydevice_probes.py::test_ydelay_copies_its_control_after_the_delay
+- tests/solver/test_xyce_ydevice_probes.py::test_a_ydelay_form_the_library_refuses_runs
+- tests/solver/test_xyce_ydevice_probes.py::test_a_ydelay_form_xyce_stops_on_is_refused
+- tests/solver/test_xyce_ydevice_probes.py::test_a_ydelay_td_out_of_range_is_read_and_stops_xyce
+- tests/solver/test_xyce_ydevice_probes.py::test_ydelay_has_unity_gain_in_ac
+- tests/solver/test_xyce_edit_results.py::test_set_param_of_ydelay
+- tests/solver/test_xyce_solver_corpus.py::test_accept_fixture_runs_in_xyce
+- tests/solver/test_xyce_solver_corpus.py::test_xyce_stops_on_or_runs_each_rejection
+- tests/grammar/xyce/test_xyce_corpus.py::test_accept_files_round_trip_and_tile
 notes: '`IdealDelay` (decision 0033 item 10): after the name, exactly four nodes, the output pair and then the control pair (`output_nodes`, `control_nodes`), no model, then `TD=` (required) and the logical `EXTRAPOLATION=`, `BPENABLED=` and `LINEARINTERP=` (`model/xyce-values.json`, `devices`), folded, in any order. A logical value is a bare `TRUE` or `FALSE`, in any case, read as an `Identifier` and so never a parameter reference, or a number or an expression in braces or quotes (decision 0033 item 8; the logical-value row); a bare word is its own terminal (YDL_WORD), so any other word there (`T`, `F`, `yes`, a parameter name) is refused (`refuses/stops`, `manual-error` for T and F), while on `TD=` it is a bare expression (decision X-D5). Refused: another node count, with the two-field hint (`YDELAY 2 0 1 0 TD=1n` is `YDELAY!2` with three nodes, point 27); a fifth name, among them the undocumented DELAY model Xyce runs (`refuses/runs`, `manual`); a listed name without `=`; a name outside the list; a positional field; a repeat; no `TD=`. Ranges are not checked (a row). `I(YDELAY!d1)` and YDELAY as the control of F, H or W are `CONTROL_SOURCE_MISMATCH` (Xyce stops); `.STEP` and `.DC` of `YDELAY!d1:TD`, also through `X1:`, resolve; `.STEP YDELAY!d1` alone is a row only.'
