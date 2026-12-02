@@ -307,7 +307,7 @@ def test_the_y_device_values_table() -> None:
             "`YLIN!yl` has 4 names after its name: a YLIN line takes an even number",
         ),
         ("YLIN yl 1 0", 12, "`YLIN!yl` has 2 names after its name"),
-        ("YLIN yl lm", 11, "`YLIN!yl` has 1 names after its name"),
+        ("YLIN yl lm", 11, "`YLIN!yl` has 1 name after its name"),
     ],
 )
 def test_a_wrong_node_count_is_refused(line: str, column: int, start: str) -> None:
@@ -380,25 +380,38 @@ def test_a_name_after_the_nodes_and_the_model_is_refused(
     assert error.reason == reason
 
 
+_RUNS = "Xyce runs it, reading the next field as the value"
+_STOPS = "Xyce stops on a parameter name that no value follows"
+
+
 @pytest.mark.parametrize(
-    ("line", "column", "word", "section"),
+    ("line", "column", "word", "section", "why"),
     [
-        ("YDELAY d1 2 0 1 0 TD 10n", 19, "TD", "§2.3.27 p773"),
-        ("YTRANSLINE l1 a b tm LEN 1", 22, "LEN", "§2.3.26 p771"),
-        ("YACC a1 acc vel pos v0 1", 21, "v0", "§2.3.30 p785"),
-        ("YMEMRISTOR mr1 a b mm xo 0.1", 23, "xo", "§2.3.32 p797"),
+        # Xyce runs a listed name with a value after it (point 47): `refuses/runs`, `manual`.
+        ("YDELAY d1 2 0 1 0 TD 10n", 19, "TD", "§2.3.27 p773", _RUNS),
+        ("YTRANSLINE l1 a b tm LEN 1", 22, "LEN", "§2.3.26 p771", _RUNS),
+        ("YTRANSLINE l1 a b tm LEN {1}", 22, "LEN", "§2.3.26 p771", _RUNS),
+        ("YACC a1 acc vel pos v0 1", 21, "v0", "§2.3.30 p785", _RUNS),
+        ("YMEMRISTOR mr1 a b mm xo 0.1", 23, "xo", "§2.3.32 p797", _RUNS),
+        # Xyce stops on one that no value follows: a trailing name, or a `name=` next (X-M6 R1;
+        # probed): `refuses/stops`, no row.
+        ("YDELAY d1 2 0 1 0 TD", 19, "TD", "§2.3.27 p773", _STOPS),
+        ("YDELAY d1 2 0 1 0 TD EXTRAPOLATION=TRUE", 19, "TD", "§2.3.27 p773", _STOPS),
+        ("YTRANSLINE l1 a b tm LUMPS LEN=1", 22, "LUMPS", "§2.3.26 p771", _STOPS),
+        ("YTRANSLINE l1 a b tm LEN", 22, "LEN", "§2.3.26 p771", _STOPS),
+        ("YTRANSLINE l1 a b tm LEN M=1", 22, "LEN", "§2.3.26 p771", _STOPS),
+        ("YACC a1 acc vel pos v0 ; c", 21, "v0", "§2.3.30 p785", _STOPS),
     ],
 )
 def test_a_parameter_without_equals_is_refused(
-    line: str, column: int, word: str, section: str
+    line: str, column: int, word: str, section: str, why: str
 ) -> None:
-    # Xyce runs it (point 47): `refuses/runs`, `manual`.
     error = _error(line)
     assert (error.line, error.column) == (2, column)
     kind = line.split()[0]
     assert error.reason == (
-        f"`{word}` without `=`: write `{word}=` and its value; Xyce reads the line, but its manual "
-        f"writes each parameter of {kind} as `name=<value>` (Xyce reference manual {section})"
+        f"`{word}` without `=`: write `{word}=` and its value; {why}, and its manual writes each "
+        f"parameter of {kind} as `name=<value>` (Xyce reference manual {section})"
     )
 
 
@@ -758,6 +771,10 @@ def test_a_step_of_a_y_device_alone_has_no_default_parameter() -> None:
         ("YDELAY!d1", "YDELAY d1 2 0 1 0 TD=1n"),
         ("YMEMRISTOR!mr1", "YMEMRISTOR mr1 1 2 mm\n.model mm memristor level=2"),
         ("YACC!a1", "YACC a1 1 vel pos"),
+        # Also O, YTRANSLINE and YLIN (X-M6 R1; probed: "Illegal use of lead current").
+        ("O1", "O1 1 0 2 0 lm\n.model lm ltra R=0.1 L=1n C=1p LEN=1"),
+        ("YTRANSLINE!y", "YTRANSLINE y 1 2 tm LEN=1\n.model tm transline R=0.1 L=1n C=1p"),
+        ("YLIN!yl", "YLIN yl 1 0 2 0 lm\n.model lm lin TSTONEFILE=s.s2p"),
     ],
 )
 def test_the_current_of_a_y_device_stops_xyce(device: str, line: str) -> None:

@@ -81,6 +81,20 @@ class _Charge:
     token: Token
 
 
+def noeq_refusal(name: str, valued: bool, kind: str, reference: str) -> str:
+    """Why the listed parameter ``name`` (as written) without `=` is refused on an xyce ``kind``
+    line (T or a Y device; decision 0033 items 4 and 7): Xyce 7.10 runs it when a value follows
+    (``valued``: `TD 1n`), and stops when none does (`TD=1n f`, `TD F=1g`; X-M6 R1)."""
+    if valued:
+        why = "Xyce runs it, reading the next field as the value"
+    else:
+        why = "Xyce stops on a parameter name that no value follows"
+    return (
+        f"`{name}` without `=`: write `{name}=` and its value; {why}, and its manual writes each "
+        f"parameter of {kind} as `name=<value>` ({reference})"
+    )
+
+
 class ElementsRules(_Rules):
     """Rules for element fields and the element lines of every letter but V and I."""
 

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
+from netlistmod.dialects import _XYCE, Dialect
 from netlistmod.document import Scope, ScopePath
 from netlistmod.document.document import Netlist
 from netlistmod.document.index import (
@@ -32,7 +35,16 @@ from netlistmod.model.values import (
     ParamAssignment,
     ValueList,
 )
+from netlistmod.model.xyce_values import ModelValues, model_values
 from netlistmod.source import SourceText, Span
+
+# The table of a dialect's `.MODEL` parameters whose value need not be a number, by model type
+# (decision 0033 items 8 and 9); None on a dialect without one.
+_MODEL_VALUES: dict[Dialect, Callable[[str], ModelValues | None] | None] = {
+    Dialect.NGSPICE: None,
+    Dialect.LTSPICE: None,
+    _XYCE: model_values,
+}
 
 
 def set_param_statement(
@@ -89,13 +101,15 @@ def set_model_param(
 
     A CPL list with a comment inside it (over ``+`` lines) is set value for value when ``value``
     holds as many values, so the comment stays; another count is refused (review R3, after
-    decision 0017 item 6)."""
+    decision 0017 item 6). On xyce a path parameter's value with a blank must come in double
+    quotes, or it is refused (X-M6 R1)."""
     found = resolve_scope(netlist, scope, in_definition)
     definitions = found.models.get(found.fold(model))
     if not definitions:
         _refuse_bin_set(netlist, found, model)
         raise EditError(f"no model `{model}` in {found.describe()}")
     statement = definitions[0]  # ngspice uses the first definition (decision 0006)
+    _refuse_blank_path(netlist.dialect, statement.model_type, name, value)
     reason = f"set_model_param {model} {name}"
     matches = [param for param in statement.params if found.fold(param.name) == found.fold(name)]
     if len(matches) == 1 and isinstance(matches[0].value, ValueList):
@@ -129,6 +143,22 @@ def set_model_param(
     # `.model dm d` -> `.model dm d n=1.5`.
     point = statement.model_type_span.end
     return _assign((), statement, name, value, reason, point, folded=found.fold)
+
+
+def _refuse_blank_path(dialect: Dialect, model_type: str, name: str, value: str) -> None:
+    """Refuse a path with a blank, not in double quotes, as the value of a path parameter
+    (decision 0033 items 8 and 9: a bare path holds no blank). The value is written as given and
+    never quoted for the caller (P11); X-M6 R1."""
+    table_of = _MODEL_VALUES[dialect]
+    table = table_of(model_type) if table_of is not None else None
+    if table is None or table.kinds.get(name.lower()) != "path":
+        return
+    if value.startswith('"') or not any(blank in value.strip() for blank in " \t"):
+        return
+    raise EditError(
+        f"`{value}` for `{name}=` of a {model_type} model: a path with a blank is written in "
+        f'double quotes; pass `"{value.strip()}"` (the value is written as given)'
+    )
 
 
 def _refuse_bin_set(netlist: Netlist, scope: Scope, model: str) -> None:

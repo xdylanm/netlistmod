@@ -9,12 +9,13 @@ from lark import Token
 
 from netlistmod.dialects import _XYCE, Dialect, fold_name, is_ground_name
 from netlistmod.model._numbers import reads_as_number
-from netlistmod.model._rules_elements import ElementsRules
+from netlistmod.model._rules_elements import ElementsRules, noeq_refusal
 from netlistmod.model._tree import (
     _common,
     _Element,
     _Field,
     _field_token,
+    _field_tokens,
     _Item,
     _Name,
     _span,
@@ -165,13 +166,13 @@ class LinesRules(ElementsRules):
         )
 
     def t_noeq(self, children: list[Any]) -> NoReturn:
-        # xyce only (decision 0033 item 4): Xyce runs `Z0 100 TD 2n`.
-        keyword = _field_token(children)
+        # xyce only (decision 0033 item 4): Xyce runs `Z0 100 TD 2n`, and stops on a listed name
+        # that no value follows (`TD=1n f`, `TD F=1g`; X-M6 R1).
+        tokens = _field_tokens(children)
+        keyword = tokens[0]
+        valued = len(tokens) > 1 and tokens[1].type == "REST_TEXT"
         raise self._parse_error(
-            keyword,
-            f"`{keyword}` without `=`: write `{keyword}=` and its value; Xyce reads the line, but "
-            "its manual writes each parameter of T as `name=<value>` (Xyce reference manual "
-            "§2.3.25 p769)",
+            keyword, noeq_refusal(str(keyword), valued, "T", "Xyce reference manual §2.3.25 p769")
         )
 
     def t_positional(self, children: list[Any]) -> NoReturn:

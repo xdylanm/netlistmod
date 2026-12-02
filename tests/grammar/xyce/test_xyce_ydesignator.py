@@ -254,12 +254,21 @@ def test_an_i_read_of_a_y_name_is_an_element_reference() -> None:
     assert reference.target is None
 
 
-@pytest.mark.parametrize("designator", ["YDELAY d1", "YDELAY\td1", " YDELAY  d1 "])
-def test_a_designator_with_a_blank_names_the_bang_form(designator: str) -> None:
+@pytest.mark.parametrize(
+    ("designator", "joined"),
+    [
+        ("YDELAY d1", "YDELAY!d1"),
+        ("YDELAY\td1", "YDELAY!d1"),
+        (" YDELAY  d1 ", "YDELAY!d1"),
+        ("ytransline l1", "ytransline!l1"),
+        ("YMemristor m", "YMemristor!m"),
+    ],
+)
+def test_a_designator_with_a_blank_names_the_bang_form(designator: str, joined: str) -> None:
     # A caller passes only the `!` form (decision 0033 item 2, G1 point 43).
     netlist = _netlist("")
     hint = (
-        "; a Y device's designator is its type and its name joined by `!`, `YDELAY!d1`, not the "
+        f"; a Y device's designator is its type and its name joined by `!`, `{joined}`, not the "
         "two fields of its line"
     )
     with pytest.raises(KeyError) as missing:
@@ -281,6 +290,14 @@ def test_other_missing_designators_keep_their_message() -> None:
     with pytest.raises(KeyError) as missing:
         netlist.element("YDELAY!d1")
     assert missing.value.args[0] == "no element 'YDELAY!d1' in top level"
+    # A blank gets the hint only before a Y type xyce reads (X-M6 R1).
+    for designator in ("R 1", "YFOO d1", "Y d1", "YPGBR p1"):
+        with pytest.raises(KeyError) as missing:
+            netlist.element(designator)
+        assert missing.value.args[0] == f"no element {designator!r} in top level"
+        with pytest.raises(EditError) as refused:
+            netlist.set_param(designator, "R", "2")
+        assert str(refused.value) == f"no element `{designator}` in top level"
     ngspice = Netlist.from_text("t\nR1 a 0 1\n.end\n", dialect=Dialect.NGSPICE)
     with pytest.raises(KeyError) as missing:
         ngspice.element("R 1")

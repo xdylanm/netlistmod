@@ -22,7 +22,7 @@ from typing import Any, Literal, NoReturn
 from lark import Token
 
 from netlistmod.dialects import fold_name
-from netlistmod.model._rules_elements import ElementsRules
+from netlistmod.model._rules_elements import ElementsRules, noeq_refusal
 from netlistmod.model._tree import _common, _Element, _Field, _field_token, _Item, _span
 from netlistmod.model.nodes import (
     AcceleratedMass,
@@ -278,7 +278,12 @@ class YDeviceRules(ElementsRules):
                 params.append(field)
             elif isinstance(field, _YRefused):
                 refused = field
-        nodes, model = self._y_names(kind, shape, designator, words, _span(element.designator))
+        # A value follows the last name when another name or a braced or quoted field does
+        # (`LEN 1`, `LEN {1}`), not a `name=`, which comes after every name (X-M6 R1).
+        valued = not params and refused is not None and refused.kind == "extra"
+        nodes, model = self._y_names(
+            kind, shape, designator, words, _span(element.designator), valued
+        )
         if refused is not None:
             self._y_refused(kind, shape, refused, params)
         self._refuse_repeats(tuple(params))
@@ -296,22 +301,30 @@ class YDeviceRules(ElementsRules):
         return element, nodes, model, self._y_values(kind, tuple(params))
 
     def _y_names(
-        self, kind: str, shape: _YShape, designator: str, words: list[Token], name_span: Span
+        self,
+        kind: str,
+        shape: _YShape,
+        designator: str,
+        words: list[Token],
+        name_span: Span,
+        valued: bool,
     ) -> tuple[tuple[Node, ...], ModelReference | None]:
-        """The nodes and the model of a Y line from the names after its name, by place."""
+        """The nodes and the model of a Y line from the names after its name, by place;
+        ``valued``: a braced or quoted field follows the last name."""
         takes = f"{shape.form}" + (f", then its {shape.model} model" if shape.model else "")
         name = designator.split("!", 1)[1]
         hint = (
             f"; a Y line writes the type and then the name as two fields, so `{name}` is the name "
             f"of `{designator}`"
         )
+        count_names = f"{len(words)} name" + ("" if len(words) == 1 else "s")
         if shape.nodes is None:
             count = len(words) - 1
             if count < 2 or count % 2:
                 end = _span(words[-1]).end if words else name_span.end
                 raise self._error_at(
                     end,
-                    f"`{designator}` has {len(words)} names after its name: a {kind} line takes "
+                    f"`{designator}` has {count_names} after its name: a {kind} line takes "
                     f"{takes} ({shape.section}), and Xyce stops on any other "
                     f"count{hint}",
                 )
@@ -323,11 +336,13 @@ class YDeviceRules(ElementsRules):
                 end = _span(words[-1]).end if words else name_span.end
                 raise self._error_at(
                     end,
-                    f"`{designator}` has {len(words)} names after its name: a {kind} line takes "
+                    f"`{designator}` has {count_names} after its name: a {kind} line takes "
                     f"{takes} ({shape.section}), and Xyce stops on it{hint}",
                 )
             if len(words) > wanted:
-                self._y_extra_word(kind, shape, words[wanted], words[wanted - 1])
+                self._y_extra_word(
+                    kind, shape, words[wanted], words[wanted - 1], valued or len(words) > wanted + 1
+                )
             node_words = words[: shape.nodes]
             model_word = words[shape.nodes] if shape.model else None
         nodes = tuple(Node(str(word), _span(word)) for word in node_words)
@@ -344,16 +359,15 @@ class YDeviceRules(ElementsRules):
             )
         return nodes, model
 
-    def _y_extra_word(self, kind: str, shape: _YShape, word: Token, before: Token) -> NoReturn:
+    def _y_extra_word(
+        self, kind: str, shape: _YShape, word: Token, before: Token, valued: bool
+    ) -> NoReturn:
         """Refuse the first name after a Y device's nodes and model: a listed parameter without
-        `=`, which Xyce runs, or any other name."""
+        `=`, which Xyce runs when a value follows (``valued``) and stops on otherwise, or any
+        other name."""
         listed = {name.lower(): name for name in shape.params}
         if str(word).lower() in listed:
-            raise self._parse_error(
-                word,
-                f"`{word}` without `=`: write `{word}=` and its value; Xyce reads the line, but "
-                f"its manual writes each parameter of {kind} as `name=<value>` ({shape.section})",
-            )
+            raise self._parse_error(word, noeq_refusal(str(word), valued, kind, shape.section))
         place = f"after the model `{before}`" if shape.model else f"after the {kind} nodes"
         takes = f"{shape.form}" + (f", then its {shape.model} model" if shape.model else "")
         raise self._parse_error(

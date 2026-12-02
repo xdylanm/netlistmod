@@ -1290,15 +1290,16 @@ CONTROL_KW.4: /control(?=[ \t]*[={'])/i
 // The transformer checks what the list must hold: `Z0=` or `ZO=` once, and the length as `TD=` or
 // `F=` with an optional `NL=` (decision 0019 item 2). Recognised with the rest of the line only to
 // be refused: a `name=` outside the list (t_unlisted: ngspice's `IC=`, `rel=`, `abs=`, `M=`,
-// `LEN=`, `TEMP=`), a listed name without `=` (t_noeq, `Z0 100`), and any other field
-// (t_positional: a fifth node, a model name, a positional value).
+// `LEN=`, `TEMP=`), a listed name without `=` (t_noeq: `Z0 100`, which Xyce runs; or no value
+// after it, a `name=` or a comment next or the line's end, which Xyce stops on), and any other
+// field (t_positional: a fifth node, a model name, a positional value).
 // spec: XY-TLL-001
 lossless_line: T_NAME node node node node t_param* (t_unlisted | t_noeq | t_positional | NL | eol)
 t_param: SEP T_PARAM_KW EQ _inst_value
        | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) t_param
 t_unlisted: SEP INST_KEY REST_TEXT* NL
           | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) t_unlisted
-t_noeq: SEP T_NOEQ_KW REST_TEXT* NL
+t_noeq: SEP T_NOEQ_KW (INST_KEY | TRAILING_COMMENT)? REST_TEXT* NL
       | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) t_noeq
 t_positional: SEP (NODE_WORD | NUMBER | BRACE_FORMULA | QUOTE_FORMULA) REST_TEXT* NL
             | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) t_positional

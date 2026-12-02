@@ -275,15 +275,44 @@ def test_a_sweep_of_a_y_parameter_resolves_and_runs(
         ("YDELAY d1 b 0 a 0 TD=1n\nH1 x 0 YDELAY!d1 1\nRx x 0 1", ""),
         (f"YMEMRISTOR m1 a 0 mm\n{_M3}\nBx x 0 V={{I(YMEMRISTOR!m1)}}\nRx x 0 1", ""),
         ("YACC a1 a v p\nBx x 0 V={I(YACC!a1)}\nRx x 0 1", ""),
+        (
+            "O1 a 0 b 0 lm\n.model lm ltra R=0.1 L=1n C=1p LEN=1\nBx x 0 V={I(O1)}\nRx x 0 1",
+            "lossy transmission line",
+        ),
+        (
+            "YTRANSLINE y a b tm LEN=1\n.model tm transline R=0.1 L=1n C=1p\n"
+            "Bx x 0 V={I(YTRANSLINE!y)}\nRx x 0 1",
+            "lumped transmission line",
+        ),
+        (
+            "YTRANSLINE y a b tm LEN=1\n.model tm transline R=0.1 L=1n C=1p\n"
+            "F1 x 0 YTRANSLINE!y 1\nRx x 0 1",
+            "",
+        ),
+        (
+            "YLIN yl a 0 b 0 lm\n.model lm lin TSTONEFILE=y.y2p\nBx x 0 V={I(YLIN!yl)}\nRx x 0 1",
+            "linear device",
+        ),
     ],
-    ids=["i-delay", "f-delay", "h-delay", "i-memristor", "i-acc"],
+    ids=[
+        "i-delay",
+        "f-delay",
+        "h-delay",
+        "i-memristor",
+        "i-acc",
+        "i-o",
+        "i-ytl",
+        "f-ytl",
+        "i-ylin",
+    ],
 )
 def test_the_current_of_a_y_device_warns_and_stops_xyce(
     solver: Solver, tmp_path: Path, lines: str, fragment: str
 ) -> None:
     """Point 35: `CONTROL_SOURCE_MISMATCH` ("Illegal use of lead current"); the `I()`-target row
-    gains the Y devices (`reads/stops`, `library-limit`)."""
+    gains the Y devices (`reads/stops`, `library-limit`), and O, YTRANSLINE and YLIN (X-M6 R1)."""
     text = _DELAY.format(lines=lines)
+    _write(tmp_path, "y.y2p", _TWO_PORT)
     (finding,) = _netlist(text).diagnostics
     assert finding.code is DiagnosticCode.CONTROL_SOURCE_MISMATCH
     assert fragment in finding.message
@@ -377,15 +406,18 @@ def test_a_ytransline_form_the_library_refuses_runs(
         "YTRANSLINE tl y z tm LEN=1 TD=1n",
         "YTRANSLINE tl y tm LEN=1",
         "YTRANSLINE tl y z w tm LEN=1 3",
+        "YTRANSLINE tl y z tm LUMPS LEN=1",
+        "YTRANSLINE tl y z tm LEN",
     ],
-    ids=["no-len", "no-model", "m", "td", "one-node", "positional"],
+    ids=["no-len", "no-model", "m", "td", "one-node", "positional", "lumps-name", "len-name"],
 )
 def test_a_ytransline_form_xyce_stops_on_is_refused(
     solver: Solver, tmp_path: Path, line: str
 ) -> None:
-    """Points 46 to 48, 54: without `LEN=` Xyce's operating point fails silently (exit 1)."""
+    """Points 46 to 48, 54: without `LEN=` Xyce's operating point fails silently (exit 1); a
+    listed name that no value follows stops it, as the message says (X-M6 R1)."""
     text = _LINE.format(lines=line)
-    _refused(text)
+    _refused(text, "no value follows" if "LUMPS L" in line or line.endswith("LEN") else "")
     _stops(solver, tmp_path, text)
 
 
@@ -495,8 +527,22 @@ def test_a_ydelay_form_the_library_refuses_runs(
         ("YDELAY d1 b 0 a 0 TD=1n EXTRAPOLATION", ""),
         ("YDELAY d1 b 0 a TD=1n", ""),
         ("YDELAY d1 b 0 a 0 0 TD=1n", ""),
+        # A listed name that no value follows (X-M6 R1): the message says Xyce stops.
+        ("YDELAY d1 b 0 a 0 TD", "no value follows"),
+        ("YDELAY d1 b 0 a 0 TD EXTRAPOLATION=TRUE", "no value follows"),
     ],
-    ids=["t", "f", "yes", "no-td", "m", "flag", "three-nodes", "five-nodes"],
+    ids=[
+        "t",
+        "f",
+        "yes",
+        "no-td",
+        "m",
+        "flag",
+        "three-nodes",
+        "five-nodes",
+        "td-name",
+        "td-name-then-param",
+    ],
 )
 def test_a_ydelay_form_xyce_stops_on_is_refused(
     solver: Solver, tmp_path: Path, line: str, outcome: str
@@ -504,7 +550,7 @@ def test_a_ydelay_form_xyce_stops_on_is_refused(
     """Decision 0033 item 8: `T` and `F`, which the manual writes, stop Xyce (the row
     `refuses/stops`, `manual-error`); the rest, no rows."""
     text = _DELAY.format(lines=line)
-    _refused(text)
+    _refused(text, outcome if outcome == "no value follows" else "")
     result = run(solver, tmp_path, text)
     assert result.returncode != 0
     if outcome == "manual-error":

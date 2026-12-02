@@ -85,13 +85,20 @@ def device_values(device_type: str) -> ModelValues | None:
 LOGICAL_WORDS = frozenset({"true", "false"})
 
 
-def logical_refusal(word: str, name: str, reference: str) -> str:
+def logical_refusal(word: str, name: str, reference: str, *, model: bool = False) -> str:
     """Why the word ``word`` (as written) is refused as the value of the logical parameter
     ``name`` (as written), whose manual table is ``reference``: Xyce 7.10 stops on every word but
-    ``TRUE`` and ``FALSE``, ``T`` and ``F`` among them (decision 0033 item 8)."""
+    ``TRUE`` and ``FALSE``, ``T`` and ``F`` among them (decision 0033 item 8). On a ``.MODEL``
+    line (``model``) it reads a `.param` name too, which the library refuses (X-M6 R1)."""
     if word.lower() in ("t", "f"):
         why = (
             "Xyce stops on `T` and `F`, although its manual writes the logical values as T/F "
+            f"(Xyce reference manual {reference})"
+        )
+    elif model:
+        why = (
+            "a logical value is `TRUE` or `FALSE`, in any case, or a number; Xyce reads a "
+            f"parameter name there (write `{{{word}}}` for one) and stops on any other word "
             f"(Xyce reference manual {reference})"
         )
     else:

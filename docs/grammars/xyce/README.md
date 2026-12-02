@@ -259,14 +259,16 @@ lines T and O (B2), the Y designator (B3) and five Y devices (B4):
   of a logical parameter (LTRA's options, LIN's `ISC_FD`, MEMRISTOR's `RESNOISE` and `XNOISE`;
   `model/xyce-values.json`), and a word, a number or a string in double quotes as the path of a
   path parameter (LIN's `TSTONEFILE`, MEMRISTOR's `FXPDATA` and `FXMDATA`), kept as text and never
-  read; `T`, `F`, other words, other strings and a path in braces or single quotes are refused.
+  read; `T`, `F`, other words (a `.PARAM` name among them, which Xyce reads: write `{p}`), other
+  strings and a path in braces or single quotes are refused.
 - **The Y designator** (`XY-YDS-001`, B3; decision X-D4): a Y line writes its type and its name as
   two fields, with blanks, `+` lines or comments between them, and the designator is the two joined
   by `!` as written, `YDELAY!d1`, with one span over both fields; references and lookups use that
   form. The type is one of YTRANSLINE, YDELAY, YLIN, YACC and YMEMRISTOR; the types X-M7 decides
-  (power grid, the deprecated digital types, YPDE) are `UnsupportedConstruct` by their own rows in
-  [devices.md](./devices.md); the type and the name in one field (`YDELAY!d1`), and any other type,
-  are a `ParseError`.
+  (power grid, the deprecated digital types, YPDE, YNEURONPOP, YMIL and YMIN) are
+  `UnsupportedConstruct` by their own rows in [devices.md](./devices.md); the type and the name in
+  one field (`YDELAY!d1`), and any other type, are a `ParseError`. A designator with a blank whose
+  first word is one of the five gets the hint to write the `!` form (X-M6 R1).
 - **The five Y devices** (B4; decision 0033 item 7): YTRANSLINE (`XY-YTL-001`, a `LumpedLine`: two
   nodes, a TRANSLINE model, `LEN=` required and `LUMPS=`), YDELAY (`XY-YDL-001`, an `IdealDelay`:
   four nodes, no model, `TD=` required and three logical parameters), YLIN (`XY-YLN-001`, a
@@ -280,9 +282,9 @@ lines T and O (B2), the Y designator (B3) and five Y devices (B4):
   `tests/solver/test_xyce_ydevice_probes.py` and the X-M6 edits in
   `tests/solver/test_xyce_edit_results.py`, and the corpus families `lines_basic` (with a CRLF twin
   and the Touchstone file YLIN reads) and `lines_rejects`. Xyce runs much of what the library
-  refuses here (a parameter without `=`, both `Z0=` and `ZO=`, `NL=` beside `TD=`, O's extra node,
-  a bare word on `.MODEL`, a word before a Y model, YDELAY's DELAY model, an undocumented `M=` on
-  YLIN), stops on `T` and `F` as logical values and on O without its model or with `IC=`, which
+  refuses here (a parameter without `=` when a value follows it, both `Z0=` and `ZO=`, `NL=`
+  beside `TD=`, O's extra node, a bare word on `.MODEL`, a `.PARAM` name as a `.MODEL` value, a
+  word before a Y model, YDELAY's DELAY model, an undocumented `M=` on YLIN), stops on `T` and `F` as logical values and on O without its model or with `IC=`, which
   the manual allows, and runs T and O in `.AC` as a through-connection: rows of
   [discrepancies.md](./discrepancies.md).
 
@@ -378,7 +380,7 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-MEA-001](./specs/XY-MEA-001.yaml) | .MEASURE and .MEAS (a required mode of the closed list; the body kept as text) | observed | 5 + 11 solver | xyce XyceNF Release 7.10.0 (2026-11-16, 2026-11-22) |
 | [XY-MES-001](./specs/XY-MES-001.yaml) | Z MESFET lines (3 nodes, area and the closed parameter list) | validated | 7 + 9 solver | xyce XyceNF Release 7.10.0 (2026-11-23) |
 | [XY-MOD-001](./specs/XY-MOD-001.yaml) | .MODEL statements (parameters with or without parentheses; xyce model types) | validated | 8 + 4 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
-| [XY-MOD-002](./specs/XY-MOD-002.yaml) | words on a .MODEL line (a bare word refused; TRUE or FALSE for a logical parameter; a path for a path parameter) | validated | 10 + 14 solver | xyce XyceNF Release 7.10.0 (2026-12-01) |
+| [XY-MOD-002](./specs/XY-MOD-002.yaml) | words on a .MODEL line (a bare word refused; TRUE or FALSE for a logical parameter; a path for a path parameter) | validated | 11 + 15 solver | xyce XyceNF Release 7.10.0 (2026-12-01) |
 | [XY-MOS-001](./specs/XY-MOS-001.yaml) | M MOSFET lines (3 to 7 nodes, no area, OFF, IC=, TNODEOUT= and the closed parameter list) | validated | 17 + 19 solver | xyce XyceNF Release 7.10.0 (2026-11-23) |
 | [XY-MUT-001](./specs/XY-MUT-001.yaml) | K mutual inductors (coupling and optional CORE model) | validated | 4 + 4 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-NAM-001](./specs/XY-NAM-001.yaml) | node and device names (legal characters) | validated | 4 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |

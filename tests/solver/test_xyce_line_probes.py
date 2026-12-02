@@ -106,7 +106,7 @@ def test_t_runs_with_its_impedance_and_length(
     ("line", "fragment", "z0", "delay"),
     [
         # Point 4: the row `refuses/runs`, `manual`.
-        ("T1 a 0 b 0 Z0 100 TD 1n", "without `=`", 100, 1e-9),
+        ("T1 a 0 b 0 Z0 100 TD 1n", "Xyce runs it, reading the next field as the value", 100, 1e-9),
         # Point 6: Xyce uses `Z0=` in either order (the row `refuses/runs`, `imprecise`).
         ("T1 a 0 b 0 Z0=100 ZO=50 TD=1n", "silently uses `Z0=`", 100, 1e-9),
         ("T1 a 0 b 0 ZO=50 Z0=100 TD=1n", "silently uses `Z0=`", 100, 1e-9),
@@ -138,13 +138,31 @@ def test_a_t_form_the_library_refuses_runs(
         ("T1 a 0 b 0 Z0=100 TD=1n LEN=1", ""),
         ("T1 a 0 b 0 c Z0=100 TD=1n", ""),
         ("T1 a 0 b 0 Z0=100 TD=1n, F=1g", ""),
+        # A listed name that no value follows (X-M6 R1).
+        ("T1 a 0 b 0 Z0=100 TD=1n f", "Xyce stops on a parameter name that no value follows"),
+        ("T1 a 0 b 0 Z0=100 F=1g NL", "Xyce stops on a parameter name that no value follows"),
+        ("T1 a 0 b 0 Z0=100 TD F=1g", "Xyce stops on a parameter name that no value follows"),
     ],
-    ids=["no-z0", "no-length", "td-and-f", "nl-alone", "ic", "m", "len", "fifth-node", "comma"],
+    ids=[
+        "no-z0",
+        "no-length",
+        "td-and-f",
+        "nl-alone",
+        "ic",
+        "m",
+        "len",
+        "fifth-node",
+        "comma",
+        "trailing-f",
+        "trailing-nl",
+        "td-then-f",
+    ],
 )
 def test_a_t_form_xyce_stops_on_is_refused(
     solver: Solver, tmp_path: Path, line: str, fragment: str
 ) -> None:
-    """Points 2, 5 and 9: no rows; the length messages say Xyce stops (decision 0033 item 4)."""
+    """Points 2, 5 and 9: no rows; the length messages say Xyce stops (decision 0033 item 4);
+    so does the message on a listed name that no value follows (X-M6 R1)."""
     text = _text(line)
     _refused(text, fragment)
     assert run(solver, tmp_path, text).returncode != 0
@@ -399,6 +417,34 @@ def test_a_word_other_than_true_or_false_is_refused(
     result = run(solver, tmp_path, text)
     assert result.returncode != 0
     assert "logical value" in result.log
+
+
+@pytest.mark.parametrize(
+    ("lines", "outcome"),
+    [
+        ("D1 a b dm\n.model dm D IS=p", "runs"),
+        (f"O1 a 0 b 0 lm\n.model lm ltra R=p {_LTRA[15:]}", "runs"),
+        (f"O1 a 0 b 0 lm\n{_LTRA} STEPLIMIT=p", "runs"),
+        ("D1 a b dm\n.model dm D IS=q", "stops"),
+        (f"O1 a 0 b 0 lm\n{_LTRA} STEPLIMIT=q", "stops"),
+    ],
+    ids=["d-is", "ltra-r", "ltra-steplimit", "d-is-undefined", "ltra-steplimit-undefined"],
+)
+def test_a_parameter_name_as_a_model_value_is_refused(
+    solver: Solver, tmp_path: Path, lines: str, outcome: str
+) -> None:
+    """X-M6 R1: Xyce reads a `.param` name as a `.MODEL` value, on a number and on a logical
+    parameter, and stops on any other word ("Cannot convert"); the library refuses both and
+    suggests `{p}` (the row `refuses/runs`, `imprecise`)."""
+    text = _text(f".param p=1e-14\n{lines}")
+    _refused(text, "Xyce reads a parameter name there")
+    result = run(solver, tmp_path, text)
+    if outcome == "runs":
+        assert result.ok, result.log
+        assert run(solver, tmp_path / "braced", text.replace("=p", "={p}")).ok
+    else:
+        assert result.returncode != 0
+        assert "Cannot convert" in result.log
 
 
 @pytest.mark.parametrize("value", ["true", "FALSE", "1", "0", "2", "{1}", "'0'"])

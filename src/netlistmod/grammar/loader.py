@@ -919,6 +919,12 @@ def device_matrix(dialect: Dialect) -> dict[str, dict[str, int | str]]:
     return parsed
 
 
+def element_types(dialect: Dialect) -> frozenset[str]:
+    """The types, in upper case, that ``dialect`` reads as the first field of an element line
+    named by its type (xyce's Y devices, decision 0033 items 2 and 3); empty on the others."""
+    return frozenset(kind for kinds in _TYPED_LETTERS[dialect].values() for kind in kinds)
+
+
 def registered_dialects() -> frozenset[Dialect]:
     """Return dialects with implemented grammars."""
     return frozenset(GRAMMARS)

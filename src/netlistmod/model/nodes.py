@@ -454,7 +454,8 @@ class ExpressionSwitch(Switch):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class TransmissionLine(Component):
-    """Base of the transmission lines T, O, U, Y and P (decision 0019), for ``isinstance``.
+    """Base of the transmission lines T, O, U, Y and P (decision 0019) and xyce's YTRANSLINE
+    (``LumpedLine``, decision 0033 item 10), for ``isinstance``.
 
     ``nodes`` are every node as written; every one is topology. The named parameters are in
     ``params``.

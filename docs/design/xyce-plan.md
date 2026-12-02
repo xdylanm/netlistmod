@@ -250,13 +250,17 @@ notes:
   the public API and no `DiagnosticCode` member is added in X-M6 (checked at B6). What changes on
   xyce only: T's length messages (Xyce stops), the `_T_UNLISTED` message and the `.MODEL`
   bare-word message (`_LTRA_FLAG_REFUSALS`), `MODEL_TYPE_MISMATCH` on O and on YTRANSLINE, YLIN
-  and YMEMRISTOR, and `CONTROL_SOURCE_MISMATCH` on T and the Y devices (decision 0033 items 4, 6
-  and 11); the internal docstrings of `set_param` (T's closed list and a length switch in one
+  and YMEMRISTOR, and `CONTROL_SOURCE_MISMATCH` on T, O and the Y devices (decision 0033 items 4,
+  6 and 11); after X-M6 R1, the message on a listed T or Y parameter without `=` (Xyce runs it
+  when a value follows, and stops otherwise), the `.MODEL` word messages (`_check_model_values`,
+  `logical_refusal` with `model=True`: Xyce reads a parameter name there), the hint on a
+  designator with a blank given only before a Y type (`grammar.loader.element_types`), and
+  `set_model_param`'s `EditError` on a path with a blank (quote it); the internal docstrings of `set_param` (T's closed list and a length switch in one
   `batch()`), `set_model`, `set_value` and `remove_param` (X-M6 B5). The public docstrings in
   `edit/api.py` still describe ngspice and LTspice: X-M8 adds xyce's T list and length switch,
   `set_model` on O and the Y devices (refused on YDELAY and YACC), `set_value` refused on T, O and
   the Y devices, `set_param` on YLIN naming `set_model_param`, and `set_model_param` with a path or
-  a logical word.
+  a logical word (a path with a blank passed in double quotes).
 
 **`docs/usage/errors.md`.** X-M8 puts back these paragraphs, held at X-M1 R1, in the entries
 named:

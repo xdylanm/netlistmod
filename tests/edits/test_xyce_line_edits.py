@@ -491,6 +491,20 @@ REFUSED: list[tuple[str, str, Op, str]] = [
         lambda n: n.set_model_param("lm", "tstonefile", "'a.s2p'"),
         "Xyce stops on a path in braces or single quotes",
     ),
+    # A path with a blank is not quoted for the caller (X-M6 R1; P11).
+    (
+        "model-path-with-a-blank",
+        "",
+        lambda n: n.set_model_param("lm", "TSTONEFILE", "../b c.s2p"),
+        "`../b c.s2p` for `TSTONEFILE=` of a lin model: a path with a blank is written in double "
+        'quotes; pass `"../b c.s2p"` (the value is written as given)',
+    ),
+    (
+        "model-path-with-a-tab",
+        "",
+        lambda n: n.set_model_param("mm2", "FXMDATA", "a\tb.dat"),
+        "a path with a blank is written in double quotes",
+    ),
     (
         "model-path-in-braces",
         "",
@@ -513,7 +527,7 @@ REFUSED: list[tuple[str, str, Op, str]] = [
         "model-word-in-a-number",
         "",
         lambda n: n.set_model_param("tl", "r", "abc"),
-        "Xyce stops on a word",
+        "Xyce reads a parameter name there and stops on any other word",
     ),
 ]
 
