@@ -26,6 +26,7 @@ Active plans and design notes live in this folder. Completed work records move t
 | [edit-layer.md](./edit-layer.md) | ACTIVE (living reference) |
 | [xyce-plan.md](./xyce-plan.md) | ACTIVE |
 | [qspice-plan.md](./qspice-plan.md) | DRAFT |
+| [xm7-tasks.md](./xm7-tasks.md) | DRAFT |
 | [archive/xyce/xm6-tasks.md](./archive/xyce/xm6-tasks.md) | COMPLETE (2026-12-02) |
 | [archive/xyce/xm5-tasks.md](./archive/xyce/xm5-tasks.md) | COMPLETE (2026-11-29) |
 | [archive/xyce/xm4-tasks.md](./archive/xyce/xm4-tasks.md) | COMPLETE (2026-11-23) |
