@@ -441,12 +441,42 @@ _DOT_WORD = re.compile(r"\.[^ \t\r\n;]*")
 # The letters whose element lines are named by a type written as the first field (xyce's Y,
 # decision 0033 items 2 and 3), and the types the dialect's grammar reads. A line of such a letter
 # whose first field the parser does not read is refused by the type's own entry in the device
-# matrix (planned for a later milestone), or as not a type of the dialect; the letter's own
-# entry is not used.
+# matrix (`excluded`, out of scope on the dialect), or as not a type of the dialect; the letter's
+# own entry is not used.
 _TYPED_LETTERS: Final[dict[Dialect, dict[str, tuple[str, ...]]]] = {
     Dialect.NGSPICE: {},
     Dialect.LTSPICE: {},
     _XYCE: {"Y": ("YTRANSLINE", "YDELAY", "YLIN", "YACC", "YMEMRISTOR")},
+}
+# What to write instead of an excluded type (decision 0034 item 11). A letter as a type is the
+# letter's own device, but Xyce 7.10 makes YF and YH its B device (F's and H's own forms stop) and
+# YP its V device; a `port=` makes YP and YV a port, which the library reads on P; YRES is R's
+# first level (X-M7 B3 probes).
+_EXCLUDED_TYPE_HINTS: Final[dict[Dialect, dict[str, str]]] = {
+    Dialect.NGSPICE: {},
+    Dialect.LTSPICE: {},
+    _XYCE: {
+        **dict.fromkeys(
+            ("YADD", "YAND", "YBUF", "YDFF", "YDLTCH", "YINV", "YJKFF")
+            + ("YNAND", "YNOR", "YNOT", "YNXOR", "YOR", "YTFF", "YXOR"),
+            "write a U line",
+        ),
+        **{f"Y{letter}": f"write a {letter} line" for letter in "BCDGJQTZ"},
+        **{f"Y{letter}": f"write an {letter} line" for letter in "EILMORS"},
+        "YF": "write a B line",
+        "YH": "write a B line",
+        **dict.fromkeys(("YP", "YV"), "write a V line, or a P line for a `port=`"),
+        "YRES": "write an R line",
+    },
+}
+# First fields that are the dialect's internal names, not types a line may write, with what to
+# write instead (decision 0034 item 10). `YMIN!K1` is how Xyce names a K line's inductor.
+_INTERNAL_TYPE_HINTS: Final[dict[Dialect, dict[str, str]]] = {
+    Dialect.NGSPICE: {},
+    Dialect.LTSPICE: {},
+    _XYCE: dict.fromkeys(
+        ("YMIL", "YMIN"), "an Xyce internal name for a mutual inductor: write a K line"
+    ),
 }
 # What a line of a typed letter whose first field is a name (`Y1`) is in another dialect.
 _TYPED_LETTER_NAMES: Final[dict[Dialect, dict[str, str]]] = {
@@ -511,8 +541,8 @@ def parse_tree(source: SourceText, dialect: Dialect) -> Tree[Token]:
     """Parse source into a positioned Lark tree using an explicit dialect.
 
     Raises ``ParseError`` (or ``UnsupportedConstruct`` for a known but unsupported element
-    letter: a ``planned`` letter of the matrix; v1 has none). Positions come only from
-    ``SourceText``.
+    letter: a ``planned`` letter of the matrix, of which v1 has none, or on the hidden xyce
+    dialect an ``excluded`` type). Positions come only from ``SourceText``.
     """
     parser = build_parser(dialect)
     try:
@@ -705,28 +735,28 @@ def _typed_device_error(
     source: SourceText, dialect: Dialect, offset: int
 ) -> ParseError | UnsupportedConstruct:
     """Refuse a line of a typed letter whose first field the grammar does not read as a type
-    (decision 0033 item 3): a type planned for a later milestone is ``UnsupportedConstruct``, by
-    its own entry in the device matrix; any other field is not a type of the dialect."""
+    (decision 0033 item 3): an excluded type is ``UnsupportedConstruct``, by its own entry in the
+    device matrix (decision 0034 items 9 to 12); any other field is not a type of the dialect."""
     found = _FIRST_FIELD.match(source.text, offset)
     field = found.group() if found is not None else ""
     line, column = source.position(offset)
     excerpt = source.excerpt(offset)
     letter = field[:1].upper()
-    entry = device_matrix(dialect).get(field.upper())
-    if len(field) > 1 and entry is not None and entry.get("status") == "planned":
-        construct = (
-            f"{field.upper()} device, not yet supported on {dialect.display_name} "
-            f"(planned for {entry.get('milestone')})"
-        )
+    kind = field.upper()
+    if device_matrix(dialect).get(kind, {}).get("status") == "excluded":
+        construct = f"{kind} device, out of scope on {dialect.display_name}"
+        hint = _EXCLUDED_TYPE_HINTS[dialect].get(kind)
+        if hint is not None:
+            construct += f": {hint}"
         return UnsupportedConstruct(construct, line, column, excerpt)
+    internal = _INTERNAL_TYPE_HINTS[dialect].get(kind.partition("!")[0])
+    if internal is not None:
+        reason = f"`{field}` is not an {dialect.display_name} {letter} device type, but {internal}"
+        return ParseError(line, column, excerpt, (), reason)
     read = _TYPED_LETTERS[dialect][letter]
-    known = sorted(
-        {*read, *(key for key in device_matrix(dialect) if len(key) > 1 and key[0] == letter)},
-        key=len,
-        reverse=True,
-    )
-    # A known type written with its name in one field, `YDELAY!d1` (Xyce's name for the device
-    # everywhere but its line) or `YDELAY_d1`; any other field gets the general form.
+    known = sorted(read, key=len, reverse=True)
+    # A type the dialect reads, written with its name in one field, `YDELAY!d1` (Xyce's name for
+    # the device everywhere but its line) or `YDELAY_d1`; any other field gets the general form.
     prefix = next(
         (
             kind

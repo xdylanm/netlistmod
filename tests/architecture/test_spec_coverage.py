@@ -221,7 +221,7 @@ def check_device_matrix(device_json: Path, device_document: Path) -> None:
     matrix = json.loads(device_json.read_text(encoding="utf-8"))
     document = device_document.read_text(encoding="utf-8")
     rows = re.findall(
-        r"^\| ([A-Z@&]|Y[A-Z]+) \| (supported|planned|error) \| ([12]) \| (.+) \|$",
+        r"^\| ([A-Z@&]|Y[A-Z]+) \| (supported|planned|excluded|error) \| ([12]) \| (.+) \|$",
         document,
         re.MULTILINE,
     )

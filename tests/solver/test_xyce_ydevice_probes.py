@@ -231,14 +231,13 @@ def test_a_y_line_xyce_stops_on_is_refused(
     _stops(solver, tmp_path, text)
 
 
-def test_a_type_x_m7_decides_is_unsupported_and_xyce_reads_it(
-    solver: Solver, tmp_path: Path
-) -> None:
-    """Point 39 and decision 0033 item 15: Xyce reads the power-grid types; X-M7 decides them."""
+def test_an_excluded_type_is_unsupported_and_xyce_reads_it(solver: Solver, tmp_path: Path) -> None:
+    """Point 39 and decision 0034 item 9: Xyce reads the power-grid types, which the library
+    excludes."""
     text = _DELAY.format(lines="YPGBR br1 vr1 vr2 vi1 vi2 AT=IV R=0.05 B=0.1 X=0.05")
     with pytest.raises(UnsupportedConstruct) as captured:
         _netlist(text)
-    assert "X-M7" in str(captured.value)
+    assert captured.value.construct == "YPGBR device, out of scope on Xyce"
     assert run(solver, tmp_path, text, mode="syntax").ok
 
 

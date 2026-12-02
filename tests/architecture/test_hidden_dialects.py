@@ -120,7 +120,7 @@ def test_the_public_loaders_read_a_structure_only_netlist() -> None:
 
 
 def test_the_public_loaders_refuse_an_element_line() -> None:
-    with pytest.raises(UnsupportedConstruct, match="not yet supported on Xyce"):
+    with pytest.raises(UnsupportedConstruct, match="YPDE device, out of scope on Xyce"):
         Netlist.from_text("t\nYPDE d1 a b\n.END\n", dialect=_XYCE)
 
 

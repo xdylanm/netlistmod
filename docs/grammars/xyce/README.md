@@ -264,9 +264,8 @@ lines T and O (B2), the Y designator (B3) and five Y devices (B4):
 - **The Y designator** (`XY-YDS-001`, B3; decision X-D4): a Y line writes its type and its name as
   two fields, with blanks, `+` lines or comments between them, and the designator is the two joined
   by `!` as written, `YDELAY!d1`, with one span over both fields; references and lookups use that
-  form. The type is one of YTRANSLINE, YDELAY, YLIN, YACC and YMEMRISTOR; the types X-M7 decides
-  (power grid, the deprecated digital types, YPDE, YNEURONPOP, YMIL and YMIN) are
-  `UnsupportedConstruct` by their own rows in [devices.md](./devices.md); the type and the name in
+  form. The type is one of YTRANSLINE, YDELAY, YLIN, YACC and YMEMRISTOR; the excluded types (X-M7,
+  below) are `UnsupportedConstruct` by their own rows in [devices.md](./devices.md); the type and the name in
   one field (`YDELAY!d1`), and any other type, are a `ParseError`. A designator with a blank whose
   first word is one of the five gets the hint to write the `!` form (X-M6 R1).
 - **The five Y devices** (B4; decision 0033 item 7): YTRANSLINE (`XY-YTL-001`, a `LumpedLine`: two
@@ -304,8 +303,14 @@ device U (B2; `XY-DIG-001`, a `DigitalDevice`; documented until B5):
   `FALSE` are names, and `T`, `F`, any other word, `"TRUE"`, a bare expression in `IC=`, and IC2 or
   a second value on a type with one output are refused.
 
-Every other line is refused (`XY-UNS-001`): no letter is planned any more; a planned Y type is
-`UnsupportedConstruct`, naming its milestone ([devices.md](./devices.md)); A and N, not Xyce letters, are a
+It also decides the exclusions (B3; decision X-D6, decision 0034 items 9 to 12; `XY-UNS-001`): 58 Y
+types have the status `excluded` ([devices.md](./devices.md)), the deprecated digital types, the
+power-grid types, YPDE, YNEURONPOP and 34 that Xyce 7.10 recognises and the manuals mostly do not name.
+Each is `UnsupportedConstruct`, "<TYPE> device, out of scope on Xyce", with the line to write where
+one is equivalent ("write a U line" on the digital types, "write an R line" on YR). YMIL and YMIN,
+which are only Xyce's internal names, are a `ParseError` that says to write a K line.
+
+Every other line is refused (`XY-UNS-001`): no letter is planned any more; A and N, not Xyce letters, are a
 `ParseError`; `.PREPROCESS REMOVEUNUSED` is read since X-M4, as an `UnknownDirective` (`XY-PRE-003`). A `+` line with only the title, comments and blank
 lines before it joins nothing and is a `ParseError`, as on Xyce. `$` and `//` are not comments, so
 at the start of a line they are a `ParseError`. `rkm=True` is a `ValueError`.
@@ -342,7 +347,6 @@ express or check the form). Its sections sort the rows by what the library does 
   resolves to the first definition, and two `.OPTIONS OUTPUT` lines both apply.
 - **The manual is silent or imprecise** (`imprecise`): the readings that rest on Xyce alone.
 
-The rest is planned by milestone in the xyce plan, section 8: the remaining devices.
 The records of X-M1, X-M2, X-M2.1, X-M3, X-M4, X-M5 and X-M6 are
 [archive/xyce/xm1-tasks.md](../../design/archive/xyce/xm1-tasks.md),
 [archive/xyce/xm2-tasks.md](../../design/archive/xyce/xm2-tasks.md),
@@ -435,7 +439,7 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-TLL-001](./specs/XY-TLL-001.yaml) | T lossless transmission line lines (four nodes and the closed list Z0, ZO, TD, F, NL) | validated | 9 + 10 solver | xyce XyceNF Release 7.10.0 (2026-12-01) |
 | [XY-TRN-001](./specs/XY-TRN-001.yaml) | .TRAN transient analysis (NOOP, UIC and a schedule) | validated | 10 + 9 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-TTL-001](./specs/XY-TTL-001.yaml) | first-line title | validated | 1 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
-| [XY-UNS-001](./specs/XY-UNS-001.yaml) | lines the dialect does not read yet (element lines of a planned type or letter, `+` lines after a refused line) | documented | 9 + 0 solver |  |
+| [XY-UNS-001](./specs/XY-UNS-001.yaml) | lines the dialect does not read (element lines of an excluded Y type or a planned letter, `+` lines after a refused line) | documented | 13 + 0 solver |  |
 | [XY-VAL-001](./specs/XY-VAL-001.yaml) | expression values (braces, single quotes, bare expressions without blanks) | validated | 4 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-VCC-001](./specs/XY-VCC-001.yaml) | G voltage-controlled current source lines (gain, VALUE=, CUR=, TABLE, POLY; M) | validated | 7 + 7 solver | xyce XyceNF Release 7.10.0 (2026-11-28) |
 | [XY-VCV-001](./specs/XY-VCV-001.yaml) | E voltage-controlled voltage source lines (gain, VALUE=, VOL=, TABLE, POLY) | validated | 5 + 7 solver | xyce XyceNF Release 7.10.0 (2026-11-28) |
