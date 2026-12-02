@@ -47,13 +47,15 @@ Value: TypeAlias = NumericValue | Formula
 @dataclass(frozen=True, slots=True)
 class ValueList:
     """A list of values: an LTspice ``tc=a,b``, an ``ic=``, and a CPL model's matrix
-    (``R=1 0 1``). ``span`` runs from the first value to the last.
+    (``R=1 0 1``). ``span`` runs from the first value to the last. A value is an
+    :class:`Identifier` only in an xyce U's ``IC=`` list, for ``TRUE`` or ``FALSE`` (decision 0034
+    item 4).
 
     ``text`` is the source slice of ``span``, so every parameter value has a ``text``.
     """
 
     text: str
-    values: tuple[Value, ...]
+    values: tuple[Value | Identifier, ...]
     span: Span
 
 
@@ -89,7 +91,7 @@ class ParamAssignment:
     default values. The value is a :class:`ValueList` for an LTspice ``tc=``, an ``ic=`` and a CPL
     model's matrix, and an
     :class:`Identifier` only for an LTspice bare word in ``mfg``, ``pn`` or ``type``, which is kept
-    verbatim, and on xyce for a logical ``TRUE`` or ``FALSE`` (a ``.MODEL`` parameter or a YDELAY
+    verbatim, and on xyce for a logical ``TRUE`` or ``FALSE`` (a ``.MODEL``, YDELAY or U
     parameter) and a bare path (a ``.MODEL`` path parameter such as LIN's ``TSTONEFILE``).
     """
 

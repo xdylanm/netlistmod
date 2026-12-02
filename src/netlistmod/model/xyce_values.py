@@ -1,14 +1,14 @@
-"""The xyce ``.MODEL`` and Y-device parameters whose value need not be a number (decision 0033
-items 8 and 9).
+"""The xyce ``.MODEL``, Y-device and U parameters whose value need not be a number (decision 0033
+items 8 and 9, decision 0034 item 4).
 
-The table is data (``xyce-values.json``; the maintainer at X-M6 G1): a model type or a Y device's
-type, folded, maps to the manual's table that lists its parameters and to the kind of each
-parameter it lists. The kind ``logical`` takes ``TRUE`` or ``FALSE`` in any case, read as a name,
-or a number, a braced or a quoted expression; ``path`` takes a file's path, bare without blanks or
-in double quotes, kept as text and never read. Every other parameter takes a number, a braced or a
-quoted expression (on an instance line also a bare one, decision X-D5). The parser reads a word
-or a string as a ``.MODEL`` value by it (XY-MOD-002), and a Y device's logical values
-(XY-YDL-001). Internal to the package until X-M8 (xyce-plan.md section 8.2).
+The table is data (``xyce-values.json``; the maintainer at X-M6 G1): a model type, a Y device's type
+or the letter U, folded, maps to the manual's table that lists its parameters and to the kind of
+each parameter it lists. The kind ``logical`` takes ``TRUE`` or ``FALSE`` in any case, read as a
+name, or a number, a braced or a quoted expression; ``path`` takes a file's path, bare without
+blanks or in double quotes, kept as text and never read. Every other parameter takes a number, a
+braced or a quoted expression (on an instance line also a bare one, decision X-D5). The parser reads
+a word or a string as a ``.MODEL`` value by it (XY-MOD-002), and the logical values of a Y device
+(XY-YDL-001) and of a U (XY-DIG-001). Internal to the package until X-M8 (xyce-plan.md section 8.2).
 """
 
 from __future__ import annotations
@@ -76,8 +76,8 @@ def model_values(model_type: str) -> ModelValues | None:
 
 
 def device_values(device_type: str) -> ModelValues | None:
-    """The instance parameters of the Y device type ``device_type`` (as written, ``YDELAY``) that
-    are not numbers; ``None`` if it has none."""
+    """The instance parameters of the Y device type ``device_type`` (as written, ``YDELAY``), or of
+    ``U``, that are not numbers; ``None`` if it has none."""
     return _table()["devices"].get(device_type.lower())
 
 
@@ -85,17 +85,18 @@ def device_values(device_type: str) -> ModelValues | None:
 LOGICAL_WORDS = frozenset({"true", "false"})
 
 
-def logical_refusal(word: str, name: str, reference: str, *, model: bool = False) -> str:
+def logical_refusal(word: str, name: str, reference: str, *, reads_names: bool = False) -> str:
     """Why the word ``word`` (as written) is refused as the value of the logical parameter
     ``name`` (as written), whose manual table is ``reference``: Xyce 7.10 stops on every word but
     ``TRUE`` and ``FALSE``, ``T`` and ``F`` among them (decision 0033 item 8). On a ``.MODEL``
-    line (``model``) it reads a `.param` name too, which the library refuses (X-M6 R1)."""
+    line and in a U's ``IC=`` (``reads_names``) it reads a `.param` name too, which the library
+    refuses (X-M6 R1; X-M7 B2)."""
     if word.lower() in ("t", "f"):
         why = (
             "Xyce stops on `T` and `F`, although its manual writes the logical values as T/F "
             f"(Xyce reference manual {reference})"
         )
-    elif model:
+    elif reads_names:
         why = (
             "a logical value is `TRUE` or `FALSE`, in any case, or a number; Xyce reads a "
             f"parameter name there (write `{{{word}}}` for one) and stops on any other word "

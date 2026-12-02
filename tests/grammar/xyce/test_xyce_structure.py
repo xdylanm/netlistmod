@@ -5,6 +5,7 @@ the refusal of the lines the dialect does not read yet."""
 from __future__ import annotations
 
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from lark.exceptions import VisitError
@@ -124,42 +125,37 @@ def test_end_may_end_with_a_semicolon_comment(comment: str) -> None:
         _tiles(text)
 
 
-@pytest.mark.parametrize(
-    "letter",
-    # A Y line is refused by its type, not its letter (decision 0033 item 3; XY-YDS-001).
-    sorted(
-        k
-        for k, v in device_matrix(_XYCE).items()
-        if v["status"] == "planned" and len(k) == 1 and k != "Y"
-    ),
-)
-def test_every_element_line_is_unsupported(letter: str) -> None:
-    with pytest.raises(UnsupportedConstruct, match="not yet supported on Xyce") as captured:
-        _parse(f"title\n{letter}1 a 0 1\n.END\n")
-    error = captured.value
-    assert (error.line, error.column) == (2, 1)
-    assert error.construct.startswith(f"{letter} device, not yet supported on Xyce (planned for ")
-    assert str(device_matrix(_XYCE)[letter]["milestone"]) in error.construct
-    with pytest.raises(UnsupportedConstruct):
-        _parse(f"title\n{letter.lower()}1 a 0 1\n.END\n")
+# No letter is planned since X-M7 read U (a Y line is refused by its type, decision 0033 item 3;
+# XY-YDS-001): a mocked matrix marks A, which is not an Xyce letter, as planned.
+def test_an_element_line_of_a_planned_letter_is_unsupported() -> None:
+    planned = {"A": {"status": "planned", "phase": 2, "milestone": "X-M9"}}
+    with patch("netlistmod.grammar.loader.device_matrix", return_value=planned):
+        for letter in ("A", "a"):
+            with pytest.raises(UnsupportedConstruct) as captured:
+                _parse(f"title\n{letter}1 a 0 1\n.END\n")
+            error = captured.value
+            assert (error.line, error.column) == (2, 1)
+            assert error.construct == "A device, not yet supported on Xyce (planned for X-M9)"
 
 
-def test_the_x_m1_to_x_m6_letters_are_supported_and_the_rest_planned() -> None:
+def test_the_x_m1_to_x_m7_letters_are_supported_and_the_rest_planned() -> None:
     matrix = device_matrix(_XYCE)
     supported = {letter for letter, entry in matrix.items() if entry["status"] == "supported"}
     # A Y line is read by its type (decision 0033 item 3): the letter and the five X-M6 types.
     y_types = {"YTRANSLINE", "YDELAY", "YLIN", "YACC", "YMEMRISTOR"}
-    assert supported - y_types == set("CDIKLRVXPQMJZEFGHBSWTOY")
+    assert supported - y_types == set("CDIKLRVXPQMJZEFGHBSWTOYU")
     assert y_types <= supported
     supported -= y_types
     assert all(
-        matrix[letter]["milestone"] == "X-M1" for letter in supported - set("PQMJZEFGHBSWTOY")
+        matrix[letter]["milestone"] == "X-M1" for letter in supported - set("PQMJZEFGHBSWTOYU")
     )
     assert matrix["P"]["milestone"] == "X-M3"
     assert all(matrix[letter]["milestone"] == "X-M4" for letter in "QMJZ")
     assert all(matrix[letter]["milestone"] == "X-M5" for letter in "EFGHBSW")
     assert all(matrix[letter]["milestone"] == "X-M6" for letter in ("T", "O", "Y", *y_types))
+    assert matrix["U"]["milestone"] == "X-M7"
     assert {entry["status"] for entry in matrix.values()} == {"planned", "supported"}
+    assert not [k for k, v in matrix.items() if v["status"] == "planned" and len(k) == 1]
     # A and N are not Xyce letters ([xyce-ref] Table 2-35 p177–178).
     assert "A" not in matrix
     assert "N" not in matrix
@@ -188,9 +184,9 @@ def test_every_other_dot_command_is_refused(statement: str) -> None:
 
 def test_a_continued_planned_line_is_unsupported_whole() -> None:
     # No dot-command stays unsupported since X-M4 read `.PREPROCESS REMOVEUNUSED` (decision 0031
-    # item 10); a planned letter's line is refused with its `+` lines.
+    # item 10); a planned type's line is refused with its `+` lines.
     with pytest.raises(UnsupportedConstruct) as captured:
-        _parse("title\nU1 AND(2) dp\n+ dg a b c dmod\n.END\n")
+        _parse("title\nYPDE d1 a b\n+ c dmod\n.END\n")
     assert (captured.value.line, captured.value.column) == (2, 1)
 
 

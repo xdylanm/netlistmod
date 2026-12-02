@@ -1,7 +1,7 @@
-reject: U is X-M7's
+reject: YINV is not read
 V1 c 0 1
 R1 b 0 50
-U1 AND(2) dp dg c c b dmod
+YINV u1 dg dp dg c b dmod
 Vp dp 0 5
 Vg dg 0 0
 .model dmod dig (rload=1k)

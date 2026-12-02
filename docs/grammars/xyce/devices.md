@@ -39,7 +39,7 @@ checked against [`xyce-devices.json`](../../../src/netlistmod/grammar/xyce-devic
 | R | supported | 1 | X-M1 |
 | S | supported | 2 | X-M5 |
 | T | supported | 2 | X-M6 |
-| U | planned | 2 | X-M7 |
+| U | supported | 2 | X-M7 |
 | V | supported | 1 | X-M1 |
 | W | supported | 2 | X-M5 |
 | X | supported | 1 | X-M1 |

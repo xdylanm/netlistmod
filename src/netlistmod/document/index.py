@@ -61,6 +61,7 @@ from netlistmod.model.nodes import (
     CurrentSwitch,
     DataTable,
     DcDirective,
+    DigitalDevice,
     Diode,
     FraProbe,
     FrequencyAnalyzer,
@@ -192,6 +193,12 @@ _DESIGNATOR_HINTS: dict[Dialect, str | None] = {
         "two fields of its line"
     ),
 }
+# The same for the name a U's line writes (`U1` for `U1 INV ...`), which is not its designator
+# (decision 0034 item 3); `{designators}` lists those of the scope's U lines that write it.
+_DIGITAL_NAME_HINT = (
+    "a U's designator is its type and its name as Xyce writes them, not the name on its line: "
+    "{designators}"
+)
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -408,7 +415,18 @@ class Scope:
     def designator_hint(self, designator: str) -> str:
         """What a ``KeyError`` or ``EditError`` for a designator that names no element adds: on
         xyce, a designator with a blank whose first word is a Y type it reads (``YDELAY d1``, in
-        any case) gets the ``!`` form of a Y device; otherwise nothing (``R 1``; X-M6 R1)."""
+        any case) gets the ``!`` form of a Y device (X-M6 R1), and the name that a U line of this
+        scope writes (``U1``, in any case) gets the designator of each U that writes it
+        (``UINV!1``; X-M7 B2); otherwise nothing (``R 1``, or ``U1`` where no U line writes it)."""
+        digital = [
+            f"`{element.designator}`"
+            for elements in self.elements.values()
+            for element in elements
+            if isinstance(element, DigitalDevice)
+            and self.fold(_line_name(element)) == self.fold(designator)
+        ]
+        if digital:
+            return "; " + _DIGITAL_NAME_HINT.format(designators=" or ".join(digital))
         hint = _DESIGNATOR_HINTS[self.dialect]
         words = designator.split()
         if hint is None or not any(blank in designator for blank in " 	") or not words:
@@ -426,6 +444,12 @@ class Scope:
     def __repr__(self) -> str:
         """Show the path."""
         return f"Scope({self.path!r})"
+
+
+def _line_name(device: DigitalDevice) -> str:
+    """The name a U line writes: the letter and the name of its designator (``U1`` for
+    ``UINV!1``; the name holds no ``!``)."""
+    return device.designator[0] + device.designator.split("!")[1]
 
 
 def _frozen(table: dict[str, list[_T]]) -> Mapping[str, tuple[_T, ...]]:
@@ -685,6 +709,7 @@ def _collect(
                 | _MODEL_LINES
                 | LinearDevice
                 | Memristor
+                | DigitalDevice
                 | _OPEN_MODEL,
             )
             and item.model is not None

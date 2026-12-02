@@ -143,11 +143,11 @@
       "xyce": "runs"
     },
     "unsupported_letter.cir": {
-      "sha256": "1c1f7ea54784484a608f0d77fcbcb0a277c85d3b958b0799911ef5947b9cf7d1",
+      "sha256": "99212daeda47500186d9880a0ebc777f14eb85e7c85d5b97cdfef7290e88573c",
       "line": 4,
       "column": 1,
       "error": "UnsupportedConstruct",
-      "note": "U is X-M7's (xyce-devices.json)",
+      "note": "YINV is a deprecated digital type the library does not read (xyce-devices.json)",
       "xyce": "runs"
     }
   }

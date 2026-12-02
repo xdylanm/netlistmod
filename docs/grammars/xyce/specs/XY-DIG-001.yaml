@@ -1,0 +1,65 @@
+id: XY-DIG-001
+dialect: xyce
+construct: U digital device lines (type, (N), power, ground, inputs, outputs, a DIG model, IC1=, IC2= and IC=)
+manual_ref:
+- '[xyce-ref] §2.3.28 p775–779 "Behavioral Digital Devices"'
+status: documented
+validation_note: 'Read from the manual and from probes of XyceNF 7.10.0 (xm7-tasks 5.1 points 1 to 35 and the X-M7 B2 probes); the solver tests, corpus files and discrepancies rows are X-M7 B5''s, so the entry is documented until then.'
+grammar:
+- digital_device
+- _dig_fields
+- _dig_end
+- _dig_next
+- _dig_value
+- _dig_ic_rest
+- dig_type
+- dig_bad_type
+- dig_bad_name
+- dig_open
+- dig_count
+- dig_close
+- dig_glued
+- dig_word
+- dig_param
+- dig_ic
+- dig_unlisted
+- dig_extra
+- dig_comma
+- dig_ic_comment
+- U_NAME
+- _DIG_CHAR
+- DIG_TYPE
+- DIG_COUNT
+- DIG_PARAM_KW
+- DIG_IC_KW
+- DIG_WORD
+tests:
+- tests/grammar/xyce/test_xyce_digital.py::test_each_type_reads_its_nodes_by_place
+- tests/grammar/xyce/test_xyce_digital.py::test_the_designator_and_its_parts_have_spans
+- tests/grammar/xyce/test_xyce_digital.py::test_gaps_stand_around_and_inside_the_parentheses
+- tests/grammar/xyce/test_xyce_digital.py::test_the_parameters_are_read
+- tests/grammar/xyce/test_xyce_digital.py::test_an_ic_list_holds_names_and_values
+- tests/grammar/xyce/test_xyce_digital.py::test_one_value_on_one_and_two_outputs
+- tests/grammar/xyce/test_xyce_digital.py::test_the_logical_parameters_of_u
+- tests/grammar/xyce/test_xyce_digital.py::test_a_refused_form_names_the_rule
+- tests/grammar/xyce/test_xyce_digital.py::test_a_type_xyce_does_not_have_gets_a_hint
+- tests/grammar/xyce/test_xyce_digital.py::test_a_parameter_without_equals_says_whether_xyce_runs_it
+- tests/grammar/xyce/test_xyce_digital.py::test_malformed_u_lines_are_refused
+- tests/grammar/xyce/test_xyce_digital.py::test_a_huge_input_count_is_refused
+- tests/grammar/xyce/test_xyce_digital.py::test_a_netlist_with_a_u_reads_without_findings
+- tests/grammar/xyce/test_xyce_digital.py::test_a_true_on_a_u_is_no_parameter_reference
+- tests/grammar/xyce/test_xyce_digital.py::test_another_model_type_is_a_mismatch_that_stops_xyce
+- tests/grammar/xyce/test_xyce_digital.py::test_an_undefined_model_is_unresolved
+- tests/grammar/xyce/test_xyce_digital.py::test_a_local_dig_model_shadows
+- tests/grammar/xyce/test_xyce_digital.py::test_names_under_two_types_or_counts_are_distinct
+- tests/grammar/xyce/test_xyce_digital.py::test_the_same_type_name_and_count_twice_is_a_duplicate
+- tests/grammar/xyce/test_xyce_digital.py::test_a_u_is_found_by_xyces_name_in_any_case
+- tests/grammar/xyce/test_xyce_digital.py::test_the_name_on_the_line_gets_xyces_name_in_its_error
+- tests/grammar/xyce/test_xyce_digital.py::test_a_sweep_of_a_u_parameter_resolves
+- tests/grammar/xyce/test_xyce_digital.py::test_a_sweep_by_the_name_on_the_line_is_unresolved
+- tests/grammar/xyce/test_xyce_digital.py::test_a_step_of_a_u_alone_has_no_default_parameter
+- tests/grammar/xyce/test_xyce_digital.py::test_the_current_of_a_u_stops_xyce
+- tests/grammar/xyce/test_xyce_digital.py::test_a_u_accessor_is_an_unresolved_parameter
+- tests/grammar/xyce/test_xyce_digital.py::test_diginitstate_loads
+- tests/grammar/xyce/test_xyce_digital.py::test_the_gate_table_is_the_manuals
+notes: '`DigitalDevice` (decision 0034 items 2 to 6): `U<name> <type>[(N)] <power> <ground> <inputs> <outputs> <model>`, then `IC1=`, `IC2=` and `IC=` in any order and case. The type is INV, BUF, NOT, AND, NAND, OR, NOR, XOR, NXOR, ADD, DFF, DLTCH, TFF or JKFF, in any case; `(N)`, an unsigned integer literal, is required on AND, NAND, OR and NOR (at least 2) and on another type only its true input count, with gaps before `(`, inside and before `)`, and a blank after it. The type and N give the node count, so every name is classified by its place. The designator is Xyce''s name, `U<type>!<name>[!<N>]` as written (`UINV!1`, `UAND!1!2`), whose span runs from the name to the type or the `)`; `U1` is a `KeyError` or `EditError` that names the form of each U line that writes it. `IC1=` and `IC2=` take `TRUE` or `FALSE` (an `Identifier`), a number, `{...}`, `''...''` or a bare expression; `IC=` one or two of the same, without the bare expression, as a `ValueList` whose names are `Identifier`s. Refused, each with what Xyce does: a type outside the list (with a hint), a name with `!` or `:`, another `(N)`, a field right after `)`, another node count, a word after the model, a numeric model name, a comma outside `IC=`, a comma first on a `+` line, a comment after the comma, a third value, `T` and `F`, any other word, `"TRUE"`, IC2 or a second value on a one-output type, a repeat, a name outside the list, and a listed name without `=`.'

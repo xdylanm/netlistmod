@@ -21,7 +21,7 @@
   "ltspice": {
     "Mesfet": ["NIGBT", "PIGBT"]
   },
-  "xyce_source": "Xyce Reference Guide 7.10, the Model Form of each device: §2.3.4 p186 (C, CAP), §2.3.5 p191 (L, IND), §2.3.6 p194 (CORE), §2.3.7 p201 (R, RES), §2.3.8 p207 (D); X-M1 B4, decision 0027 item 7; §2.3.17 p241 (NPN, PNP), §2.3.18 p286 (NJF, PJF), §2.3.19 p290 (NMF, PMF), §2.3.20 p292 (NMOS, PMOS; Xyce's VDMOS is NMOS or PMOS at LEVEL=18, Table 2-36 p180); X-M4, decision 0031 item 6; Table 2-151 p764 (VSWITCH, ISWITCH, SWITCH, on every switch form); X-M5, decision 0032 item 9; §2.3.21 p760 (LTRA, the only type of O); X-M6, decision 0033 item 5; §2.3.26 p771 (TRANSLINE), §2.3.24 p767 (LIN), §2.3.32 p797 (MEMRISTOR), the Y devices with a model, each with no synonym (YDELAY's undocumented DELAY is not listed); X-M6 B4, decision 0033 item 7. The list replaces the shared one; each later xyce milestone adds the types of its letters",
+  "xyce_source": "Xyce Reference Guide 7.10, the Model Form of each device: §2.3.4 p186 (C, CAP), §2.3.5 p191 (L, IND), §2.3.6 p194 (CORE), §2.3.7 p201 (R, RES), §2.3.8 p207 (D); X-M1 B4, decision 0027 item 7; §2.3.17 p241 (NPN, PNP), §2.3.18 p286 (NJF, PJF), §2.3.19 p290 (NMF, PMF), §2.3.20 p292 (NMOS, PMOS; Xyce's VDMOS is NMOS or PMOS at LEVEL=18, Table 2-36 p180); X-M4, decision 0031 item 6; Table 2-151 p764 (VSWITCH, ISWITCH, SWITCH, on every switch form); X-M5, decision 0032 item 9; §2.3.21 p760 (LTRA, the only type of O); X-M6, decision 0033 item 5; §2.3.26 p771 (TRANSLINE), §2.3.24 p767 (LIN), §2.3.32 p797 (MEMRISTOR), the Y devices with a model, each with no synonym (YDELAY's undocumented DELAY is not listed); X-M6 B4, decision 0033 item 7; §2.3.28 p775 (DIG, on every U); X-M7 B2, decision 0034 item 5. The list replaces the shared one; each later xyce milestone adds the types of its letters",
   "xyce": {
     "Resistor": ["R", "RES"],
     "Capacitor": ["C", "CAP"],
@@ -38,7 +38,8 @@
     "LossyLine": ["LTRA"],
     "LumpedLine": ["TRANSLINE"],
     "LinearDevice": ["LIN"],
-    "Memristor": ["MEMRISTOR"]
+    "Memristor": ["MEMRISTOR"],
+    "DigitalDevice": ["DIG"]
   },
   "not_builtin": ["CodeModelDevice", "OsdiDevice"]
 }

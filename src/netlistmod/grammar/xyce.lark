@@ -10,8 +10,8 @@
 // The element lines of B5 are R, C, L, K, V and I (DC and AC parts), D and X; X-M3 adds P and the
 // transient functions (decision 0030), X-M4 the transistors Q, M, J and Z (decision 0031), X-M5
 // the dependent sources E, F, G and H, the behavioural source B and the switches S and W
-// (decision 0032), X-M6 the transmission lines T and O, the Y designator and five Y devices (decision 0033). X-M2
-// (decision 0028) reads the directives, and closes the list of dot-commands (B4, decision 0028 item 1): the
+// (decision 0032), X-M6 the transmission lines T and O, the Y designator and five Y devices
+// (decision 0033), X-M7 the digital device U (decision 0034). X-M2 (decision 0028) reads the directives, and closes the list of dot-commands (B4, decision 0028 item 1): the
 // typed ones, the untyped ones read as UnknownDirective (DOT_NAME), and `.PREPROCESS ADDRESISTORS`;
 // any other dot-command has no terminal, so the parser stops at its first character and the
 // loader raises a ParseError ("not an Xyce dot-command"). `.PREPROCESS REMOVEUNUSED` is an
@@ -120,6 +120,7 @@ first_line: TITLE_TEXT LINE_END             -> implicit_title
                | ylin
                | yacc
                | ymemristor
+               | digital_device
                | xy_ic_stmt
                | xy_nodeset_stmt
                | stray_enddata
@@ -1393,3 +1394,73 @@ ymemristor: Y_MEMRISTOR y_name (y_word | ymr_param)* (y_unlisted | y_extra | NL 
 ymr_param: SEP YMR_PARAM_KW EQ _inst_value
          | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) ymr_param
 YMR_PARAM_KW.4: /(?:ivrelation|xo)(?=[ \t]*=)/i
+
+// ---------------------------------------------------------------------------------------------
+// U, the digital device (X-M7 B2; decision 0034 items 2 to 4; [xyce-ref] §2.3.28 p775–779):
+// `U<name> <type>[(N)] <power> <ground> <inputs> <outputs> <model> [parameters]`. The name holds no
+// `!` (and, as any designator, no `:`); a character glued to it that is none of its own is
+// recognised with the rest of the line only to be refused (dig_bad_name). The type is one of a
+// closed list, in any case, a terminal of its own that ends at a blank, `(`, `;` or the line's end;
+// any other field in its place is FIELD_TEXT, refused with the rest of the line (dig_bad_type), and
+// so is a line that ends there. `(N)` takes a gap before `(`, inside the parentheses and before
+// `)`; N is any text (DIG_COUNT, as POLY's dimension), or nothing, so that the transformer refuses
+// what is not the integer it needs. A field right after `)` is recognised only to be refused
+// (dig_glued); its `)` is a rule of its own (dig_close), as `rparen` would take REST_TEXT after the
+// `)` of every other line. Then, as on the Y devices, every name is one field (dig_word, a
+// NODE_WORD), which the transformer classifies by its place: the type and N give the exact node
+// count, and the model follows. Parameters are the closed list of Table 2-157 p776: `IC1=` and
+// `IC2=` (dig_param), each one logical value, and `IC=` (dig_ic), a comma list of them, whose comma
+// a `+` line may follow, across blank lines. A bare value that is one word (DIG_WORD: YDL_WORD's
+// characters, up to a blank, `,`, `;` or the line's end) outranks BARE_FORMULA, so that the
+// transformer reads `TRUE` or `FALSE` as a name and refuses any other word; a bare expression in
+// `IC=` and a double-quoted word are recognised only to be refused. Also recognised with the rest
+// of the line only to be refused: a `name=` outside the list (dig_unlisted), a braced or quoted
+// field (dig_extra), a comma after a word, after `IC1=` or `IC2=`, or first on a `+` line
+// (dig_comma), and a comma of `IC=` with a comment or nothing after it (dig_ic_comment).
+// spec: XY-DIG-001
+digital_device: U_NAME dig_type _dig_fields
+              | U_NAME dig_type dig_open dig_count? dig_close _dig_fields
+              | U_NAME dig_type dig_open dig_count? dig_close dig_glued
+              | U_NAME dig_bad_type
+              | U_NAME dig_bad_name
+              | U_NAME (NL | eol)
+_dig_fields: (dig_word | dig_param | dig_ic)* _dig_end
+_dig_end: dig_unlisted | dig_extra | dig_comma | dig_ic_comment | NL | eol
+dig_type: SEP DIG_TYPE
+        | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) dig_type
+dig_bad_type: SEP FIELD_TEXT REST_TEXT* NL
+            | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) dig_bad_type
+dig_bad_name: REST_TEXT NL
+dig_open: LPAR
+        | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) dig_open
+dig_count: DIG_COUNT
+         | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) dig_count
+dig_close: RPAR
+         | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) dig_close
+dig_glued: REST_TEXT NL
+dig_word: SEP NODE_WORD
+        | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) dig_word
+dig_param: SEP DIG_PARAM_KW EQ _dig_value
+         | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) dig_param
+dig_ic: SEP DIG_IC_KW EQ _dig_value _dig_next*
+      | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) dig_ic
+_dig_next: CSEP SEP* _dig_value
+_dig_value: _inst_value | DIG_WORD | STRING_VALUE
+dig_unlisted: SEP INST_KEY REST_TEXT* NL
+            | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) dig_unlisted
+dig_extra: SEP (BRACE_FORMULA | QUOTE_FORMULA | STRING_VALUE) REST_TEXT* NL
+         | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) dig_extra
+dig_comma: SEP NODE_WORD CSEP REST_TEXT* NL
+         | SEP DIG_PARAM_KW EQ _dig_value CSEP REST_TEXT* NL
+         | SEP CSEP REST_TEXT* NL
+         | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) dig_comma
+dig_ic_comment: SEP DIG_IC_KW EQ _dig_value _dig_next* CSEP SEP* _dig_ic_rest
+              | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) dig_ic_comment
+_dig_ic_rest: NL | (TRAILING_COMMENT | INDENTED_TRAILING) (SEP | TRAILING_COMMENT | INDENTED_TRAILING)* REST_TEXT? NL
+U_NAME.4: /[Uu]/ _DIG_CHAR*
+_DIG_CHAR: /[#$%&*+\-.\/0-9<>?@A-Z\[\\\]^_`a-z|~]/
+DIG_TYPE.4: /(?:inv|buf|not|xor|nxor|add|dff|dltch|tff|jkff|and|nand|or|nor)(?![^ \t\r\n;(])/i
+DIG_COUNT.4: /[^ \t\r\n;()]+/
+DIG_PARAM_KW.4: /ic[12](?=[ \t]*=)/i
+DIG_IC_KW.4: /ic(?=[ \t]*=)/i
+DIG_WORD.6: /[A-Za-z_][A-Za-z0-9_.#@$`]*(?![^ \t\r\n;,])/
