@@ -53,7 +53,7 @@ X-M7 makes the hidden xyce dialect read the digital U, and settles every device 
 
 ### Stage 2
 
-- [ ] **B1 — Decision record** for X-D6 and the G1 decisions.
+- [x] **B1 — Decision record** for X-D6 and the G1 decisions.
 - [ ] **B2 — U and DIG** in `xyce.lark`, the model layer and `model-types.json`.
 - [ ] **B3 — The exclusions** (X-D6).
 - [ ] **B4 — The document and edit layers:** the section 8.1 site, the model and parameter edits, references to a U device.
@@ -225,3 +225,4 @@ Probes: `scratchpad/xm7-a2`.
 - 2026-12-02: task list written; X-M6 merged as #39.
 - 2026-12-02: A1 and A2 done (section 5.1; about 630 and 135 probes); G1 questions on points 28, 29, 30, 31, 66 (with 62 and 69), 71, 72, 73 and 74 for the maintainer. A2 corrects X-M6: no YMIL or YMIN line was found to run (71), and Xyce runs types the library calls "not an Xyce Y device type", YEXT among them (72).
 - 2026-12-02: G1: the maintainer decided the nine questions (section 5.1); 29 is Xyce's name as the designator, not the recommended form, and 72 excludes all 34 other types by name.
+- 2026-12-02: B1 done: [decision 0034](../decisions/0034-xyce-digital-devices-and-exclusions.md). Point 14, completed by the lead: a single bare expression stops too (`IC=1+0`, `IC=p-1`, `IC=(1)`, on one- and two-output gates), while `IC1=1+0` runs (`scratchpad/xm7-lead`).
