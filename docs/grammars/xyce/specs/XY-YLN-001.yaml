@@ -3,8 +3,12 @@ dialect: xyce
 construct: YLIN linear device lines (an even number of nodes and a LIN model)
 manual_ref:
 - '[xyce-ref] §2.3.24 p767–768 "Linear device"'
-status: documented
-validation_note: Read from the manual and the X-M6 stage 1 probes (decision 0033 items 7, 9 and 10; xm6-tasks 5.1 points 60 to 65); the solver tests that compare it with XyceNF 7.10 come with X-M6 B6.
+status: validated
+validated_on:
+- solver: xyce
+  version: XyceNF Release 7.10.0
+  date: '2026-12-01'
+validation_note: 'Validated on XyceNF Release 7.10.0: in `.HB`, YLIN is the network of its LIN model''s Touchstone file (a two-port of a 50 Ohm series element divides as a 50 Ohm resistor), with two nodes per port, and an open circuit in `.op`; Xyce stops on a count that does not match the file and on a missing TSTONEFILE or file (not checked), on an odd count, `TEMP=`, a parameter on the line, no model and another type, and runs an undocumented `M=`, with no effect on the load (refused; discrepancies.md).'
 grammar:
 - ylin
 tests:
@@ -16,4 +20,16 @@ tests:
 - tests/grammar/xyce/test_xyce_ydevices.py::test_a_netlist_of_the_five_reads_without_findings
 - tests/grammar/xyce/test_xyce_ydevices.py::test_another_model_type_is_a_mismatch_that_stops_xyce
 - tests/grammar/xyce/test_xyce_ydevices.py::test_the_y_model_types_are_xyces
+- tests/solver/test_xyce_ydevice_probes.py::test_ylin_reads_its_touchstone_file_in_hb
+- tests/solver/test_xyce_ydevice_probes.py::test_ylin_is_a_series_element_in_hb_as_a_resistor_is
+- tests/solver/test_xyce_ydevice_probes.py::test_ylin_is_an_open_circuit_outside_hb
+- tests/solver/test_xyce_ydevice_probes.py::test_a_ylin_xyce_stops_on_is_read
+- tests/solver/test_xyce_ydevice_probes.py::test_a_ylin_form_xyce_stops_on_is_refused
+- tests/solver/test_xyce_ydevice_probes.py::test_m_on_ylin_is_refused_and_xyce_ignores_it
+- tests/solver/test_xyce_ydevice_probes.py::test_a_relative_touchstone_file_is_found_in_the_working_directory
+- tests/solver/test_xyce_edit_results.py::test_set_model_on_ylin
+- tests/solver/test_xyce_edit_results.py::test_set_model_param_of_a_touchstone_path
+- tests/solver/test_xyce_solver_corpus.py::test_accept_fixture_runs_in_xyce
+- tests/solver/test_xyce_solver_corpus.py::test_xyce_stops_on_or_runs_each_rejection
+- tests/grammar/xyce/test_xyce_corpus.py::test_accept_files_round_trip_and_tile
 notes: '`LinearDevice` (decision 0033 item 10): after the name, an even number of nodes, at least two, a `(+, -)` pair for each port of the model''s Touchstone file (`port_pairs`; G1 point 60: the manual''s form against its four-node example is a row, `reads/runs`, `imprecise`, and a count that does not match the file `reads/stops`, `library-limit`), then the LIN model, required; no instance parameters. The last name is the model, so an odd count or a missing model is one refusal, with the two-field hint. Refused: any `name=` (its parameters, the Touchstone file among them, are the model''s); a positional or braced field; a numeric model name. The Touchstone file is the LIN model''s `TSTONEFILE`, a path kept as text and never read (XY-MOD-002, decision 0033 item 9). Another model type is a `MODEL_TYPE_MISMATCH` that says Xyce stops. Xyce runs YLIN outside `.HB` as an open circuit, silently (no diagnostic, point 62).'

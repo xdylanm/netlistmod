@@ -3,8 +3,12 @@ dialect: xyce
 construct: YTRANSLINE lumped transmission line lines (two nodes, a TRANSLINE model, LEN= and LUMPS=)
 manual_ref:
 - '[xyce-ref] §2.3.26 p771–772 "Lumped Transmission Line"'
-status: documented
-validation_note: Read from the manual and the X-M6 stage 1 probes (decision 0033 items 7 and 10; xm6-tasks 5.1 points 46 to 56); the solver tests that compare it with XyceNF 7.10 come with X-M6 B6.
+status: validated
+validated_on:
+- solver: xyce
+  version: XyceNF Release 7.10.0
+  date: '2026-12-01'
+validation_note: 'Validated on XyceNF Release 7.10.0: YTRANSLINE is its TRANSLINE model''s line over `LEN=` (at DC, `R` times the length), `LUMPS=` optional, in `.op` and `.AC`; Xyce stops without `LEN=` (silently), without a model or with another type, on `M=`, another parameter, a node count other than two and a positional value, and on `LUMPS` not a positive integer and `LEVEL=2` (not checked); it runs a word before the model (dropped), a parameter without `=`, one written twice (the last) and a model named by a number: discrepancies.md.'
 grammar:
 - ytransline
 - ytl_param
@@ -20,4 +24,15 @@ tests:
 - tests/grammar/xyce/test_xyce_ydevices.py::test_a_netlist_of_the_five_reads_without_findings
 - tests/grammar/xyce/test_xyce_ydevices.py::test_another_model_type_is_a_mismatch_that_stops_xyce
 - tests/grammar/xyce/test_xyce_ydevices.py::test_the_y_model_types_are_xyces
+- tests/solver/test_xyce_ydevice_probes.py::test_ytransline_is_its_length_of_line
+- tests/solver/test_xyce_ydevice_probes.py::test_a_ytransline_form_the_library_refuses_runs
+- tests/solver/test_xyce_ydevice_probes.py::test_a_ytransline_form_xyce_stops_on_is_refused
+- tests/solver/test_xyce_ydevice_probes.py::test_another_model_type_on_ytransline_is_a_mismatch_that_stops_xyce
+- tests/solver/test_xyce_ydevice_probes.py::test_ytransline_values_are_not_checked_and_xyce_stops
+- tests/solver/test_xyce_ydevice_probes.py::test_ytransline_runs_in_ac
+- tests/solver/test_xyce_edit_results.py::test_set_param_of_ytransline_len
+- tests/solver/test_xyce_edit_results.py::test_set_model_on_ytransline
+- tests/solver/test_xyce_solver_corpus.py::test_accept_fixture_runs_in_xyce
+- tests/solver/test_xyce_solver_corpus.py::test_xyce_stops_on_or_runs_each_rejection
+- tests/grammar/xyce/test_xyce_corpus.py::test_accept_files_round_trip_and_tile
 notes: '`LumpedLine`, a `TransmissionLine` (decision 0033 item 10): after the name (XY-YDS-001), exactly two nodes, the input and the output port, each referred to ground, then the TRANSLINE model, required, right after the nodes, then `LEN=` (required, G1 point 54) and `LUMPS=`, folded, in any order, each an instance value of decision X-D5; ranges are not checked (a row). Refused, each at its first offending character: another node count, with the hint that a Y line writes its type and then its name; a name after the model, which Xyce drops silently between the nodes and the model it finds (`refuses/ignores`, `manual`); a listed name without `=` (Xyce runs it, `refuses/runs`, `manual`); a name outside the list (`M=`, `TEMP=`, the model''s `R=`); a positional or braced field after the parameters; a repeat (the repeat row); no `LEN=` (Xyce fails at the operating point); a numeric model name or one with `:`. The model type is TRANSLINE only (`model-types.json`); another type, ngspice''s TXL among them, is a `MODEL_TYPE_MISMATCH` that says Xyce stops. TRANSLINE''s parameters are not checked; its `LEVEL=2` joins the `LEVEL=2` row.'

@@ -1,0 +1,6 @@
+reject: YMEMRISTOR's XO without =
+V1 a 0 0.1
+YMEMRISTOR mr1 a 0 mm XO 0.1
+.model mm memristor level=3 a1=0.2 a2=0.2 b=1 vp=0.5 vn=0.5 ap=1000 an=1000
++ xp=0.3 xn=0.5 alphap=1 alphan=5 eta=1
+.END

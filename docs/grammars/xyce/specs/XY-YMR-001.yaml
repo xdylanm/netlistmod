@@ -3,8 +3,12 @@ dialect: xyce
 construct: YMEMRISTOR memristor lines (two nodes, a MEMRISTOR model, IVRELATION= and XO=)
 manual_ref:
 - '[xyce-ref] §2.3.32 p797–802 "Memristor Device"'
-status: documented
-validation_note: Read from the manual and the X-M6 stage 1 probes (decision 0033 items 7 and 10; xm6-tasks 5.1 points 68 to 72); the solver tests that compare it with XyceNF 7.10 come with X-M6 B6.
+status: validated
+validated_on:
+- solver: xyce
+  version: XyceNF Release 7.10.0
+  date: '2026-12-01'
+validation_note: 'Validated on XyceNF Release 7.10.0: YMEMRISTOR draws the current of its MEMRISTOR model at the state `XO=` (levels 3 and 4), and level 2 takes `IVRELATION=`; level 4 reads its `FXPDATA` and `FXMDATA` tables; Xyce stops on a missing table, a model without a level or of level 1 or 5, another level''s parameter (not checked), `M=`, no model, `RESNOISE=T` and a path in single quotes or braces, and runs a word or node before the model (dropped), `XO` without `=`, `XO=` written twice (the last) and a model named by a number: discrepancies.md.'
 grammar:
 - ymemristor
 - ymr_param
@@ -23,4 +27,17 @@ tests:
 - tests/grammar/xyce/test_xyce_ydevices.py::test_the_y_model_types_are_xyces
 - tests/grammar/xyce/test_xyce_ydevices.py::test_a_name_under_two_types_or_beside_another_letter_is_distinct
 - tests/grammar/xyce/test_xyce_ydevices.py::test_the_current_of_a_y_device_stops_xyce
+- tests/solver/test_xyce_ydevice_probes.py::test_ymemristor_current_follows_its_state
+- tests/solver/test_xyce_ydevice_probes.py::test_a_level_2_memristor_runs
+- tests/solver/test_xyce_ydevice_probes.py::test_a_level_4_memristor_reads_its_tables
+- tests/solver/test_xyce_ydevice_probes.py::test_a_missing_memristor_table_is_read_and_stops_xyce
+- tests/solver/test_xyce_ydevice_probes.py::test_a_memristor_level_is_not_checked_and_xyce_stops
+- tests/solver/test_xyce_ydevice_probes.py::test_a_ymemristor_form_the_library_refuses_runs
+- tests/solver/test_xyce_ydevice_probes.py::test_a_ymemristor_form_xyce_stops_on_is_refused_or_a_mismatch
+- tests/solver/test_xyce_ydevice_probes.py::test_memristor_model_values_xyce_runs
+- tests/solver/test_xyce_edit_results.py::test_set_param_of_ymemristor_xo
+- tests/solver/test_xyce_edit_results.py::test_set_model_on_ymemristor
+- tests/solver/test_xyce_solver_corpus.py::test_accept_fixture_runs_in_xyce
+- tests/solver/test_xyce_solver_corpus.py::test_xyce_stops_on_or_runs_each_rejection
+- tests/grammar/xyce/test_xyce_corpus.py::test_accept_files_round_trip_and_tile
 notes: '`Memristor` (decision 0033 item 10): after the name, exactly two nodes, (+) and then (-), then the MEMRISTOR model, required, right after the nodes, then `IVRELATION=` (level 2, Table 2-168) and `XO=` (levels 3 and 4, Tables 2-170 and 2-172), the union over the levels, since the level is the model''s (another level''s parameter `reads/stops`: the level row), each an instance value of decision X-D5. Refused: another node count, with the two-field hint; a name after the model, which Xyce drops between the nodes and the model it finds (`refuses/ignores`, `manual`); a listed name without `=`; a name outside the list (`level=` and the model''s parameters); a positional field; a repeat; a numeric model name or one with `:`. Another model type is a `MODEL_TYPE_MISMATCH` that says Xyce stops. The MEMRISTOR model''s `LEVEL` is not checked (G1 point 69, a row); its `FXPDATA` and `FXMDATA` are paths and `RESNOISE` and `XNOISE` logical (XY-MOD-002). `I(YMEMRISTOR!mr1)` and YMEMRISTOR as a control are `CONTROL_SOURCE_MISMATCH` (Xyce stops).'

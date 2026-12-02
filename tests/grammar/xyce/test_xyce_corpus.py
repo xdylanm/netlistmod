@@ -37,6 +37,7 @@ ACCEPT_FAMILIES = (
     "sources_basic",
     "transistors_basic",
     "controlled_basic",
+    "lines_basic",
 )
 REJECT_FAMILIES = (
     "structure_rejects",
@@ -46,6 +47,7 @@ REJECT_FAMILIES = (
     "sources_rejects",
     "transistors_rejects",
     "controlled_rejects",
+    "lines_rejects",
 )
 _ERRORS = {"ParseError": ParseError, "UnsupportedConstruct": UnsupportedConstruct}
 _CLOSING = {"": "", "{": "}", "'": "'", '"': '"'}
@@ -143,7 +145,8 @@ def test_queries_run_on_every_accept_file(path: Path) -> None:
     + [("directives_basic/options_crlf.cir", "directives_basic/options.cir")]
     + [("sources_basic/sources_crlf.cir", "sources_basic/sources.cir")]
     + [("transistors_basic/bjt_crlf.cir", "transistors_basic/bjt.cir")]
-    + [("controlled_basic/dependent_crlf.cir", "controlled_basic/dependent.cir")],
+    + [("controlled_basic/dependent_crlf.cir", "controlled_basic/dependent.cir")]
+    + [("lines_basic/ydevices_crlf.cir", "lines_basic/ydevices.cir")],
 )
 def test_a_crlf_twin_reads_as_its_lf_file(crlf: str, lf: str) -> None:
     crlf_bytes = (CORPUS / crlf).read_bytes()

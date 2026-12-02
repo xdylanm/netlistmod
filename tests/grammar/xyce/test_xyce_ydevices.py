@@ -443,15 +443,28 @@ def test_a_name_outside_the_list_is_refused(line: str, column: int, key: str, li
     assert error.reason.endswith("and Xyce stops on any other parameter")
 
 
-@pytest.mark.parametrize("line", ["YLIN yl 1 0 2 0 lm TSTONEFILE=y.s2p", "YLIN yl 1 0 2 0 lm m=2"])
-def test_ylin_takes_no_instance_parameter(line: str) -> None:
-    # Point 61: a closed empty list; the file is the model's.
+@pytest.mark.parametrize(
+    ("line", "xyce"),
+    [
+        ("YLIN yl 1 0 2 0 lm TSTONEFILE=y.s2p", "Xyce stops on one here"),
+        (
+            "YLIN yl 1 0 2 0 lm m=2",
+            "Xyce takes an undocumented `M=` here and ignores it (`M=0` stops)",
+        ),
+        (
+            "YLIN yl 1 0 2 0 lm M=0",
+            "Xyce takes an undocumented `M=` here and ignores it (`M=0` stops)",
+        ),
+    ],
+)
+def test_ylin_takes_no_instance_parameter(line: str, xyce: str) -> None:
+    # Point 61: a closed empty list; the file is the model's. `M=` is refused too, but Xyce
+    # ignores it there (observed at X-M6 B6), so its message says so.
     error = _error(line)
     assert (error.line, error.column) == (2, 20)
     assert error.reason.endswith(
         "a YLIN line takes no instance parameters (Xyce reference manual §2.3.24 p767); its "
-        "parameters, its Touchstone file among them, are on its LIN `.MODEL` line, and Xyce stops "
-        "on one here"
+        "parameters, its Touchstone file among them, are on its LIN `.MODEL` line, and " + xyce
     )
 
 

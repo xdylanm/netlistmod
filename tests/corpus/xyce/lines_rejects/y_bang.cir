@@ -1,0 +1,5 @@
+reject: the type and the name in one field
+V1 a 0 PULSE(0 1 0 10p 10p 1 2)
+RL b 0 50
+YDELAY!d1 b 0 a 0 TD=1n
+.END
