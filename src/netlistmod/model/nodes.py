@@ -14,6 +14,7 @@ from netlistmod.model.values import (
     FunctionDefinition,
     Identifier,
     ModelReference,
+    NumericValue,
     ParamAssignment,
     SubcktReference,
     Value,
@@ -171,13 +172,17 @@ class Component:
     """Base of every element line; only its subclasses are produced by the parser.
 
     ``span`` is the item span (it tiles the source like every top-level item). The designator,
-    each node and each value have their own spans, which slice back to exactly their text. One
-    designator is not its slice: on xyce a Y device's line writes its type and its name as two
-    fields, and its designator is the two joined by ``!`` as written (``"YDELAY!d1"`` for
-    ``YDELAY d1``), Xyce's own name for it; ``designator_span`` runs from the type's first
-    character to the name's last, so it slices to the two fields and the gap between them
-    (decision 0033 item 2). ``trailing_comments`` holds every end-of-line comment of the element
-    in source order, those of that gap among them.
+    each node and each value have their own spans, which slice back to exactly their text. Two
+    designators are not their slice, both on xyce and both Xyce's own name for the device. A Y
+    device's line writes its type and its name as two fields, and its designator is the two joined
+    by ``!`` as written (``"YDELAY!d1"`` for ``YDELAY d1``); ``designator_span`` runs from the
+    type's first character to the name's last, so it slices to the two fields and the gap between
+    them (decision 0033 item 2). A U's line writes its name, its type and, on some, ``(N)``, and
+    its designator is ``U<type>!<name>``, with ``!<N>`` when N is written, each as written and
+    without blanks (``"UINV!1"`` for ``U1 INV``, ``"UAND!1!2"`` for ``U1 AND ( 2 )``);
+    ``designator_span`` runs from the name's first character to the type's last, or to the ``)`` of
+    a written ``(N)`` (decision 0034 item 3). ``trailing_comments`` holds every end-of-line comment
+    of the element in source order, those of these gaps among them.
     """
 
     designator: str
@@ -592,6 +597,67 @@ class Memristor(Component):
     parse produces it."""
 
     model: ModelReference
+
+
+# The xyce digital types, folded: their input count (``None``: the ``(N)`` of the line) and their
+# output count ([xyce-ref] §2.3.28 p775; decision 0034 item 2).
+DIGITAL_GATES: dict[str, tuple[int | None, int]] = {
+    "inv": (1, 1),
+    "buf": (1, 1),
+    "not": (1, 1),
+    "and": (None, 1),
+    "nand": (None, 1),
+    "or": (None, 1),
+    "nor": (None, 1),
+    "xor": (2, 1),
+    "nxor": (2, 1),
+    "add": (3, 2),
+    "dff": (4, 2),
+    "dltch": (4, 2),
+    "tff": (2, 2),
+    "jkff": (5, 2),
+}
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DigitalDevice(Component):
+    """An xyce ``U`` line, a behavioral digital device (decision 0034 items 2 to 6): the power and
+    the ground node, the inputs, the outputs, a ``DIG`` model, and ``IC1=``, ``IC2=`` and ``IC=``
+    in ``params``, whose values are a number, an expression, or ``TRUE`` or ``FALSE`` as an
+    :class:`~netlistmod.model.values.Identifier`; an ``IC=`` with two values is a
+    :class:`~netlistmod.model.values.ValueList`.
+
+    ``gate`` is the type as written (``INV``, ``AND``, ``DFF`` …) and ``input_count`` the N of
+    ``(N)`` as written, ``None`` when the line writes none; both lie inside ``designator_span``, and
+    each has its own span. Only an xyce parse produces it."""
+
+    gate: Identifier
+    input_count: NumericValue | None
+    model: ModelReference
+
+    @property
+    def power(self) -> Node:
+        """Node 1, the digital power node."""
+        return self.nodes[0]
+
+    @property
+    def ground(self) -> Node:
+        """Node 2, the digital ground node."""
+        return self.nodes[1]
+
+    @property
+    def inputs(self) -> tuple[Node, ...]:
+        """The input nodes, after power and ground."""
+        return self.nodes[2 : len(self.nodes) - self._output_count]
+
+    @property
+    def outputs(self) -> tuple[Node, ...]:
+        """The output nodes, the last one, or two on ``ADD`` and the flip-flops and latches."""
+        return self.nodes[len(self.nodes) - self._output_count :]
+
+    @property
+    def _output_count(self) -> int:
+        return DIGITAL_GATES[self.gate.name.lower()][1]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -1192,6 +1258,7 @@ BodyItem: TypeAlias = (
     | LinearDevice
     | AcceleratedMass
     | Memristor
+    | DigitalDevice
     | CodeModelDevice
     | OsdiDevice
     | SpecialFunction
@@ -1283,6 +1350,7 @@ ELEMENT_NAMES: dict[type[Component], str] = {
     LinearDevice: "linear device",
     AcceleratedMass: "accelerated mass",
     Memristor: "memristor",
+    DigitalDevice: "digital device",
     CodeModelDevice: "code model",
     OsdiDevice: "OSDI device",
     SpecialFunction: "special function",

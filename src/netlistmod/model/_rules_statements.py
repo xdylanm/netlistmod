@@ -378,7 +378,7 @@ class StatementsRules(ElementsRules):
             if table is not None and kind == "logical":
                 raise self._error_at(
                     value.span.start,
-                    logical_refusal(word, param.name, table.reference, model=True),
+                    logical_refusal(word, param.name, table.reference, reads_names=True),
                 )
             raise self._error_at(
                 value.span.start,

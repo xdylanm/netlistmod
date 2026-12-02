@@ -83,8 +83,9 @@ class _Charge:
 
 def noeq_refusal(name: str, valued: bool, kind: str, reference: str) -> str:
     """Why the listed parameter ``name`` (as written) without `=` is refused on an xyce ``kind``
-    line (T or a Y device; decision 0033 items 4 and 7): Xyce 7.10 runs it when a value follows
-    (``valued``: `TD 1n`), and stops when none does (`TD=1n f`, `TD F=1g`; X-M6 R1)."""
+    line (T, a Y device or U; decision 0033 items 4 and 7, decision 0034 item 4): Xyce 7.10 runs it
+    when a value follows (``valued``: `TD 1n`), and stops when none does (`TD=1n f`, `TD F=1g`;
+    X-M6 R1)."""
     if valued:
         why = "Xyce runs it, reading the next field as the value"
     else:

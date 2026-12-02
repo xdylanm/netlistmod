@@ -74,6 +74,7 @@ def test_public_exports_and_version() -> None:
         "LinearDevice",
         "AcceleratedMass",
         "Memristor",
+        "DigitalDevice",
         "CodeModelConnection",
         "CodeModelDevice",
         "CodeModelPort",

@@ -288,8 +288,24 @@ lines T and O (B2), the Y designator (B3) and five Y devices (B4):
   the manual allows, and runs T and O in `.AC` as a through-connection: rows of
   [discrepancies.md](./discrepancies.md).
 
-Every other line is refused (`XY-UNS-001`): an element line of another letter is
-`UnsupportedConstruct`, naming the milestone of its letter ([devices.md](./devices.md)); A and N, not Xyce letters, are a
+X-M7 ([decision 0034](../../decisions/0034-xyce-digital-devices-and-exclusions.md)) reads the digital
+device U (B2; `XY-DIG-001`, a `DigitalDevice`; documented until B5):
+
+- **The line:** `U<name> <type>[(N)] <power> <ground> <inputs> <outputs> <model>`, with a closed
+  list of types in any case, and `(N)` required on AND, NAND, OR and NOR (an integer literal of at
+  least 2) and elsewhere only the type's true input count. Gaps may stand before `(`, inside the
+  parentheses and before `)`. The type and N give the node count, so every name is classified by
+  its place; the model is required and of type DIG (another type is a `MODEL_TYPE_MISMATCH` that
+  says Xyce stops).
+- **The designator** is Xyce's name, `U<type>!<name>[!<N>]` as written (`UINV!1`, `UAND!1!2`), so
+  `.STEP` and `.DC` targets, paths and uniqueness follow it; `U1` is a `KeyError` or `EditError`
+  that names the form.
+- **Parameters:** `IC1=` and `IC2=`, and `IC=` with one value or two and a comma; `TRUE` and
+  `FALSE` are names, and `T`, `F`, any other word, `"TRUE"`, a bare expression in `IC=`, and IC2 or
+  a second value on a type with one output are refused.
+
+Every other line is refused (`XY-UNS-001`): no letter is planned any more; a planned Y type is
+`UnsupportedConstruct`, naming its milestone ([devices.md](./devices.md)); A and N, not Xyce letters, are a
 `ParseError`; `.PREPROCESS REMOVEUNUSED` is read since X-M4, as an `UnknownDirective` (`XY-PRE-003`). A `+` line with only the title, comments and blank
 lines before it joins nothing and is a `ParseError`, as on Xyce. `$` and `//` are not comments, so
 at the start of a line they are a `ParseError`. `rkm=True` is a `ValueError`.
@@ -361,6 +377,7 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-DAT-001](./specs/XY-DAT-001.yaml) | the .DATA ... .ENDDATA table (an opaque named block) | validated | 9 + 7 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-DCA-001](./specs/XY-DCA-001.yaml) | .DC sweeps (any number, each LIN, DEC, OCT or LIST) | validated | 6 + 5 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-DCA-002](./specs/XY-DCA-002.yaml) | DATA=table on .AC, .DC and .STEP | validated | 6 + 6 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
+| [XY-DIG-001](./specs/XY-DIG-001.yaml) | U digital device lines (type, (N), power, ground, inputs, outputs, a DIG model, IC1=, IC2= and IC=) | documented | 28 + 0 solver |  |
 | [XY-DIO-001](./specs/XY-DIO-001.yaml) | D diode lines (model, positional area, flags and parameters) | validated | 4 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-DIR-001](./specs/XY-DIR-001.yaml) | the closed list's untyped dot-commands (.FOUR, .FFT, .RESULT, .SAVE, .SENS, .NOISE, .HB, .LIN, .SAMPLING, .EMBEDDEDSAMPLING, .PCE) as UnknownDirective | observed | 11 + 11 solver | xyce XyceNF Release 7.10.0 (2026-11-16, 2026-11-22) |
 | [XY-DIR-002](./specs/XY-DIR-002.yaml) | any other dot-command is refused (not an Xyce dot-command), with hints | validated | 8 + 8 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
@@ -418,7 +435,7 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-TLL-001](./specs/XY-TLL-001.yaml) | T lossless transmission line lines (four nodes and the closed list Z0, ZO, TD, F, NL) | validated | 9 + 10 solver | xyce XyceNF Release 7.10.0 (2026-12-01) |
 | [XY-TRN-001](./specs/XY-TRN-001.yaml) | .TRAN transient analysis (NOOP, UIC and a schedule) | validated | 10 + 9 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-TTL-001](./specs/XY-TTL-001.yaml) | first-line title | validated | 1 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
-| [XY-UNS-001](./specs/XY-UNS-001.yaml) | lines the dialect does not read yet (element lines of a planned letter, `+` lines after a refused line) | documented | 9 + 0 solver |  |
+| [XY-UNS-001](./specs/XY-UNS-001.yaml) | lines the dialect does not read yet (element lines of a planned type or letter, `+` lines after a refused line) | documented | 9 + 0 solver |  |
 | [XY-VAL-001](./specs/XY-VAL-001.yaml) | expression values (braces, single quotes, bare expressions without blanks) | validated | 4 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-VCC-001](./specs/XY-VCC-001.yaml) | G voltage-controlled current source lines (gain, VALUE=, CUR=, TABLE, POLY; M) | validated | 7 + 7 solver | xyce XyceNF Release 7.10.0 (2026-11-28) |
 | [XY-VCV-001](./specs/XY-VCV-001.yaml) | E voltage-controlled voltage source lines (gain, VALUE=, VOL=, TABLE, POLY) | validated | 5 + 7 solver | xyce XyceNF Release 7.10.0 (2026-11-28) |
@@ -430,7 +447,7 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-YMR-001](./specs/XY-YMR-001.yaml) | YMEMRISTOR memristor lines (two nodes, a MEMRISTOR model, IVRELATION= and XO=) | validated | 14 + 12 solver | xyce XyceNF Release 7.10.0 (2026-12-01) |
 | [XY-YTL-001](./specs/XY-YTL-001.yaml) | YTRANSLINE lumped transmission line lines (two nodes, a TRANSLINE model, LEN= and LUMPS=) | validated | 11 + 10 solver | xyce XyceNF Release 7.10.0 (2026-12-01) |
 
-79 entries: 72 validated, 6 observed, 0 disputed, 1 documented.
+80 entries: 72 validated, 6 observed, 0 disputed, 2 documented.
 
 ## Lookaround terminals
 
@@ -480,3 +497,6 @@ parse states. The blocks are a `.LIB` definition (B4) and a `.DATA` table (X-M2 
 | `Y_TRANSLINE.4`, `Y_DELAY.4`, `Y_LIN.4`, `Y_ACC.4`, `Y_MEMRISTOR.4` | `ytransline`, `ydelay`, `ylin`, `yacc` or `ymemristor`, in any case, when no character but a blank, a tab, `;` or a line end follows (a negative lookahead; X-M6 B3) | at the start of a statement | the other designator terminals (`R_NAME.4` and the rest), none of which begins with `y` | The lookahead ends the type where its field ends, so `YDELAY2`, `YLINX`, `YDELAY!d1` and `YDELAY_d1` match no terminal: the parser stops at the line's `Y` and the loader refuses the field by the type list (`XY-YDS-001`). The five words differ, and none is a prefix of another followed by a blank. |
 | `YTL_PARAM_KW.4`, `YDL_PARAM_KW.4`, `YAC_PARAM_KW.4`, `YMR_PARAM_KW.4` | `len` or `lumps`; `td`, `extrapolation`, `bpenabled` or `linearinterp`; `v0` or `x0`; `ivrelation` or `xo`; in any case, when blanks and a `=` follow (lookaheads; X-M6 B4) | after a YTRANSLINE, YDELAY, YACC or YMEMRISTOR line's name, wherever a name may stand, each in its own device's rule | `INST_KEY.3`, `NODE_WORD.2`, `BRACE_FORMULA.3`, `QUOTE_FORMULA.3` | They outrank `INST_KEY` and `NODE_WORD`, so a listed name before `=` is a parameter and any other `name=` is `INST_KEY` (refused, `y_unlisted`); without a `=` the lookahead fails, so a node or model named `td` or `len` stays a `NODE_WORD`, and a listed name without `=` is refused by its place. The lookahead makes `len` never take the start of `length=` or `td` that of `td2=`. |
 | `YDL_WORD.6` | a letter or `_`, then letters, digits and `_ . # @ $` and the backtick, when no character but a blank, a tab, `;` or a line end follows (a negative lookahead; X-M6 B4) | the value of a YDELAY parameter, after `=` | `BARE_FORMULA.5`, `NUMBER.3`, `BRACE_FORMULA.3`, `QUOTE_FORMULA.3` | It outranks `BARE_FORMULA`, so a bare value that is one word is its own token, which the transformer reads as `TRUE` or `FALSE` on a logical parameter, refuses as another word there, and reads as a bare expression on `TD=`; the lookahead leaves `p*2` or `max(a,b)` to `BARE_FORMULA`. It starts with a letter or `_`, so it never meets a number, and the expressions start with `{` or `'`. |
+| `DIG_TYPE.4` | one of the 14 digital types, in any case, when no character but a blank, a tab, `;`, `(` or a line end follows (a negative lookahead; X-M7 B2) | after a U line's name | `FIELD_TEXT.2` | It outranks `FIELD_TEXT`, so a listed word is the type and any other field is `FIELD_TEXT`, refused (`dig_bad_type`); the lookahead makes `and` never take the start of `and3` or `INV` that of `INV!`, so the order of the alternatives does not matter. |
+| `DIG_PARAM_KW.4`, `DIG_IC_KW.4` | `ic1` or `ic2`; `ic`; in any case, when blanks and a `=` follow (lookaheads; X-M7 B2) | after a U line's type, wherever a name may stand | `INST_KEY.3`, `NODE_WORD.2`, `BRACE_FORMULA.3`, `QUOTE_FORMULA.3`, `STRING_VALUE` | They outrank `INST_KEY` and `NODE_WORD`, so a listed name before `=` is a parameter and any other `name=` is `INST_KEY`, refused; without a `=` a node named `IC` stays a `NODE_WORD`. The lookaheads keep `ic` from the start of `ic1=`, and no word matches both. |
+| `DIG_WORD.6` | a letter or `_`, then letters, digits and `_ . # @ $` and the backtick, when no character but a blank, a tab, `,`, `;` or a line end follows (a negative lookahead; X-M7 B2) | the value of a U parameter, after `=` or a comma of `IC=` | `BARE_FORMULA.5`, `NUMBER.3`, `BRACE_FORMULA.3`, `QUOTE_FORMULA.3`, `STRING_VALUE` | As `YDL_WORD`, with the comma of `IC=` ending the word: a bare value that is one word is its own token, which the transformer reads as `TRUE` or `FALSE` and refuses otherwise, and `p*2` is left to `BARE_FORMULA`. |

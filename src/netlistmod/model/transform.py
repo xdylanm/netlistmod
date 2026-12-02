@@ -33,6 +33,7 @@ from netlistmod.dialects import _XYCE, Dialect
 from netlistmod.errors import ParseError, UnsupportedConstruct
 from netlistmod.grammar.loader import parse_tree
 from netlistmod.model._rules_behavioral import BehavioralRules
+from netlistmod.model._rules_digital import DigitalRules
 from netlistmod.model._rules_lines import LinesRules
 from netlistmod.model._rules_nonlinear import NonlinearRules
 from netlistmod.model._rules_params import ParamRules
@@ -74,6 +75,7 @@ class _NodeBuilder(
     ParamRules,
     XyceRules,
     YDeviceRules,
+    DigitalRules,
     StatementsRules,
     Transformer[Token, ParseResult],
 ):

@@ -1,5 +1,5 @@
 {
-  "source": "The parameters of xyce `.MODEL` types and Y devices whose value need not be a number (decision 0033 items 8 and 9, the maintainer at X-M6 G1, points 23, 50 and 51): by model type or device type (folded), the kind of each listed parameter, and the manual's table. `logical`: TRUE or FALSE in any case, read as a name, or a number, a braced or a quoted expression; Xyce 7.10 runs these and stops on any other word, `T` and `F` among them, although the manual writes the logical values T/F. `path`: a file's path, bare without blanks or in double quotes, kept as text and never read (as PWL FILE, decision 0030 item 5); never an expression, since Xyce stops on a path in braces or single quotes. LTRA: the parameters whose unit is \"logical (T/F)\" in the Xyce Reference Guide 7.10 Table 2-150 p760 (X-M6 B2). LIN: Table 2-152 p767; MEMRISTOR: Table 2-171 p800–801 (RESNOISE, XNOISE) and Table 2-173 p802 (FXPDATA, FXMDATA); YDELAY: Table 2-156 p774 (X-M6 B4). Every parameter not listed takes a number, a braced or a quoted expression (on an instance line also a bare expression, decision X-D5).",
+  "source": "The parameters of xyce `.MODEL` types, Y devices and the U whose value need not be a number (decision 0033 items 8 and 9, the maintainer at X-M6 G1, points 23, 50 and 51): by model type or device type (folded), the kind of each listed parameter, and the manual's table. `logical`: TRUE or FALSE in any case, read as a name, or a number, a braced or a quoted expression; Xyce 7.10 runs these and stops on any other word, `T` and `F` among them, although the manual writes the logical values T/F. `path`: a file's path, bare without blanks or in double quotes, kept as text and never read (as PWL FILE, decision 0030 item 5); never an expression, since Xyce stops on a path in braces or single quotes. LTRA: the parameters whose unit is \"logical (T/F)\" in the Xyce Reference Guide 7.10 Table 2-150 p760 (X-M6 B2). LIN: Table 2-152 p767; MEMRISTOR: Table 2-171 p800–801 (RESNOISE, XNOISE) and Table 2-173 p802 (FXPDATA, FXMDATA); YDELAY: Table 2-156 p774 (X-M6 B4). U: Table 2-157 p776, whose text says to write TRUE and FALSE rather than T and F (X-M7 B2; decision 0034 item 4). Every parameter not listed takes a number, a braced or a quoted expression (on an instance line also a bare expression, decision X-D5).",
   "models": {
     "LIN": {
       "reference": "Table 2-152 p767",
@@ -26,6 +26,10 @@
     }
   },
   "devices": {
+    "U": {
+      "reference": "Table 2-157 p776, whose text says to write TRUE and FALSE",
+      "logical": ["IC", "IC1", "IC2"]
+    },
     "YDELAY": {
       "reference": "Table 2-156 p774",
       "logical": ["BPENABLED", "EXTRAPOLATION", "LINEARINTERP"]
