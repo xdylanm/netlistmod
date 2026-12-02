@@ -1,0 +1,5 @@
+reject: a device another netlist or program simulates
+V1 a 0 1
+Rl b 0 1k
+YEXT x1 a b externcode=xyce netlist=inner.cir
+.END

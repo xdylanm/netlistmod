@@ -1,0 +1,6 @@
+reject: the TCAD device
+V1 s 0 1
+Rs s a 1k
+YPDE z1 a 0 zm na=1e17 nd=1e17 graded=1 l=5e-4 nx=101
+.model zm ZOD
+.END

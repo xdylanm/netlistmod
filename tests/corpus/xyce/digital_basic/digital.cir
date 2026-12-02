@@ -1,0 +1,41 @@
+Every digital type on U lines
+V1 dp 0 3
+Vh h 0 3
+Vl l 0 0
+Vc c 0 PULSE(0 3 2n 10p 10p 4n 8n)
+* one input, one output
+U1 INV dp 0 c o1 dm
+U2 BUF dp 0 c o2 dm
+u3 not dp 0 c o3 DM
+U4 INV(1) dp 0 l o4 dm
+* gates of N inputs
+U5 AND(2) dp 0 c h o5 dm
+U6 NAND(3) dp 0 c h h o6 dm
+U7 OR(2) dp 0 c l o7 dm
+U8 NOR(4) dp 0 c l l l o8 dm
+* a gap around the count, and the line continued ; not a comment here
+U9 AND ( 2 ) dp 0 c h
++ o9 dm ; the model closes the line
+U10 NAND(
++ 2 ) dp 0 c h o10 dm
+* two inputs, and a full adder
+U11 XOR dp 0 c h o11 dm
+U12 NXOR(2) dp 0 c h o12 dm
+U13 ADD dp 0 c h h s co dm
+* flip-flops and a latch: preb clrb clk d, and so on
+U14 DFF dp 0 h h c h q14 qb14 dm
+U15 JKFF dp 0 h h c h l q15 qb15 dm
+U16 TFF dp 0 h c q16 qb16 dm
+U17 DLTCH dp 0 h h c h q17 qb17 dm
+* a bare designator, and one name under two types
+U BUF dp 0 c o18 dm
+U1 BUF dp 0 c o19 dm
+* node words: a number, brackets and a word that is a parameter's name
+U20 BUF dp 0 5 [n20] dm
+R20 5 h 1
+U21 BUF dp 0 IC o21 dm
+R21 IC h 1
+.model dm DIG(CLO=1e-14 CHI=1e-14 S0RLO=5 S0RHI=1e6 S0TSW=1e-10 S0VLO=-1 S0VHI=1.2
++ S1RLO=1e6 S1RHI=5 S1TSW=1e-10 S1VLO=1.5 S1VHI=4 RLOAD=1e6 CLOAD=1e-15 DELAY=1n)
+.tran 1n 10n
+.END

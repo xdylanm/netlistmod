@@ -1,0 +1,8 @@
+reject: no commas outside the IC= list
+V1 dp 0 3
+Vh h 0 3
+Vl l 0 0
+U1 INV dp, 0 h o dm
+.model dm DIG(CLO=1e-14 CHI=1e-14 S0RLO=5 S0RHI=1e6 S0TSW=1e-10 S0VLO=-1 S0VHI=1.2
++ S1RLO=1e6 S1RHI=5 S1TSW=1e-10 S1VLO=1.5 S1VHI=4 RLOAD=1e6 CLOAD=1e-15 DELAY=1n)
+.END

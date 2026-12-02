@@ -1,0 +1,30 @@
+The digital device's initial conditions
+V1 dp 0 3
+Vh h 0 3
+Vl l 0 0
+.param p=1 n=-1
+U1 INV dp 0 h o1 dm IC1=TRUE
+U2 INV dp 0 l o2 dm ic1 = false
+U3 INV dp 0 h o3 dm IC1=1
+U4 INV dp 0 h o4 dm IC1=2.5V
+U5 INV dp 0 h o5 dm IC1={p}
+U6 INV dp 0 h o6 dm IC1='p*2'
+U7 INV dp 0 h o7 dm IC1=p-0
+U8 INV dp 0 h o8 dm IC1=-n
+U9 INV dp 0 h o9 dm IC=TRUE
+U10 ADD dp 0 h h h s10 c10 dm IC1=FALSE IC2=0
+U11 ADD dp 0 h h h s11 c11 dm IC2=FALSE
+U12 ADD dp 0 h h h s12 c12 dm IC=FALSE,TRUE
+U13 ADD dp 0 h h h s13 c13 dm IC = 0 , {1}
+U14 ADD dp 0 h h h s14 c14 dm
++ IC=FALSE,
+
++ TRUE
+U15 ADD dp 0 h h h s15 c15 dm IC={p-1},'p'
+U16 ADD dp 0 h h h s16 c16 dm IC1=TRUE IC=FALSE,FALSE
+U17 DFF dp 0 h h l l q17 qb17 dm IC1=TRUE
+.options device diginitstate=0
+.model dm DIG(CLO=1e-14 CHI=1e-14 S0RLO=5 S0RHI=1e6 S0TSW=1e-10 S0VLO=-1 S0VHI=1.2
++ S1RLO=1e6 S1RHI=5 S1TSW=1e-10 S1VLO=1.5 S1VHI=4 RLOAD=1e6 CLOAD=1e-15 DELAY=1n)
+.tran 1n 5n
+.END

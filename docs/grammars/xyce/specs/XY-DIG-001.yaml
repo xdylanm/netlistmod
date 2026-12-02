@@ -3,8 +3,12 @@ dialect: xyce
 construct: U digital device lines (type, (N), power, ground, inputs, outputs, a DIG model, IC1=, IC2= and IC=)
 manual_ref:
 - '[xyce-ref] §2.3.28 p775–779 "Behavioral Digital Devices"'
-status: documented
-validation_note: 'Read from the manual and from probes of XyceNF 7.10.0 (xm7-tasks 5.1 points 1 to 35 and the X-M7 B2 probes); the solver tests, corpus files and discrepancies rows are X-M7 B5''s, so the entry is documented until then.'
+status: validated
+validated_on:
+- solver: xyce
+  version: XyceNF Release 7.10.0
+  date: '2026-12-02'
+validation_note: 'Validated on XyceNF Release 7.10.0: each type of the list, with its nodes by place, gives the manual''s logic; gaps stand around and inside `(N)`; Xyce stops on a type outside the list, `!`, `:` or `(` in the name, a missing, empty or non-integer `(N)` or one of 1, a wrong node count, a field after the model, a comma outside the `IC=` list, a missing or undefined model or one that is not DIG, `T`, `F` and any other word as a value, a bare expression in `IC=`, a third value and an unlisted parameter; it runs the other spellings of `(N)`, `AND(0)` without inputs, no blank after `)`, a wrong `(N)` on a fixed type (ignored), a quoted or non-ASCII name, an odd field as a node, a numeric model name, quoted values, a bare `.PARAM` name in `IC=`, a comma first on a `+` line, a comment in the list, a repeat, a missing `=`, and IC2 or a second value on one output (ignored); it stops on a node that names a DIG model, on an IC that a solution variable or a `.STEP` parameter moves, and on DIG contents the library does not check (LEVEL, zero resistances); `IC=` rules over `IC1=` and `IC2=`, and these over DIGINITSTATE; Xyce names the device `U<type>!<name>[!<N>]` in `.STEP` and `.DC`, paths and uniqueness, and stops on another name, its current, its accessor and `.STEP` of the device alone: discrepancies.md.'
 grammar:
 - digital_device
 - _dig_fields
@@ -62,4 +66,57 @@ tests:
 - tests/grammar/xyce/test_xyce_digital.py::test_a_u_accessor_is_an_unresolved_parameter
 - tests/grammar/xyce/test_xyce_digital.py::test_diginitstate_loads
 - tests/grammar/xyce/test_xyce_digital.py::test_the_gate_table_is_the_manuals
+- tests/solver/test_xyce_digital_probes.py::test_each_type_runs
+- tests/solver/test_xyce_digital_probes.py::test_twenty_inputs_run
+- tests/solver/test_xyce_digital_probes.py::test_gaps_around_the_count_run
+- tests/solver/test_xyce_digital_probes.py::test_a_count_the_library_refuses_runs
+- tests/solver/test_xyce_digital_probes.py::test_a_line_xyce_stops_on_is_refused
+- tests/solver/test_xyce_digital_probes.py::test_node_words_and_names_run
+- tests/solver/test_xyce_digital_probes.py::test_a_name_the_library_refuses_runs
+- tests/solver/test_xyce_digital_probes.py::test_a_quoted_tail_is_part_of_the_name
+- tests/solver/test_xyce_digital_probes.py::test_a_model_of_another_type_warns_and_stops_xyce
+- tests/solver/test_xyce_digital_probes.py::test_a_bin_is_named_exactly
+- tests/solver/test_xyce_digital_probes.py::test_a_local_model_shadows
+- tests/solver/test_xyce_digital_probes.py::test_a_model_named_by_a_number_is_refused_and_xyce_runs_it
+- tests/solver/test_xyce_digital_probes.py::test_a_node_naming_a_dig_model_stops_xyce
+- tests/solver/test_xyce_digital_probes.py::test_another_node_naming_a_model_runs
+- tests/solver/test_xyce_digital_probes.py::test_a_dig_parameter_xyce_warns_on_and_ignores
+- tests/solver/test_xyce_digital_probes.py::test_dig_contents_are_not_checked_and_xyce_stops
+- tests/solver/test_xyce_digital_probes.py::test_other_dig_zeros_run
+- tests/solver/test_xyce_digital_probes.py::test_a_bare_word_on_a_dig_model_is_refused_and_xyce_ignores_it
+- tests/solver/test_xyce_digital_probes.py::test_a_dig_parameter_xyce_stops_on_is_refused
+- tests/solver/test_xyce_digital_probes.py::test_the_fifteen_dig_parameters_run
+- tests/solver/test_xyce_digital_probes.py::test_diginitstate_sets_a_flip_flop
+- tests/solver/test_xyce_digital_probes.py::test_a_true_ic_sets_the_output
+- tests/solver/test_xyce_digital_probes.py::test_a_logical_word_in_an_expression_runs_with_a_finding
+- tests/solver/test_xyce_digital_probes.py::test_a_bare_expression_in_ic1_runs
+- tests/solver/test_xyce_digital_probes.py::test_a_false_ic1_clears_the_output
+- tests/solver/test_xyce_digital_probes.py::test_ic_sets_the_outputs
+- tests/solver/test_xyce_digital_probes.py::test_ic1_overrides_diginitstate
+- tests/solver/test_xyce_digital_probes.py::test_an_ic_form_the_library_refuses_runs
+- tests/solver/test_xyce_digital_probes.py::test_a_second_ic_on_one_output_is_refused_and_xyce_ignores_it
+- tests/solver/test_xyce_digital_probes.py::test_an_ic_form_xyce_stops_on_is_refused
+- tests/solver/test_xyce_digital_probes.py::test_a_one_letter_word_in_braces_is_unresolved_and_stops_xyce
+- tests/solver/test_xyce_digital_probes.py::test_a_solution_variable_in_an_ic_is_read_and_stops_xyce
+- tests/solver/test_xyce_digital_probes.py::test_a_swept_parameter_in_an_ic_is_read_and_stops_xyce
+- tests/solver/test_xyce_digital_probes.py::test_a_sweep_by_xyces_name_resolves_and_runs
+- tests/solver/test_xyce_digital_probes.py::test_a_dc_sweep_by_xyces_name_resolves_and_runs
+- tests/solver/test_xyce_digital_probes.py::test_another_name_is_unresolved_and_stops_xyce
+- tests/solver/test_xyce_digital_probes.py::test_a_name_is_unique_with_its_type_and_count
+- tests/solver/test_xyce_digital_probes.py::test_the_same_type_name_and_count_twice_is_a_duplicate
+- tests/solver/test_xyce_digital_probes.py::test_the_current_of_a_u_warns_and_stops_xyce
+- tests/solver/test_xyce_digital_probes.py::test_a_u_accessor_warns_and_stops_xyce
+- tests/solver/test_xyce_digital_probes.py::test_a_step_of_a_u_alone_stops_xyce
+- tests/solver/test_xyce_edit_results.py::test_set_param_of_a_digital_ic
+- tests/solver/test_xyce_edit_results.py::test_remove_param_of_a_digital_ic
+- tests/solver/test_xyce_edit_results.py::test_set_model_on_a_digital_device
+- tests/solver/test_xyce_edit_results.py::test_set_model_param_of_a_dig_delay
+- tests/solver/test_xyce_edit_results.py::test_an_edit_of_one_of_two_u_lines_of_a_name
+- tests/solver/test_xyce_solver_corpus.py::test_accept_fixture_runs_in_xyce
+- tests/solver/test_xyce_solver_corpus.py::test_the_top_level_nets_are_xyces_nodes
+- tests/solver/test_xyce_solver_corpus.py::test_unedited_round_trip_gives_identical_results
+- tests/solver/test_xyce_solver_corpus.py::test_xyce_stops_on_or_runs_each_rejection
+- tests/grammar/xyce/test_xyce_corpus.py::test_accept_files_round_trip_and_tile
+- tests/grammar/xyce/test_xyce_corpus.py::test_a_crlf_twin_reads_as_its_lf_file
+- tests/grammar/xyce/test_xyce_corpus.py::test_reject_files_fail_where_the_manifest_says
 notes: '`DigitalDevice` (decision 0034 items 2 to 6): `U<name> <type>[(N)] <power> <ground> <inputs> <outputs> <model>`, then `IC1=`, `IC2=` and `IC=` in any order and case. The type is INV, BUF, NOT, AND, NAND, OR, NOR, XOR, NXOR, ADD, DFF, DLTCH, TFF or JKFF, in any case; `(N)`, an unsigned integer literal, is required on AND, NAND, OR and NOR (at least 2) and on another type only its true input count, with gaps before `(`, inside and before `)`, and a blank after it. The type and N give the node count, so every name is classified by its place. The designator is Xyce''s name, `U<type>!<name>[!<N>]` as written (`UINV!1`, `UAND!1!2`), whose span runs from the name to the type or the `)`; `U1` is a `KeyError` or `EditError` that names the form of each U line that writes it. `IC1=` and `IC2=` take `TRUE` or `FALSE` (an `Identifier`), a number, `{...}`, `''...''` or a bare expression; `IC=` one or two of the same, without the bare expression, as a `ValueList` whose names are `Identifier`s. Refused, each with what Xyce does: a type outside the list (with a hint), a name with `!` or `:`, another `(N)`, a field right after `)`, another node count, a word after the model, a numeric model name, a comma outside `IC=`, a comma first on a `+` line, a comment after the comma, a third value, `T` and `F`, any other word, `"TRUE"`, IC2 or a second value on a one-output type, a repeat, a name outside the list, and a listed name without `=`.'

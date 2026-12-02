@@ -227,7 +227,12 @@ _RUNS_INTEGER = "but the manual takes an integer literal"
         ("U1!a INV dp 0 a o dm", 3, "`!a` in a U line's name", "Xyce stops on it"),
         ("U1:a INV dp 0 a o dm", 3, "`:a` in a U line's name", "Xyce stops on it"),
         ("U1(2) INV dp 0 a o dm", 3, "`(2)` in a U line's name", "Xyce stops on it"),
-        ('U1"a" INV dp 0 a o dm', 3, '`"a"` in a U line\'s name', 'and drops `"a"`'),
+        (
+            'U1"a" INV dp 0 a o dm',
+            3,
+            '`"a"` in a U line\'s name',
+            "Xyce runs it, with the quotes in the name",
+        ),
         ("U1é INV dp 0 a o dm", 3, "`é` in a U line's name", "printable ASCII"),
         # (N) on AND, NAND, OR and NOR (points 3 and 4).
         ("U1 AND dp 0 a b o dm", 7, "`AND` without `(N)`", "Xyce stops on it"),

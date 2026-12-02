@@ -1,4 +1,4 @@
-reject: a Y type that X-M7 decides
+reject: an excluded Y type
 V1 a 0 PULSE(0 1 0 10p 10p 1 2)
 RL b 0 50
 YPGBR br1 vr1 vr2 vi1 vi2 AT=IV R=0.05 B=0.1 X=0.05

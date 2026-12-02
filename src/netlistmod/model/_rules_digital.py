@@ -173,7 +173,7 @@ class DigitalRules(ElementsRules):
         text = _first_word(str(children[0]))
         first = text[0]
         if first == '"':
-            why = f'Xyce reads the name up to the `"` and drops `{text}`'
+            why = "Xyce runs it, with the quotes in the name"
         elif not first.isascii():
             why = "Xyce runs it, but a name is printable ASCII"
         else:

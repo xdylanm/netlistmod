@@ -1,0 +1,14 @@
+{
+  "family": "digital_basic",
+  "origin": "Authored in this repository for the X-M7 xyce grammar (task B5)",
+  "license": "MIT",
+  "author": "xdylanm",
+  "date": "2026-12-02",
+  "notes": "Accept family: the digital device U with its thirteen types and NOT, its counts, node words, IC1, IC2 and IC forms, names and DIG models. Every file runs in XyceNF 7.10.0 (with an added `.op`), saves back byte for byte and gives the same results after an unedited save: tests/solver/test_xyce_solver_corpus.py.",
+  "fixtures": {
+    "digital.cir": "9d0953302adeec7073e7f8e281d7219a6c785ddd81955e8163a0b02e527fee7a",
+    "digital_crlf.cir": "b703d155dd086e587b9c81680784e653b152d3bb2b134afb58611fa9e7a9c0a4",
+    "digital_ic.cir": "e1ea2ddfc3e145f3b3f62acc5ec6488a323d76792c577d3c5450537d508f13a6",
+    "digital_names.cir": "3ffe5381adebdddc48c3e1b29ed567b043ae49e339785a17e5e737df7c03c63f"
+  }
+}
