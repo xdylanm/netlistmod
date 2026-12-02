@@ -4,8 +4,9 @@ points 25 to 45).
 A Y line writes its type and its name as two fields, and the designator joins them as written,
 `Y<type>!<name>`, Xyce's own name for the device everywhere but its line. The type is one of the
 closed list YTRANSLINE, YDELAY, YLIN, YACC and YMEMRISTOR, whose bodies X-M6 B4 reads
-(test_xyce_ydevices.py). The types X-M7 decides are UnsupportedConstruct by their own entries in
-the device matrix; any other first field is a ParseError. References and lookups use the `!` form.
+(test_xyce_ydevices.py). The excluded types (X-M7 B3; decision 0034 items 9 to 12, decision X-D6)
+are UnsupportedConstruct by their own entries in the device matrix; any other first field is a
+ParseError. References and lookups use the `!` form.
 """
 
 from __future__ import annotations
@@ -114,8 +115,11 @@ def test_a_y_line_without_a_name_ends_too_early() -> None:
         ("YDELAY_d1", "YDELAY d1", False),
         ("YMEMRISTOR!mr1", "YMEMRISTOR mr1", True),
         ("YLIN_a", "YLIN a", False),
-        # A type X-M7 decides gets the same hint.
-        ("YPGBR!pg1", "YPGBR pg1", True),
+        # An excluded type is no form to write, so it gets the general one.
+        ("YPGBR!pg1", "YDELAY d1", False),
+        ("YPDE!d1", "YDELAY d1", False),
+        ("YR!r1", "YDELAY d1", False),
+        ("YC_1", "YDELAY d1", False),
     ],
 )
 def test_the_type_and_the_name_in_one_field_are_refused(
@@ -135,7 +139,7 @@ def test_the_type_and_the_name_in_one_field_are_refused(
 
 @pytest.mark.parametrize(
     "field",
-    ["YFOO", "YDELAY2", "Y", "ytranslines", "YDLATCH", "YPGTG"],
+    ["YFOO", "YDELAY2", "Y", "ytranslines", "YDLATCH", "YPGTG", "YK", "YX", "YRESISTOR", "YMILS"],
 )
 def test_any_other_type_is_refused(field: str) -> None:
     # Xyce stops on an unknown type (point 39).
@@ -157,40 +161,90 @@ def test_an_ngspice_txl_line_gets_its_hint(line: str) -> None:
     )
 
 
-_EXCLUDED = sorted(
-    key
-    for key, entry in device_matrix(_XYCE).items()
-    if len(key) > 1 and entry["milestone"] == "X-M7"
-)
-
-
-@pytest.mark.parametrize("kind", _EXCLUDED)
-def test_the_types_x_m7_decides_are_unsupported(kind: str) -> None:
-    # Xyce reads each (probed in X-M6 B3), and decision 0033 item 3 leaves them to X-M7.
-    for written in (kind, kind.lower()):
-        error = _unsupported(f"{written} a1 1 2 3 4")
-        assert (error.line, error.column) == (2, 1)
-        assert error.construct == f"{kind} device, not yet supported on Xyce (planned for X-M7)"
+# The closed list of decision 0034 item 9, 58 types, with the line the message says to write.
+_DIGITAL = (
+    "YADD YAND YBUF YDFF YDLTCH YINV YJKFF YNAND YNOR YNOT YNXOR YOR YTFF YXOR".split()
+)  # 14, [xyce-ref] §2.3.29
+_POWER_GRID = (
+    "YPGBR YPGBS YPGTR YPGGB YPOWERGRIDBRANCH YPOWERGRIDBUSSHUNT YPOWERGRIDTRANSFORMER "
+    "YPOWERGRIDGENBUS".split()
+)  # 8, §2.3.31
+_NAMED = (
+    "YADC YANTIWINDUPLIMITER YAWL YBATTERY YDAC YEXT YGENEXT YIBIS YNEURON YOPAMP YPOWERGRID YROM "
+    "YRXN YSYNAPSE".split()
+)  # 14
+_LETTERS = {
+    "YB": "a B",
+    "YC": "a C",
+    "YD": "a D",
+    "YE": "an E",
+    "YF": "a B",  # YF and YH are Xyce's B device (X-M7 B3 probes).
+    "YG": "a G",
+    "YH": "a B",
+    "YI": "an I",
+    "YJ": "a J",
+    "YL": "an L",
+    "YM": "an M",
+    "YO": "an O",
+    "YP": "a V",  # YP is its V device; the message adds the port.
+    "YQ": "a Q",
+    "YR": "an R",
+    "YS": "an S",
+    "YT": "a T",
+    "YV": "a V",
+    "YZ": "a Z",
+}
+_HINTS: dict[str, str] = {
+    **{kind: ": write a U line" for kind in _DIGITAL},
+    **{kind: f": write {line} line" for kind, line in _LETTERS.items()},
+    **dict.fromkeys(("YP", "YV"), ": write a V line, or a P line for a `port=`"),
+    "YRES": ": write an R line",
+}
+_EXCLUDED = [*_DIGITAL, *_POWER_GRID, "YPDE", "YNEURONPOP", *_NAMED, *_LETTERS, "YRES"]
 
 
 def test_the_matrix_lists_each_y_type() -> None:
     matrix = device_matrix(_XYCE)
-    types = {key: entry for key, entry in matrix.items() if len(key) > 1}
-    assert {key for key, entry in types.items() if entry["milestone"] == "X-M6"} == set(_READ)
-    # X-M6 B4 reads the five; the rest are planned for X-M7.
-    assert all(key.startswith("Y") for key in types)
-    assert {key for key, entry in types.items() if entry["status"] == "supported"} == set(_READ)
-    assert {
-        "YPGBR",
-        "YPOWERGRIDBRANCH",
-        "YAND",
-        "YNOT",
-        "YPDE",
-        "YNEURONPOP",
-        "YMIL",
-        "YMIN",
-    } <= set(_EXCLUDED)
-    assert set(types) == set(_READ) | set(_EXCLUDED)
+    assert len(_EXCLUDED) == len(set(_EXCLUDED)) == 58
+    excluded = {key for key, entry in matrix.items() if entry["status"] == "excluded"}
+    assert excluded == set(_EXCLUDED)
+    assert all(
+        matrix[key] == {"status": "excluded", "phase": 2, "milestone": "X-M7"} for key in excluded
+    )
+    types = {key for key in matrix if len(key) > 1}
+    assert types == set(_READ) | excluded
+    # X-M6 B4 reads the five.
+    assert all(
+        matrix[key] == {"status": "supported", "phase": 2, "milestone": "X-M6"} for key in _READ
+    )
+
+
+@pytest.mark.parametrize(
+    "kind", sorted(k for k, v in device_matrix(_XYCE).items() if v["status"] == "excluded")
+)
+def test_an_excluded_type_is_unsupported(kind: str) -> None:
+    # Decision 0034 items 9 and 11; the case of the line does not matter.
+    for written in (kind, kind.lower(), kind.title()):
+        error = _unsupported(f"{written} a1 1 2 3 4")
+        assert (error.line, error.column) == (2, 1)
+        assert error.construct == f"{kind} device, out of scope on Xyce{_HINTS.get(kind, '')}"
+
+
+def test_an_excluded_type_is_unsupported_in_a_body() -> None:
+    error = _unsupported(".subckt s a b\nYR r1 a b 1k\n.ends")
+    assert (error.line, error.column) == (3, 1)
+    assert error.construct == "YR device, out of scope on Xyce: write an R line"
+
+
+@pytest.mark.parametrize("field", ["YMIL", "YMIN", "ymil", "YMIN!K1"])
+def test_an_internal_mutual_inductor_name_says_to_write_a_k_line(field: str) -> None:
+    # Decision 0034 item 10: no YMIL or YMIN line ran in Xyce (xm7-tasks 5.1 point 71).
+    error = _error(f"{field} k1 1 2 3 4")
+    assert (error.line, error.column) == (2, 1)
+    assert error.reason == (
+        f"`{field}` is not an Xyce Y device type, but an Xyce internal name for a mutual "
+        "inductor: write a K line"
+    )
 
 
 def test_a_syntax_error_later_is_reported_before_a_y_line() -> None:

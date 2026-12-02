@@ -16,8 +16,8 @@
 // any other dot-command has no terminal, so the parser stops at its first character and the
 // loader raises a ParseError ("not an Xyce dot-command"). `.PREPROCESS REMOVEUNUSED` is an
 // UnknownDirective too since X-M4 (decision 0031 item 10); an element line of another letter has
-// no rule, so the loader raises UnsupportedConstruct for its `planned` letter (xyce-devices.json), and A and N,
-// which are not Xyce letters, are a ParseError. A `+` line after comment or blank lines that
+// no rule: A and N, which are not Xyce letters, are a ParseError, and a Y type that
+// xyce-devices.json has as `excluded` is UnsupportedConstruct (decision 0034 item 9). A `+` line after comment or blank lines that
 // follow a refused line joins it, and is refused with it. A `+` line with only the title,
 // comments and blank lines before it is a ParseError: the title is a comment, so there is no line
 // for it to join.
@@ -1327,7 +1327,8 @@ O_NAME.4: /[Oo]/ _XY_CHAR*
 // transformer joins the two as the designator `Y<type>!<name>`, the type and the name as written,
 // with one span from the type's first character to the name's last. Any other first field of a Y
 // line matches no terminal, so the parser stops at its `Y`: the loader refuses it as not an Xyce Y
-// device type, or, for a type X-M7 decides (xyce-devices.json), as UnsupportedConstruct.
+// device type, or, for an `excluded` type (xyce-devices.json; decision 0034 items 9 to 12), as
+// UnsupportedConstruct.
 // After the name, each device's rule (X-M6 B4, below) takes the same fields, as S and W do: every
 // name is one field (y_word, a NODE_WORD), which the transformer classifies by its place (the
 // device's nodes, then its model where it has one), so that a wrong count gets a message naming

@@ -1,9 +1,12 @@
 id: XY-UNS-001
 dialect: xyce
-construct: lines the dialect does not read yet (element lines of a planned type or letter, `+` lines after a refused line)
+construct: lines the dialect does not read (element lines of an excluded Y type or a planned letter, `+` lines after a refused line)
 manual_ref:
 - '[xyce-ug] §4.1.3 p41 "Elements"'
 - '[xyce-ug] §4.1.3.2 p43 "Continuation Lines"'
+- '[xyce-ref] §2.3.29 p780–785 "Y-Type Behavioral Digital Devices (Deprecated)"'
+- '[xyce-ref] §2.3.31 p786–796 "Power Grid"'
+- '[xyce-ref] §2.4 p805–829 "TCAD Devices"'
 status: documented
 grammar:
 - continuation_line
@@ -11,8 +14,12 @@ grammar:
 - PLUS_LINE
 core_rules: []
 tests:
+- tests/grammar/xyce/test_xyce_ydesignator.py::test_an_excluded_type_is_unsupported
+- tests/grammar/xyce/test_xyce_ydesignator.py::test_an_excluded_type_is_unsupported_in_a_body
+- tests/grammar/xyce/test_xyce_ydesignator.py::test_the_matrix_lists_each_y_type
+- tests/grammar/xyce/test_xyce_ydesignator.py::test_an_internal_mutual_inductor_name_says_to_write_a_k_line
 - tests/grammar/xyce/test_xyce_structure.py::test_an_element_line_of_a_planned_letter_is_unsupported
-- tests/grammar/xyce/test_xyce_structure.py::test_a_continued_planned_line_is_unsupported_whole
+- tests/grammar/xyce/test_xyce_structure.py::test_a_continued_excluded_line_is_unsupported_whole
 - tests/grammar/xyce/test_xyce_structure.py::test_a_syntax_error_later_is_reported_before_an_unsupported_line
 - tests/grammar/xyce/test_xyce_structure.py::test_a_continuation_after_comment_or_blank_lines_is_not_a_syntax_error
 - tests/grammar/xyce/test_xyce_structure.py::test_a_continuation_line_is_refused_by_its_own_rule
@@ -20,5 +27,5 @@ tests:
 - tests/grammar/xyce/test_xyce_structure.py::test_a_letter_xyce_does_not_have_is_rejected
 - tests/architecture/test_hidden_dialects.py::test_the_public_loaders_refuse_an_element_line
 - tests/grammar/xyce/test_xyce_corpus.py::test_reject_files_fail_where_the_manifest_says
-validation_note: A refusal of the library's own (decisions 0026, 0027 and 0028), not a reading of the solver, so solver evidence cannot decide it; each construct gets its own entry in the task or milestone that reads it.
-notes: An element line whose letter is planned in devices.md raises UnsupportedConstruct, naming the letter and its milestone; no letter is planned since X-M7 reads U (XY-DIG-001), so the test mocks one, and a Y line is refused by its type, not its letter (XY-YDS-001); A and N are not Xyce letters, so they are a ParseError. `.PREPROCESS REMOVEUNUSED` was UnsupportedConstruct until X-M4, which reads it as an UnknownDirective (decision 0031 item 10; XY-PRE-003), so every dot-command is read or refused by the closed list (XY-DIR-001, XY-DIR-002). A `+` line after comment or blank lines that follow a refused line joins it (p43) and is accepted by the grammar; the line it joins is refused first. A `+` line with only the title, comments and blank lines before it joins nothing, as the title is a comment, and is a ParseError, as on Xyce. `$` and `//` at the start of a line are a ParseError, since neither is a comment in the manual's rules or on Xyce. The whole source is parsed first, so a syntax error anywhere is reported before a refused line.
+validation_note: The excluded types are the library's own choice (decision 0034 item 9, decision X-D6), read from the manual and from probes of XyceNF 7.10.0 (xm7-tasks 5.1 points 60 to 80 and the X-M7 B3 probes); the solver tests that Xyce runs the documented ones, their corpus files and discrepancies rows are X-M7 B5's, so the entry is documented until then.
+notes: 'The excluded types are the 58 keys of xyce-devices.json with the status `excluded` (devices.md; decision 0034 items 9 to 12): the deprecated digital types (14, §2.3.29), the power-grid types with their verbose synonyms (8, §2.3.31), YPDE (§2.4), YNEURONPOP, 14 other named types (YEXT, [xyce-ug] §12.3, and YGENEXT, [xyce-ref] §2.1.31.11, are the only ones a manual names), 19 letters as types and YRES; the list is this 7.10 build''s, found by probe and by `xyce -param`, and is not provably closed. A line of one raises UnsupportedConstruct "<TYPE> device, out of scope on Xyce" at the line''s first character, the type in any case. The digital types add "write a U line", a letter type and YRES the line of their device: YF and YH a B line and YP, like YV, a V line (a P line for a `port=`), since Xyce makes them its B and V devices and stops on F''s and H''s own forms, and YRES an R line (a resistor equal to R''s level 1). YMIL and YMIN are no types but internal names, and a ParseError (XY-YDS-001). An element line whose letter is planned in devices.md raises UnsupportedConstruct, naming the letter and its milestone; no letter is planned since X-M7 reads U (XY-DIG-001), so the test mocks one, and a Y line is refused by its type, not its letter (XY-YDS-001); A and N are not Xyce letters, so they are a ParseError. `.PREPROCESS REMOVEUNUSED` was UnsupportedConstruct until X-M4, which reads it as an UnknownDirective (decision 0031 item 10; XY-PRE-003), so every dot-command is read or refused by the closed list (XY-DIR-001, XY-DIR-002). A `+` line after comment or blank lines that follow a refused line joins it (p43) and is accepted by the grammar; the line it joins is refused first. A `+` line with only the title, comments and blank lines before it joins nothing, as the title is a comment, and is a ParseError, as on Xyce. `$` and `//` at the start of a line are a ParseError, since neither is a comment in the manual''s rules or on Xyce. An excluded line is refused where the parser stops, so a syntax error before it is reported first and one after it is not reported; a `+` line and a refused word are refused after the whole source is parsed, so a syntax error anywhere is reported before them.'

@@ -138,7 +138,7 @@ def test_an_element_line_of_a_planned_letter_is_unsupported() -> None:
             assert error.construct == "A device, not yet supported on Xyce (planned for X-M9)"
 
 
-def test_the_x_m1_to_x_m7_letters_are_supported_and_the_rest_planned() -> None:
+def test_the_x_m1_to_x_m7_letters_are_supported_and_the_rest_excluded() -> None:
     matrix = device_matrix(_XYCE)
     supported = {letter for letter, entry in matrix.items() if entry["status"] == "supported"}
     # A Y line is read by its type (decision 0033 item 3): the letter and the five X-M6 types.
@@ -154,8 +154,8 @@ def test_the_x_m1_to_x_m7_letters_are_supported_and_the_rest_planned() -> None:
     assert all(matrix[letter]["milestone"] == "X-M5" for letter in "EFGHBSW")
     assert all(matrix[letter]["milestone"] == "X-M6" for letter in ("T", "O", "Y", *y_types))
     assert matrix["U"]["milestone"] == "X-M7"
-    assert {entry["status"] for entry in matrix.values()} == {"planned", "supported"}
-    assert not [k for k, v in matrix.items() if v["status"] == "planned" and len(k) == 1]
+    assert {entry["status"] for entry in matrix.values()} == {"excluded", "supported"}
+    assert not [k for k, v in matrix.items() if v["status"] == "excluded" and len(k) == 1]
     # A and N are not Xyce letters ([xyce-ref] Table 2-35 p177–178).
     assert "A" not in matrix
     assert "N" not in matrix
@@ -182,9 +182,9 @@ def test_every_other_dot_command_is_refused(statement: str) -> None:
     assert error.reason.startswith(f"`{statement.split()[0]}` is not an Xyce dot-command")
 
 
-def test_a_continued_planned_line_is_unsupported_whole() -> None:
+def test_a_continued_excluded_line_is_unsupported_whole() -> None:
     # No dot-command stays unsupported since X-M4 read `.PREPROCESS REMOVEUNUSED` (decision 0031
-    # item 10); a planned type's line is refused with its `+` lines.
+    # item 10); an excluded type's line is refused with its `+` lines.
     with pytest.raises(UnsupportedConstruct) as captured:
         _parse("title\nYPDE d1 a b\n+ c dmod\n.END\n")
     assert (captured.value.line, captured.value.column) == (2, 1)
