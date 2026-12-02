@@ -1,6 +1,7 @@
 """Edited xyce netlists still run in XyceNF 7.10 with the expected value (X-M1 B6; decision
-0027 items 5 and 9; xm1-tasks 5.1 points 10, 11 and 22; and X-M6 B6 for T, O and the Y devices,
-decision 0033 item 13, whose circuits are described beside their tests).
+0027 items 5 and 9; xm1-tasks 5.1 points 10, 11 and 22; X-M6 B6 for T, O and the Y devices,
+decision 0033 item 13; and X-M7 B5 for U, decision 0034 item 13; the circuits of these two are
+described beside their tests).
 
 Each circuit is a 1 V source ``V1`` across the element under test, so the current through ``V1``
 is the closed form. The library edits the netlist; the ``.op`` line is added to the edited text
@@ -333,3 +334,117 @@ def test_set_model_param_of_a_touchstone_path(
     edited = netlist.set_model_param("lm", "TSTONEFILE", value)
     assert line in edited.text
     assert _hb_load(solver, tmp_path, edited) == pytest.approx(1 / 8, rel=1e-6)
+
+
+# U, the digital device (X-M7 B5; decision 0034 item 13). `dp` (3 V) powers it, `h` (3 V) is its
+# input level and `l` is 0 V; DIG `dm` drives an output to 3 V or 0 V against a 1 MOhm load, and
+# `weak` drives a high output through 1 MOhm, so to 1.5 V. The operating point of a DFF with
+# PREB=h and CLRB=l has Q=0 and Qbar=3 V, which IC1= overrides; a gate's output changes DELAY after
+# its input.
+_DIG = (
+    ".model {name} DIG(CLO=1e-14 CHI=1e-14 S0RLO=5 S0RHI=1e9 S0TSW=1e-10 S0VLO=-1 S0VHI=1.2"
+    " S1RLO=1e9 S1RHI={high} S1TSW=1e-10 S1VLO=1.5 S1VHI=4 RLOAD=1e9 CLOAD=1e-15 DELAY={delay})\n"
+)
+_DM = _DIG.format(name="dm", high="5", delay="1n")
+
+
+def _digital(lines: str, models: str = _DM) -> Netlist:
+    return Netlist.from_text(
+        "edit\nV1 dp 0 3\nVh h 0 3\nVl l 0 0\nVs s 0 PULSE(0 3 10n 10p 10p 1u 2u)\n"
+        f"RO o 0 1meg\nRQ q 0 1meg\n{models}{lines}.end\n",
+        dialect=_XYCE,
+    )
+
+
+def _levels(solver: Solver, folder: Path, netlist: Netlist) -> list[float]:
+    """`o` and `q` at the operating point of a transient."""
+    plot = _transient(solver, folder, netlist, ".tran 1n 5n")
+    return [plot.real("o")[0], plot.real("q")[0]]
+
+
+_LEVEL = 1e-2
+_FLIP_FLOP = "U1 DFF dp 0 h l l h o q dm"
+
+
+@pytest.mark.parametrize(
+    ("params", "name", "value", "line", "before", "after"),
+    [
+        ("", "IC1", "TRUE", "IC1=TRUE", [0, 3], [3, 3]),
+        ("IC1=TRUE", "IC1", "FALSE", "IC1=FALSE", [3, 3], [0, 3]),
+        ("IC=TRUE", "IC", "TRUE,FALSE", "IC=TRUE,FALSE", [3, 3], [3, 0]),
+        ("IC=TRUE,FALSE", "IC", "TRUE", "IC=TRUE", [3, 0], [3, 3]),
+        ("IC=TRUE,\n+ FALSE", "IC", "{1-1}", "IC={1-1}", [3, 0], [0, 3]),
+    ],
+)
+def test_set_param_of_a_digital_ic(
+    solver: Solver,
+    tmp_path: Path,
+    params: str,
+    name: str,
+    value: str,
+    line: str,
+    before: list[float],
+    after: list[float],
+) -> None:
+    netlist = _digital(f"{_FLIP_FLOP} {params}".rstrip() + "\n")
+    assert _levels(solver, tmp_path / "before", netlist) == pytest.approx(before, abs=_LEVEL)
+    edited = netlist.set_param("UDFF!1", name, value)
+    assert f"{_FLIP_FLOP} {line}\n" in edited.text
+    assert _levels(solver, tmp_path / "after", edited) == pytest.approx(after, abs=_LEVEL)
+
+
+@pytest.mark.parametrize(
+    ("params", "name", "kept", "before", "after"),
+    [
+        ("IC1=TRUE", "IC1", "", [3, 3], [0, 3]),
+        ("IC1=TRUE IC2=FALSE", "IC2", " IC1=TRUE", [3, 0], [3, 3]),
+        ("IC=TRUE,FALSE", "IC", "", [3, 0], [0, 3]),
+        ("IC=TRUE,\n+ FALSE", "IC", "", [3, 0], [0, 3]),
+        ("\n+ IC=TRUE,\n+ FALSE", "IC", "", [3, 0], [0, 3]),
+    ],
+)
+def test_remove_param_of_a_digital_ic(
+    solver: Solver,
+    tmp_path: Path,
+    params: str,
+    name: str,
+    kept: str,
+    before: list[float],
+    after: list[float],
+) -> None:
+    netlist = _digital(f"{_FLIP_FLOP} {params}\n")
+    assert _levels(solver, tmp_path / "before", netlist) == pytest.approx(before, abs=_LEVEL)
+    edited = netlist.remove_param("UDFF!1", name)
+    assert f"{_FLIP_FLOP}{kept}" in edited.text
+    assert f"{name}=" not in edited.text
+    assert _levels(solver, tmp_path / "after", edited) == pytest.approx(after, abs=_LEVEL)
+
+
+def test_set_model_on_a_digital_device(solver: Solver, tmp_path: Path) -> None:
+    netlist = _digital(
+        "U1 AND(2) dp 0 h h o dm\n", _DM + _DIG.format(name="weak", high="1meg", delay="1n")
+    )
+    assert _levels(solver, tmp_path / "before", netlist)[0] == pytest.approx(3, abs=_LEVEL)
+    edited = netlist.set_model("UAND!1!2", "weak")
+    assert "U1 AND(2) dp 0 h h o weak\n" in edited.text
+    assert _levels(solver, tmp_path / "after", edited)[0] == pytest.approx(1.5, abs=_LEVEL)
+
+
+def test_set_model_param_of_a_dig_delay(solver: Solver, tmp_path: Path) -> None:
+    """The buffer's input rises at 10 ns."""
+    netlist = _digital("U1 BUF dp 0 s o dm\n")
+    before = _transient(solver, tmp_path / "before", netlist, ".tran 10p 40n")
+    edited = netlist.set_model_param("dm", "DELAY", "10n")
+    assert "DELAY=10n)" in edited.text
+    after = _transient(solver, tmp_path / "after", edited, ".tran 10p 40n")
+    assert _at(before, "o", 15e-9) == pytest.approx(3, abs=_LEVEL)
+    assert _at(after, "o", 15e-9) == pytest.approx(0, abs=_LEVEL)
+    assert _at(after, "o", 25e-9) == pytest.approx(3, abs=_LEVEL)
+
+
+def test_an_edit_of_one_of_two_u_lines_of_a_name(solver: Solver, tmp_path: Path) -> None:
+    netlist = _digital("U1 BUF dp 0 l o dm\nU1 INV dp 0 h q dm\n")
+    assert _levels(solver, tmp_path / "before", netlist) == pytest.approx([0, 0], abs=_LEVEL)
+    edited = netlist.set_param("UINV!1", "IC1", "TRUE")
+    assert "U1 BUF dp 0 l o dm\nU1 INV dp 0 h q dm IC1=TRUE\n" in edited.text
+    assert _levels(solver, tmp_path / "after", edited) == pytest.approx([0, 3], abs=_LEVEL)

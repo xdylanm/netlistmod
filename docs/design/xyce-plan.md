@@ -261,6 +261,27 @@ notes:
   `set_model` on O and the Y devices (refused on YDELAY and YACC), `set_value` refused on T, O and
   the Y devices, `set_param` on YLIN naming `set_model_param`, and `set_model_param` with a path or
   a logical word (a path with a blank passed in double quotes).
+- [ ] the X-M7 additions (decision 0034 item 15): the node `DigitalDevice` (U; `gate`,
+  `input_count`, `model`, and the properties `power`, `ground`, `inputs` and `outputs`), with its
+  exports from `netlistmod` and `netlistmod.model`, the growth of the `BodyItem` and
+  `TopLevelItem` unions by it, and its `ELEMENT_NAMES` entry `"digital device"` (X-M7 B2);
+  `ValueList.values`, widened to `tuple[Value | Identifier, ...]` (an `Identifier` only on an xyce
+  parse), in `docs/usage/elements.md` too; the designator form `U<type>!<name>[!<N>]`
+  (`"UINV!1"`, `"UAND!1!2"`, as written, one span from the name to the type or the `)`) for the
+  usage docs, with `"U1"` a `KeyError` or `EditError` that names the form; the status `excluded` of
+  `xyce-devices.json` and `UnsupportedConstruct` with "out of scope on Xyce" and a hint on the 58
+  excluded Y types (X-M7 B3). The docs and docstrings that say "two constructs" or "v1"
+  absolutely: `README.md` ("Two constructs are out of scope for v1", and "A construct outside
+  v1"), `docs/architecture.md` (section 6.7's `.machine` and phasing paragraphs, and the error
+  tree), `docs/usage/errors.md` (the `UnsupportedConstruct` entry), `docs/usage/elements.md` (the
+  digital U, twice), `docs/usage/structural-parse.md`, and the docstrings of `parse`
+  (`model/transform.py`) and of the loader's parse function ("of which v1 has none"), with an
+  amendment of decision 0021 item 11. No `Literal` value and no `DiagnosticCode` member is added in
+  X-M7 (checked at B5). What changes on xyce only: `MODEL_TYPE_MISMATCH` and
+  `CONTROL_SOURCE_MISMATCH` on U, the accessor warning, and the internal docstrings of the edit
+  operations (X-M7 B4). The public docstrings in `edit/api.py` still describe ngspice and LTspice:
+  X-M8 adds xyce's `set_param` and `remove_param` on U's `IC1`, `IC2` and `IC` (a list replaced or
+  removed whole), `set_model` with DIG, and `set_value` refused on U.
 
 **`docs/usage/errors.md`.** X-M8 puts back these paragraphs, held at X-M1 R1, in the entries
 named:

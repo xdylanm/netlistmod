@@ -1,0 +1,18 @@
+Digital devices under Xyce's own names
+V1 dp 0 3
+Vh h 0 3
+Vl l 0 0
+.subckt cell d a b o
+U1 NAND(2) d 0 a b o dl
+.model dl DIG CLO=1e-14 CHI=1e-14 S0RLO=5 S0RHI=1e6 S0TSW=1e-10 S0VLO=-1 S0VHI=1.2
++ S1RLO=1e6 S1RHI=5 S1TSW=1e-10 S1VLO=1.5 S1VHI=4 RLOAD=1e6 CLOAD=1e-15 DELAY=2n
+.ends cell
+X1 dp h l m cell
+U1 INV dp 0 m o dm
+U1 AND(2) dp 0 m h p dm
+U1 AND(3) dp 0 m h h q dm
+.model dm DIG
+.step UAND!1!2:IC1 list 0 1
+.step X1:UNAND!1!2:IC1 list 0 1
+.tran 1n 5n
+.END

@@ -1,0 +1,250 @@
+{
+  "family": "digital_rejects",
+  "origin": "Authored in this repository for the X-M7 xyce grammar (task B5)",
+  "license": "MIT",
+  "author": "xdylanm",
+  "date": "2026-12-02",
+  "notes": "Each fixture is one U or DIG construct the library refuses; line and column are 1-based. 'xyce' is what XyceNF 7.10.0 does with the fixture and an added `.op` (stops, or runs: a discrepancies.md row), checked by tests/solver/test_xyce_solver_corpus.py.",
+  "fixtures": {
+    "comma_between_nodes.cir": {
+      "sha256": "2a7c2914876666b9a8d3d42ace841868fbc73b301491b06f846315b64676759d",
+      "line": 5,
+      "column": 10,
+      "error": "ParseError",
+      "note": "no commas outside the IC= list (XY-DIG-001)",
+      "xyce": "stops"
+    },
+    "count_expression.cir": {
+      "sha256": "ce241e5954f4e924421ac59442e59a4a2a147dfd60cf0f8042ab60559ef95a26",
+      "line": 5,
+      "column": 8,
+      "error": "ParseError",
+      "note": "N is a literal integer (XY-DIG-001)",
+      "xyce": "stops"
+    },
+    "count_glued.cir": {
+      "sha256": "343de09d10af23bcbeea7534ce1e62ce3527234cc08faac49d6dc334b7778f9f",
+      "line": 5,
+      "column": 10,
+      "error": "ParseError",
+      "note": "no blank after (N); Xyce runs it (XY-DIG-001)",
+      "xyce": "runs"
+    },
+    "count_of_one.cir": {
+      "sha256": "25934fcfefe8d6bdf0d001b32bd972942088cf4ec673102bc56d5500efd2930c",
+      "line": 5,
+      "column": 8,
+      "error": "ParseError",
+      "note": "a gate has at least two inputs (XY-DIG-001)",
+      "xyce": "stops"
+    },
+    "count_of_zero.cir": {
+      "sha256": "e500919432967876db5111a6b97fc873bfcf046ba9c946b7cbd2ed9782bda8f9",
+      "line": 5,
+      "column": 8,
+      "error": "ParseError",
+      "note": "Xyce runs a gate with no input (XY-DIG-001)",
+      "xyce": "runs"
+    },
+    "count_on_a_fixed_type.cir": {
+      "sha256": "fd869715bd372b47d4761edf459962d1cff3946926a8d81176fdac921ef06368",
+      "line": 5,
+      "column": 8,
+      "error": "ParseError",
+      "note": "a wrong (N) on a fixed type; Xyce ignores it (XY-DIG-001)",
+      "xyce": "runs"
+    },
+    "count_spelling.cir": {
+      "sha256": "d20d2d9adb05ddf6b82e80d058166cb140e9bdfdb465d2d9311850e9621a65dd",
+      "line": 5,
+      "column": 8,
+      "error": "ParseError",
+      "note": "Xyce runs 2.0 as 2; N is an integer (XY-DIG-001)",
+      "xyce": "runs"
+    },
+    "ic2_on_one_output.cir": {
+      "sha256": "3f15df913564ee5f5790b0950ad4a43b5d97c38ffac6a640cf6aa4a15cbd0794",
+      "line": 5,
+      "column": 20,
+      "error": "ParseError",
+      "note": "IC2 on a one-output type; Xyce ignores it (XY-DIG-001)",
+      "xyce": "runs"
+    },
+    "ic_comma_first.cir": {
+      "sha256": "8e3f42e89e485f97dbc694a527d4edb27adb6068b02cfbd8b1948c7a60b7082b",
+      "line": 6,
+      "column": 3,
+      "error": "ParseError",
+      "note": "a comma first on a + line; Xyce runs it (XY-DIG-001)",
+      "xyce": "runs"
+    },
+    "ic_comment.cir": {
+      "sha256": "d6f0ebf5e78fc30f29e8db797959836748386edc111e8b9bdb9cc8edb7a5662e",
+      "line": 5,
+      "column": 33,
+      "error": "ParseError",
+      "note": "a comment in the list; Xyce runs it (XY-DIG-001)",
+      "xyce": "runs"
+    },
+    "ic_logical_t.cir": {
+      "sha256": "1a842efc7ee2b4218c93967e20ae264c1bcdffb9dfeb5ba1782089a75d2d2e0c",
+      "line": 5,
+      "column": 24,
+      "error": "ParseError",
+      "note": "T is no logical value to Xyce, though Table 2-157 writes T/F (XY-DIG-001)",
+      "xyce": "stops"
+    },
+    "ic_no_equals.cir": {
+      "sha256": "162c4ff62257f7caeea47faab32d4e0f29030dcfc7c7cd46afb89ccaf16b4c8d",
+      "line": 5,
+      "column": 20,
+      "error": "ParseError",
+      "note": "IC1 without =; Xyce runs it (XY-DIG-001)",
+      "xyce": "runs"
+    },
+    "ic_param_name.cir": {
+      "sha256": "e69d8b1ff7c0e01e87acd2faf338b9d360a2b02d0a2ff57c0ed0b224958fb333",
+      "line": 6,
+      "column": 23,
+      "error": "ParseError",
+      "note": "a bare .PARAM name in IC=; Xyce runs it (XY-DIG-001)",
+      "xyce": "runs"
+    },
+    "ic_quoted.cir": {
+      "sha256": "92bf5a096ee3e2066d73f37539931edbaa53462f9b4f1e1c6da1ff692d6f86d5",
+      "line": 5,
+      "column": 24,
+      "error": "ParseError",
+      "note": "a logical value is written without quotes; Xyce runs it (XY-DIG-001)",
+      "xyce": "runs"
+    },
+    "ic_repeat.cir": {
+      "sha256": "72ca534848b3a6e92beee3772d310cbac1e0854a3791fa9f2a5a0e732b21a4e2",
+      "line": 5,
+      "column": 29,
+      "error": "ParseError",
+      "note": "IC1 twice; Xyce takes the last (XY-DIG-001)",
+      "xyce": "runs"
+    },
+    "ic_second_value_on_one_output.cir": {
+      "sha256": "e913eaed4ac632bac928499d8a1f6b4633810eb2c898cb0bf2e5b16d26ce7939",
+      "line": 5,
+      "column": 28,
+      "error": "ParseError",
+      "note": "a second IC value on a one-output type; Xyce ignores it (XY-DIG-001)",
+      "xyce": "runs"
+    },
+    "ic_three_values.cir": {
+      "sha256": "e48e9eb943a3407a1e04107f86ed70606f062242a57d03c86526ac3eee0b32ff",
+      "line": 5,
+      "column": 39,
+      "error": "ParseError",
+      "note": "IC takes one or two values (XY-DIG-001)",
+      "xyce": "stops"
+    },
+    "model_bare_word.cir": {
+      "sha256": "12544456207c7607235661f55e7f148a2d83d1fb5c0822896569381032208975",
+      "line": 7,
+      "column": 82,
+      "error": "ParseError",
+      "note": "a bare word on the DIG model; Xyce ignores it (XY-DIG-001)",
+      "xyce": "runs"
+    },
+    "model_numeric_name.cir": {
+      "sha256": "d41c24405e45c861ff2d542b3b7845577620248ede57895a118d399a27c889ef",
+      "line": 5,
+      "column": 17,
+      "error": "ParseError",
+      "note": "a model named by a number; Xyce runs it (XY-DIG-001)",
+      "xyce": "runs"
+    },
+    "no_count.cir": {
+      "sha256": "3603a1ec9f18eb38611eb1bb0d3d719e511aa2d2df502dcfe4009be6f274be23",
+      "line": 5,
+      "column": 7,
+      "error": "ParseError",
+      "note": "AND, NAND, OR and NOR need (N) (XY-DIG-001)",
+      "xyce": "stops"
+    },
+    "no_model.cir": {
+      "sha256": "13a41f59183b5a98500e7863012e4a1972ead86668af0976e65e3803e445ecc5",
+      "line": 5,
+      "column": 16,
+      "error": "ParseError",
+      "note": "the model closes the fields (XY-DIG-001)",
+      "xyce": "stops"
+    },
+    "quoted_name.cir": {
+      "sha256": "18021d74216bd635e8d7381c40e61f8cec7098339f5ef16da5874d3b1d69883c",
+      "line": 5,
+      "column": 3,
+      "error": "ParseError",
+      "note": "a quote in a U line's name; Xyce runs it (XY-DIG-001)",
+      "xyce": "runs"
+    },
+    "quoted_node.cir": {
+      "sha256": "9bd4686744daa57cb3a4ee6b3c24f5b568bddb15976caf0b8e95ae6c914c792b",
+      "line": 5,
+      "column": 13,
+      "error": "ParseError",
+      "note": "a quoted field in a node's place; Xyce runs it as an odd node (XY-DIG-001)",
+      "xyce": "runs"
+    },
+    "too_few_nodes.cir": {
+      "sha256": "f1918ddb66d5ac4394cdbb7f25e544238bff30c9c17e6ac51bdb56bbe601dd73",
+      "line": 5,
+      "column": 25,
+      "error": "ParseError",
+      "note": "a DFF has two outputs (XY-DIG-001)",
+      "xyce": "stops"
+    },
+    "too_many_nodes.cir": {
+      "sha256": "97d7dffe4ca8f36ddc80eb713412e8946f257ac41c94b19521de7558b8f0202c",
+      "line": 5,
+      "column": 19,
+      "error": "ParseError",
+      "note": "an INV has one input and one output (XY-DIG-001)",
+      "xyce": "stops"
+    },
+    "type_and_count_in_one_word.cir": {
+      "sha256": "8d861c30f3684ae875f6142948f7d0ce1ae21050f5f0b051752bdc64fa51eddd",
+      "line": 5,
+      "column": 4,
+      "error": "ParseError",
+      "note": "the count is in parentheses: AND(3) (XY-DIG-001)",
+      "xyce": "stops"
+    },
+    "unknown_type.cir": {
+      "sha256": "685dc29d223e9a4b82e56493c35ed197467b4039487bb8d90b145388033c810c",
+      "line": 5,
+      "column": 4,
+      "error": "ParseError",
+      "note": "not an Xyce digital device type (XY-DIG-001)",
+      "xyce": "stops"
+    },
+    "unlisted_parameter.cir": {
+      "sha256": "34e4a07250271c368a7bf1a172b3b22f09659020aeda3efd1f41ac301c8a8e59",
+      "line": 5,
+      "column": 20,
+      "error": "ParseError",
+      "note": "M is not on the device's list (XY-DIG-001)",
+      "xyce": "stops"
+    },
+    "word_after_the_model.cir": {
+      "sha256": "ae1ea63eb58550b9a6359f3bb752d07a6b391c9bc071db3b2364460a9073f4eb",
+      "line": 5,
+      "column": 20,
+      "error": "ParseError",
+      "note": "only IC1=, IC2= and IC= follow the model (XY-DIG-001)",
+      "xyce": "stops"
+    },
+    "xnor.cir": {
+      "sha256": "f806dfb63e84954b123f3c79bb3687ae8f7f195875f9f9e0e15d14b076a5cee0",
+      "line": 5,
+      "column": 4,
+      "error": "ParseError",
+      "note": "Xyce's word is NXOR (XY-DIG-001)",
+      "xyce": "stops"
+    }
+  }
+}

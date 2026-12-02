@@ -288,7 +288,7 @@ lines T and O (B2), the Y designator (B3) and five Y devices (B4):
   [discrepancies.md](./discrepancies.md).
 
 X-M7 ([decision 0034](../../decisions/0034-xyce-digital-devices-and-exclusions.md)) reads the digital
-device U (B2; `XY-DIG-001`, a `DigitalDevice`; documented until B5):
+device U (B2; `XY-DIG-001`, a `DigitalDevice`):
 
 - **The line:** `U<name> <type>[(N)] <power> <ground> <inputs> <outputs> <model>`, with a closed
   list of types in any case, and `(N)` required on AND, NAND, OR and NOR (an integer literal of at
@@ -309,6 +309,15 @@ power-grid types, YPDE, YNEURONPOP and 34 that Xyce 7.10 recognises and the manu
 Each is `UnsupportedConstruct`, "<TYPE> device, out of scope on Xyce", with the line to write where
 one is equivalent ("write a U line" on the digital types, "write an R line" on YR). YMIL and YMIN,
 which are only Xyce's internal names, are a `ParseError` that says to write a K line.
+
+**Evidence** (B5): the solver tests `tests/solver/test_xyce_digital_probes.py`,
+`tests/solver/test_xyce_exclusion_probes.py` and the X-M7 edits in
+`tests/solver/test_xyce_edit_results.py`, the corpus families `digital_basic` (with a CRLF twin) and
+`digital_rejects`, and five Y fixtures of `lines_rejects`. Xyce runs much of what the library refuses
+on a U line (a gate with no input, other spellings of `(N)`, a wrong `(N)` or a second IC value that it
+ignores, quoted values, a `.PARAM` name in `IC=`, a comma first on a `+` line) and runs the excluded
+types, and it stops on some of what the library reads (a node that names a DIG model, an IC moved by
+`.STEP` or a solution variable, DIG contents): rows of [discrepancies.md](./discrepancies.md).
 
 Every other line is refused (`XY-UNS-001`): no letter is planned any more; A and N, not Xyce letters, are a
 `ParseError`; `.PREPROCESS REMOVEUNUSED` is read since X-M4, as an `UnknownDirective` (`XY-PRE-003`). A `+` line with only the title, comments and blank
@@ -333,7 +342,8 @@ express or check the form). Its sections sort the rows by what the library does 
   missing `.OPTIONS` package, a bare word after an option, the `TR` mode and print type, a
   `.PRINT` without an output variable, a table without its bare `.ENDDATA`, and directives in a
   body, which it silently ignores.
-- **The manual and Xyce accept, the library refuses** (`library-limit`): a bare `AC`.
+- **The manual and Xyce accept, the library refuses** (`library-limit`): a bare `AC`, a comma first on a `+` line in U's `IC=`, and the
+  documented excluded Y types.
 - **The library reads, Xyce stops on or ignores** (`manual`, `library-limit`): a schedule after
   tstart, the full `.TRAN` form and a zero-argument `.FUNC`, which the library reads as the manual
   writes them; `.PCE`; a `.PRINT` type that does not agree with the first analysis, which the
@@ -363,8 +373,8 @@ Status words have the meanings of
 `tests/architecture/test_spec_coverage.py` checks each against its evidence and this table against
 the entries. The probes (`tests/solver/test_xyce_*.py`) ran on XyceNF Release 7.10.0, which each
 entry records under `validated_on`. An entry they confirm is validated, and one whose reading rests
-only on the binary is observed; `XY-UNS-001` is a refusal of the library's own, which solver
-evidence cannot decide. "Tests" counts an entry's test references: those outside `tests/solver/`,
+only on the binary is observed; `XY-UNS-001` is a refusal of the library's own choice, validated in that
+the solver runs the documented types it excludes. "Tests" counts an entry's test references: those outside `tests/solver/`,
 then the solver probes, which run only where the solver is installed. The table and its totals line
 are the output of `python -m tests.support.spec_coverage xyce`.
 
@@ -381,7 +391,7 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-DAT-001](./specs/XY-DAT-001.yaml) | the .DATA ... .ENDDATA table (an opaque named block) | validated | 9 + 7 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-DCA-001](./specs/XY-DCA-001.yaml) | .DC sweeps (any number, each LIN, DEC, OCT or LIST) | validated | 6 + 5 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-DCA-002](./specs/XY-DCA-002.yaml) | DATA=table on .AC, .DC and .STEP | validated | 6 + 6 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
-| [XY-DIG-001](./specs/XY-DIG-001.yaml) | U digital device lines (type, (N), power, ground, inputs, outputs, a DIG model, IC1=, IC2= and IC=) | documented | 28 + 0 solver |  |
+| [XY-DIG-001](./specs/XY-DIG-001.yaml) | U digital device lines (type, (N), power, ground, inputs, outputs, a DIG model, IC1=, IC2= and IC=) | validated | 31 + 50 solver | xyce XyceNF Release 7.10.0 (2026-12-02) |
 | [XY-DIO-001](./specs/XY-DIO-001.yaml) | D diode lines (model, positional area, flags and parameters) | validated | 4 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-DIR-001](./specs/XY-DIR-001.yaml) | the closed list's untyped dot-commands (.FOUR, .FFT, .RESULT, .SAVE, .SENS, .NOISE, .HB, .LIN, .SAMPLING, .EMBEDDEDSAMPLING, .PCE) as UnknownDirective | observed | 11 + 11 solver | xyce XyceNF Release 7.10.0 (2026-11-16, 2026-11-22) |
 | [XY-DIR-002](./specs/XY-DIR-002.yaml) | any other dot-command is refused (not an Xyce dot-command), with hints | validated | 8 + 8 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
@@ -439,19 +449,19 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-TLL-001](./specs/XY-TLL-001.yaml) | T lossless transmission line lines (four nodes and the closed list Z0, ZO, TD, F, NL) | validated | 9 + 10 solver | xyce XyceNF Release 7.10.0 (2026-12-01) |
 | [XY-TRN-001](./specs/XY-TRN-001.yaml) | .TRAN transient analysis (NOOP, UIC and a schedule) | validated | 10 + 9 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-TTL-001](./specs/XY-TTL-001.yaml) | first-line title | validated | 1 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
-| [XY-UNS-001](./specs/XY-UNS-001.yaml) | lines the dialect does not read (element lines of an excluded Y type or a planned letter, `+` lines after a refused line) | documented | 13 + 0 solver |  |
+| [XY-UNS-001](./specs/XY-UNS-001.yaml) | lines the dialect does not read (element lines of an excluded Y type or a planned letter, `+` lines after a refused line) | validated | 13 + 19 solver | xyce XyceNF Release 7.10.0 (2026-12-02) |
 | [XY-VAL-001](./specs/XY-VAL-001.yaml) | expression values (braces, single quotes, bare expressions without blanks) | validated | 4 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-VCC-001](./specs/XY-VCC-001.yaml) | G voltage-controlled current source lines (gain, VALUE=, CUR=, TABLE, POLY; M) | validated | 7 + 7 solver | xyce XyceNF Release 7.10.0 (2026-11-28) |
 | [XY-VCV-001](./specs/XY-VCV-001.yaml) | E voltage-controlled voltage source lines (gain, VALUE=, VOL=, TABLE, POLY) | validated | 5 + 7 solver | xyce XyceNF Release 7.10.0 (2026-11-28) |
 | [XY-XTR-001](./specs/XY-XTR-001.yaml) | shared transistor line shape (Q, M, J, Z), with the model types, binned M models, the node count against the model's LEVEL and the area edits | validated | 31 + 25 solver | xyce XyceNF Release 7.10.0 (2026-11-23) |
 | [XY-YAC-001](./specs/XY-YAC-001.yaml) | YACC accelerated mass lines (three nodes, no model, V0= and X0=) | validated | 10 + 6 solver | xyce XyceNF Release 7.10.0 (2026-12-01) |
 | [XY-YDL-001](./specs/XY-YDL-001.yaml) | YDELAY ideal delay lines (four nodes, no model, TD= and three logical parameters) | validated | 20 + 8 solver | xyce XyceNF Release 7.10.0 (2026-12-01) |
-| [XY-YDS-001](./specs/XY-YDS-001.yaml) | the Y designator (the type and the name as two fields, joined as `Y<type>!<name>`; the closed list of Y types) | validated | 24 + 11 solver | xyce XyceNF Release 7.10.0 (2026-12-01) |
+| [XY-YDS-001](./specs/XY-YDS-001.yaml) | the Y designator (the type and the name as two fields, joined as `Y<type>!<name>`; the closed list of Y types) | validated | 24 + 12 solver | xyce XyceNF Release 7.10.0 (2026-12-01, 2026-12-02) |
 | [XY-YLN-001](./specs/XY-YLN-001.yaml) | YLIN linear device lines (an even number of nodes and a LIN model) | validated | 9 + 11 solver | xyce XyceNF Release 7.10.0 (2026-12-01) |
 | [XY-YMR-001](./specs/XY-YMR-001.yaml) | YMEMRISTOR memristor lines (two nodes, a MEMRISTOR model, IVRELATION= and XO=) | validated | 14 + 12 solver | xyce XyceNF Release 7.10.0 (2026-12-01) |
 | [XY-YTL-001](./specs/XY-YTL-001.yaml) | YTRANSLINE lumped transmission line lines (two nodes, a TRANSLINE model, LEN= and LUMPS=) | validated | 11 + 10 solver | xyce XyceNF Release 7.10.0 (2026-12-01) |
 
-80 entries: 72 validated, 6 observed, 0 disputed, 2 documented.
+80 entries: 74 validated, 6 observed, 0 disputed, 0 documented.
 
 ## Lookaround terminals
 

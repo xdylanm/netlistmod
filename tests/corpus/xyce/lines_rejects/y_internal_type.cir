@@ -1,0 +1,8 @@
+reject: YMIL is Xyce's internal name for a K line's inductors
+V1 a 0 1
+R1 a b 1k
+L1 b 0 1u
+L2 c 0 1u
+R2 c 0 1k
+YMIL k1 L1 L2 0.5
+.END

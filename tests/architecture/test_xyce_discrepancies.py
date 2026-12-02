@@ -25,17 +25,20 @@ ROOT = Path(__file__).parents[2]
 TABLE = ROOT / "docs" / "grammars" / "xyce" / "discrepancies.md"
 CATEGORIES = {"manual", "imprecise", "manual-error", "library-limit"}
 
-# Each section: the categories allowed in it, and a word every row's library cell holds (the
-# library refuses, or reads), or None.
-SECTIONS: dict[str, tuple[frozenset[str], str | None]] = {
-    "Forms Xyce runs and the library refuses": (frozenset({"manual", "imprecise"}), "ParseError"),
+# Each section: the categories allowed in it, and the words of which every row's library cell
+# holds one (the library refuses, or reads), or None. `UnsupportedConstruct` counts only beside the
+# spec entry of the excluded types (decision 0034 item 14).
+REFUSALS = frozenset({"ParseError", "UnsupportedConstruct"})
+EXCLUDED_TYPES = "`XY-UNS-001`"
+SECTIONS: dict[str, tuple[frozenset[str], frozenset[str] | None]] = {
+    "Forms Xyce runs and the library refuses": (frozenset({"manual", "imprecise"}), REFUSALS),
     "Forms the manual and Xyce accept and the library refuses": (
         frozenset({"library-limit"}),
-        "ParseError",
+        REFUSALS,
     ),
     "Forms the library reads and Xyce stops on or ignores": (
         frozenset({"manual", "library-limit"}),
-        "Read",
+        frozenset({"Read"}),
     ),
     "Forms the library reads or refuses as Xyce does, against the manual": (
         frozenset({"manual-error"}),
@@ -125,11 +128,15 @@ def test_every_row_has_a_category_its_section_allows(row: Row) -> None:
 
 @pytest.mark.parametrize("row", ROWS, ids=_id)
 def test_the_library_side_matches_the_section(row: Row) -> None:
-    _, word = SECTIONS[row.section]
-    if word == "Read":
-        assert row.cells["Library behaviour"].startswith("Read")
-    elif word is not None:
-        assert word in row.cells["Library behaviour"]
+    _, words = SECTIONS[row.section]
+    cell = row.cells["Library behaviour"]
+    if words == {"Read"}:
+        assert cell.startswith("Read")
+    elif words is not None:
+        held = {word for word in words if word in cell}
+        assert held, cell
+        if "UnsupportedConstruct" in held:
+            assert EXCLUDED_TYPES in cell, cell
 
 
 @pytest.mark.parametrize("row", ROWS, ids=_id)

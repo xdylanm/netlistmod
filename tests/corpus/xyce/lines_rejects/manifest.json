@@ -4,7 +4,7 @@
   "license": "MIT",
   "author": "xdylanm",
   "date": "2026-12-01",
-  "notes": "Each fixture is one T, O, .MODEL or Y construct the library refuses; line and column are 1-based. 'error' is ParseError or UnsupportedConstruct. 'xyce' is what XyceNF 7.10.0 does with the fixture and an added `.op` (stops, or runs: a discrepancies.md row, or for y_planned_type.cir a type X-M7 decides), checked by tests/solver/test_xyce_solver_corpus.py.",
+  "notes": "Each fixture is one T, O, .MODEL or Y construct the library refuses; line and column are 1-based. 'error' is ParseError or UnsupportedConstruct. 'xyce' is what XyceNF 7.10.0 does with the fixture and an added `.op` (stops, or runs: a discrepancies.md row), checked by tests/solver/test_xyce_solver_corpus.py. The excluded types and YMIL (y_digital_type, y_excluded_type, y_ext_type, y_internal_type, y_pde_type) are X-M7 B5's.",
   "fixtures": {
     "model_bare_word.cir": {
       "sha256": "f2bf533c406bef4c6495075c94fba6ebbb884da29add4f005a735601132963dd",
@@ -110,12 +110,44 @@
       "note": "the type and the name are two fields (XY-YDS-001)",
       "xyce": "stops"
     },
-    "y_planned_type.cir": {
-      "sha256": "b1d8519ff22695e7c1bc7082798db7cb8a0ec76a1d74d5519ae9e4ea14910de3",
+    "y_digital_type.cir": {
+      "sha256": "89e92940f5975fcaa04567b094c1a1d2dfe772d00fc5b8c2d601a6f33883d2f9",
       "line": 4,
       "column": 1,
       "error": "UnsupportedConstruct",
-      "note": "a power-grid type, which X-M7 decides (XY-YDS-001)",
+      "note": "a deprecated digital type: a U line (XY-UNS-001)",
+      "xyce": "runs"
+    },
+    "y_excluded_type.cir": {
+      "sha256": "aeaa2cb4bf0c889661985352fe94baf30b7bae4a38fd410e3f9a1eeba1b9def7",
+      "line": 4,
+      "column": 1,
+      "error": "UnsupportedConstruct",
+      "note": "a power-grid type, out of scope (XY-UNS-001)",
+      "xyce": "runs"
+    },
+    "y_ext_type.cir": {
+      "sha256": "0701f91c87619aad15b0a2cdda06d538b37dedf5d1b2819db71099942e8205e3",
+      "line": 4,
+      "column": 1,
+      "error": "UnsupportedConstruct",
+      "note": "a device another netlist or program simulates; the file it names is not here (XY-UNS-001)",
+      "xyce": "stops"
+    },
+    "y_internal_type.cir": {
+      "sha256": "ba5dc417161d6b8c8d9c0c4543f2d0ef854c371c85921be8ad7a29518170fb41",
+      "line": 7,
+      "column": 1,
+      "error": "ParseError",
+      "note": "YMIL is Xyce's internal name for a K line's inductors (XY-YDS-001)",
+      "xyce": "stops"
+    },
+    "y_pde_type.cir": {
+      "sha256": "85892f6678ad8230f412b9d461b988dc25ace43f43989fead954d5d62ed59e3f",
+      "line": 4,
+      "column": 1,
+      "error": "UnsupportedConstruct",
+      "note": "the TCAD device (XY-UNS-001)",
       "xyce": "runs"
     },
     "y_unknown_type.cir": {

@@ -9,7 +9,10 @@ validated_on:
 - solver: xyce
   version: XyceNF Release 7.10.0
   date: '2026-12-01'
-validation_note: 'Validated on XyceNF Release 7.10.0: a Y line''s type and name fold, with blanks, a tab, a comment or a `+` line between them, and Xyce names the device `Y<type>!<name>` in `.STEP`, F, H, `I()` and accessors, with a path before it; one name under two types and a Y name beside another element''s run, the same type and name twice stops, and Xyce stops on the two in one field, a name that is no word, a missing name, an unknown type, the current of a Y device in an expression or as a control, a Y accessor and `.STEP` of a device alone; it reads the excluded power-grid type YPGBR (XY-UNS-001): discrepancies.md.'
+- solver: xyce
+  version: XyceNF Release 7.10.0
+  date: '2026-12-02'
+validation_note: 'Validated on XyceNF Release 7.10.0: a Y line''s type and name fold, with blanks, a tab, a comment or a `+` line between them, and Xyce names the device `Y<type>!<name>` in `.STEP`, F, H, `I()` and accessors, with a path before it; one name under two types and a Y name beside another element''s run, the same type and name twice stops, and Xyce stops on the two in one field, a name that is no word, a missing name, an unknown type, the current of a Y device in an expression or as a control, a Y accessor and `.STEP` of a device alone; it reads the excluded types (XY-UNS-001) and stops on YMIL and YMIN: discrepancies.md.'
 grammar:
 - y_name
 - y_word
@@ -49,6 +52,7 @@ tests:
 - tests/solver/test_xyce_ydevice_probes.py::test_the_same_type_and_name_twice_is_a_duplicate
 - tests/solver/test_xyce_ydevice_probes.py::test_a_y_line_xyce_stops_on_is_refused
 - tests/solver/test_xyce_ydevice_probes.py::test_an_excluded_type_is_unsupported_and_xyce_reads_it
+- tests/solver/test_xyce_exclusion_probes.py::test_xyces_inductor_names_are_refused_and_stop_xyce
 - tests/solver/test_xyce_ydevice_probes.py::test_a_sweep_of_a_y_parameter_resolves_and_runs
 - tests/solver/test_xyce_ydevice_probes.py::test_the_current_of_a_y_device_warns_and_stops_xyce
 - tests/solver/test_xyce_ydevice_probes.py::test_a_y_accessor_warns_and_stops_xyce

@@ -14,7 +14,8 @@ L, K, D, V and I (their DC and AC parts) and X
 `XY-PLY-001`), the behavioural source B (`XY-BEH-001`) and the switches S and W (`XY-SWV-001`,
 `XY-SWC-001`, `XY-SWG-001`; [decision 0032](../../decisions/0032-xyce-controlled-sources-and-switches.md); validated on XyceNF 7.10.0 by
 `tests/solver/test_xyce_controlled_probes.py` and `tests/solver/test_xyce_switch_probes.py`, X-M5 B6). X-M6 adds the transmission lines T (`XY-TLL-001`, a `LosslessLine`) and O (`XY-LTR-001`, a `LossyLine` with an LTRA model), and the Y devices by their types below ([decision 0033](../../decisions/0033-xyce-lines-and-y-types.md); validated on XyceNF 7.10.0 by
-`tests/solver/test_xyce_line_probes.py` and `tests/solver/test_xyce_ydevice_probes.py`, X-M6 B6). X-M7 adds the digital device U (`XY-DIG-001`, a `DigitalDevice` with a DIG model) and the exclusions below ([decision 0034](../../decisions/0034-xyce-digital-devices-and-exclusions.md)). No letter is `planned`; `excluded` is a Y type that Xyce 7.10 has and the library does not read, and a line of one
+`tests/solver/test_xyce_line_probes.py` and `tests/solver/test_xyce_ydevice_probes.py`, X-M6 B6). X-M7 adds the digital device U (`XY-DIG-001`, a `DigitalDevice` with a DIG model) and the exclusions below ([decision 0034](../../decisions/0034-xyce-digital-devices-and-exclusions.md); validated on XyceNF 7.10.0 by
+`tests/solver/test_xyce_digital_probes.py` and `tests/solver/test_xyce_exclusion_probes.py`, X-M7 B5). No letter is `planned`; `excluded` is a Y type that Xyce 7.10 has and the library does not read, and a line of one
 raises `UnsupportedConstruct` ("out of scope on Xyce"). The Milestone column is the milestone of the [xyce plan](../../design/xyce-plan.md)
 section 8 that adds the letter or type, or that decided its exclusion; Phase is 1 for the X-M1 letters and 2 for the rest, P included. The table is
 checked against [`xyce-devices.json`](../../../src/netlistmod/grammar/xyce-devices.json).
