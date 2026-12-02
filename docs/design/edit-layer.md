@@ -379,6 +379,18 @@ verification and placement. The dialect branches of the operations are tables ke
   changes its type makes another device. A `+` line between the type and the name is inside the
   designator's span, so removals and insertions find the fields across it.
   `tests/edits/test_xyce_line_edits.py` holds their golden diffs and refusals.
+- **Digital U** (X-M7 B4; decision 0034 items 3, 4, 6 and 7): every operation that takes a
+  designator takes Xyce's name, `U<type>!<name>` and `!<N>` when N is written, in any case; the
+  name on the line (`U1`) is an `EditError` with the designators of that scope's U lines that
+  write it. `set_param` and `remove_param` on `IC1`, `IC2` and `IC` are the generic assignment and
+  removal: an `IC=` list is replaced or removed whole (`set_param(…, "IC", "TRUE,FALSE")`), and the
+  reparse checks the closed list, the values and IC2 on a type with one output. `set_model` takes
+  DIG, a wrong type saying that Xyce stops (`_MISMATCH_STOPS`); `set_value` is an `EditError` naming
+  `set_param`; `set_model_param` is unchanged. No operation changes the type, N or the name: the
+  designator carries all three, so a crafted plan that changes one (the case included) is a
+  `TopologyViolation`, or an `EditError` when the line no longer parses, while blanks around `(N)`
+  are no change. The designator's span runs to the type or the `)`, over `+` lines and comments.
+  `tests/edits/test_xyce_digital_edits.py` holds their golden diffs and refusals.
 
 `tests/edits/test_xyce_edits.py` holds the golden diffs and refusals, and
 `tests/solver/test_xyce_edit_results.py` checks that edited netlists still run in Xyce with the

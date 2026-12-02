@@ -528,8 +528,64 @@ def test_the_current_of_a_u_stops_xyce(device: str) -> None:
 
 
 def test_a_u_accessor_is_an_unresolved_parameter() -> None:
-    netlist = _netlist("U1 INV dp 0 a o dm IC1=1\nB1 7 0 V={UINV!1:IC1}\nR7 7 0 1\n")
-    assert DiagnosticCode.UNRESOLVED_PARAM in _codes(netlist)
+    # Decision 0034 item 8 (row 183), also on a name Xyce does not know.
+    for accessor in ("UINV!1:IC1", "U1:IC1"):
+        netlist = _netlist(f"U1 INV dp 0 a o dm\nB1 7 0 V={{{accessor}}}\nR7 7 0 1\n")
+        (finding,) = _findings(netlist)
+        assert finding[:2] == (DiagnosticCode.UNRESOLVED_PARAM, "warning")
+        assert finding[2].startswith(f"`{accessor}` reads a device parameter")
+        assert "it stops on it here" in finding[2]
+
+
+@pytest.mark.parametrize("reader", ["B1 7 0 V={I(U1)}", "F1 7 0 U1 2", "H1 7 0 U1 2"])
+def test_the_name_on_the_line_is_no_device(reader: str) -> None:
+    netlist = _netlist(f"U1 INV dp 0 a o dm\n{reader}\nR7 7 0 1\n")
+    (finding,) = _findings(netlist)
+    assert finding[0] is DiagnosticCode.UNRESOLVED_ELEMENT
+    assert finding[2].startswith("element `U1` is not defined")
+
+
+def test_a_u_is_unique_in_its_scope() -> None:
+    # Item 3: uniqueness per scope, in a body as at the top level.
+    body = ".subckt s d a o\nU1 INV d 0 a o dm\n{more}.ends\nX1 dp a o s\nU1 INV dp 0 a o dm\n"
+    assert _codes(_netlist(body.format(more=""))) == []
+    (finding,) = _findings(_netlist(body.format(more="u1 inv d 0 a o dm\n")))
+    assert finding[0] is DiagnosticCode.DUPLICATE_ELEMENT
+    assert "`uinv!1`" in finding[2]
+
+
+@pytest.mark.parametrize(
+    "directive", [".dc X1:X2:UAND!1!2:IC1 0 1 1", ".step x1:x2:uand!1!2:ic 0 1 1"]
+)
+def test_a_path_to_a_u_passes_through_nested_calls(directive: str) -> None:
+    netlist = _netlist(
+        ".subckt s d a o\nU1 AND(2) d 0 a a o dm\n.ends\n.subckt t d a o\nX2 d a o s\n.ends\n"
+        f"X1 dp a o t\n{directive}\n.tran 1n 2n\n"
+    )
+    (reference,) = [
+        r for r in netlist.references if isinstance(r.owner, StepDirective | DcDirective)
+    ]
+    assert isinstance(reference.target, DigitalDevice)
+    assert reference.target.designator == "UAND!1!2"
+    assert not [c for c in _codes(netlist) if c.name.startswith("UNRESOLVED")]
+
+
+def test_the_topology_of_a_u() -> None:
+    netlist = _netlist("U1 DFF dp 0 a b c d q r dm IC1={V(x)} IC=1,{I(V9)}\nV9 x 0 1\n")
+    topology = netlist.topology
+    device = netlist.element("UDFF!1")
+    for net in ("dp", "0", "a", "r"):
+        assert device in topology.elements_on_net(net)
+    reads = topology.expression_reads("udff!1")
+    assert [(read.kind, read.name) for read in reads] == [("node", "x"), ("source", "V9")]
+    nodes = ("dp", "0", "a", "b", "c", "d", "q", "r")
+    entry = ("element", (), "UDFF!1", "DigitalDevice", nodes)
+    assert entry in topology.signature().entries
+    hint = "not the name on its line: `UDFF!1`"
+    for ask in (topology.connections, topology.expression_reads):
+        with pytest.raises(KeyError) as missing:
+            ask("U1")
+        assert str(missing.value.args[0]).endswith(hint)
 
 
 @pytest.mark.parametrize("value", ["0", "3", "7"])

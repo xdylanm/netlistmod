@@ -54,6 +54,7 @@ from netlistmod.model.nodes import (
     Component,
     ControlledSource,
     CurrentSwitch,
+    DigitalDevice,
     Diode,
     ExpressionSwitch,
     FraProbe,
@@ -107,7 +108,7 @@ def set_value(
 
     On xyce T, O and the five Y devices have no value slot (decision 0033 item 13): YLIN, like
     O, keeps its values in its model (use ``set_model_param``); T, YTRANSLINE, YDELAY, YACC and
-    YMEMRISTOR take ``set_param``."""
+    YMEMRISTOR take ``set_param``, and so does a digital U (decision 0034 item 7)."""
     element = _element(netlist, designator, scope, in_definition)
     reason = reason or f"set_value {designator}"
     if isinstance(element, _TWO_TERMINAL):
@@ -156,7 +157,8 @@ def set_value(
         | FrequencyAnalyzer
         | IdealDelay
         | AcceleratedMass
-        | Memristor,
+        | Memristor
+        | DigitalDevice,
     ):
         raise EditError(
             f"`{designator}` is {_a_kind(element)} and has no value slot; use set_param to set "
@@ -206,7 +208,11 @@ def set_param(
     values (decision 0033 items 7 and 8): YTRANSLINE ``LEN`` and ``LUMPS``, YDELAY ``TD``,
     ``EXTRAPOLATION``, ``BPENABLED`` and ``LINEARINTERP`` (a logical value is ``TRUE``,
     ``FALSE``, a number or an expression), YACC ``V0`` and ``X0``, YMEMRISTOR ``IVRELATION`` and
-    ``XO``. YLIN, like O, takes none: its values are in its LIN model (use ``set_model_param``)."""
+    ``XO``. YLIN, like O, takes none: its values are in its LIN model (use ``set_model_param``).
+    A digital U takes ``IC1``, ``IC2`` and ``IC`` (decision 0034 items 4 and 7): ``TRUE``,
+    ``FALSE``, a number or an expression, or on ``IC`` of a type with two outputs two of them with
+    a comma (``"TRUE,FALSE"``), which replace its value whole; its type and ``(N)`` are not
+    parameters."""
     element = _element(netlist, designator, scope, in_definition)
     reason = f"set_param {designator} {name}"
     found_fold = netlist.scope(scope).fold
@@ -268,8 +274,12 @@ def set_param(
         )
     if isinstance(element, FrequencyAnalyzer):
         return _analyzer_param(netlist, element, name, value, reason, found_fold)
-    if isinstance(element, OsdiDevice | SpecialFunction | IdealDelay | AcceleratedMass | Memristor):
-        # The xyce Y devices' closed lists and values are the grammar's (decision 0033 item 13).
+    if isinstance(
+        element,
+        OsdiDevice | SpecialFunction | IdealDelay | AcceleratedMass | Memristor | DigitalDevice,
+    ):
+        # The closed lists and values of the xyce Y devices and U are the grammar's (decision 0033
+        # item 13; decision 0034 item 7).
         return _assign(element.params, element, name, value, reason, folded=found_fold)
     if isinstance(element, TransmissionLine):
         if isinstance(element, LosslessLine) and folded in _IMPEDANCE:
@@ -505,7 +515,8 @@ def set_model(
     round 1; decision 0019: O takes LTRA, U URC, Y TXL and P CPL; decision 0020: A and N take any
     type that is not built in; decision 0033: on xyce O takes LTRA, YTRANSLINE TRANSLINE, YLIN LIN
     and YMEMRISTOR MEMRISTOR, and a wrong type says that Xyce stops; YDELAY and YACC take no
-    model). The switch types are the dialect's: on ngspice and LTspice S takes
+    model; decision 0034: a digital U takes DIG, and a wrong type says the same). The switch types
+    are the dialect's: on ngspice and LTspice S takes
     an SW model and W a CSW model (decisions 0014 and 0015); on xyce every form of S and W takes
     VSWITCH, ISWITCH or SWITCH (decision 0032 item 9). On
     xyce the model of an R, C or L goes right after the nodes, also beside a value written ``R=``,
@@ -537,6 +548,7 @@ def set_model(
             OsdiDevice,
             LinearDevice,
             Memristor,
+            DigitalDevice,
         ),
     ):
         raise EditError(f"`{designator}` is {_a_kind(element)} line and has no model")

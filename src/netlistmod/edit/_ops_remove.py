@@ -41,6 +41,7 @@ from netlistmod.model.nodes import (
     Component,
     ControlledSource,
     CurrentSource,
+    DigitalDevice,
     Diode,
     FrequencyAnalyzer,
     IdealDelay,
@@ -81,7 +82,7 @@ def remove_param(
     On xyce (decision 0033 item 13) the Y devices' parameters are removed as any other; the
     reparse refuses removing a required one (YTRANSLINE's ``LEN=``, YDELAY's ``TD=``, a T's
     ``Z0=`` and length). YLIN, like O, takes no parameter on its line (use
-    ``remove_model_param``)."""
+    ``remove_model_param``). A digital U's ``IC=`` list goes whole (decision 0034 item 7)."""
     element = _element(netlist, designator, scope, in_definition)
     reason = f"remove_param {designator} {name}"
     fold = netlist.scope(scope).fold
@@ -119,6 +120,7 @@ def remove_param(
         IdealDelay,
         AcceleratedMass,
         Memristor,
+        DigitalDevice,
     )
     if not isinstance(element, takes):
         raise EditError(f"`{designator}` is {_a_kind(element)} line and takes no parameters")

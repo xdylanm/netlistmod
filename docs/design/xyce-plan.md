@@ -156,7 +156,7 @@ X-M0 keyed every dialect branch that an xyce load reaches ([decision 0026](../de
 - **X-M4 (transistors):** the positional area of Q (`edit/_ops_elements.py:234`).
 - **X-M5 (controlled and behavioural sources):** `model/_rules_controlled.py:70`, `:171` and `:185`; `model/_rules_nonlinear.py:46` and `:206`; `edit/_ops_nonlinear.py:23`, `:98`, `:105` and `:185`; `document/diagnostics.py:325` `_CONTROL_RUNS`.
 - **X-M6 (lines):** `model/_rules_lines.py:85` and `:135` (done in X-M6 B2: the table `_T_UNLISTED` and the per-dialect length messages, at `:86` and `:136`); `:174`, now `:175` (U's `l=`), is unreachable on xyce and moves to X-M7 (decision 0033 item 15).
-- **X-M7 (U):** `model/_rules_lines.py:175` (U's `l=`; from X-M6).
+- **X-M7 (U):** `model/_rules_lines.py:175` (U's `l=`; from X-M6), now in `rc_line` at `:270–274`: not reached, since `xyce.lark` has no `rc_line` or `u_word` rule (decision 0034 item 7).
 
 ### 8.2 Held until X-M8
 
