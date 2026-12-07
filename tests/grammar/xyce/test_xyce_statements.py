@@ -116,6 +116,22 @@ def test_a_reserved_word_is_rejected_as_a_default(word: str) -> None:
         assert (error.line, error.column) == (2, header.index(word) + 1)
 
 
+@pytest.mark.parametrize("word", ["true", "FALSE", "True"])
+def test_a_logical_constant_is_rejected_as_a_default(word: str) -> None:
+    # scoping.md S14: Xyce stops on it ("contains illegal character(s)"), found by probe.
+    for header in (f".subckt s a params: {word}=1", f".subckt s a {word} = {{1}}"):
+        error = _error(f"{header}\n.ends\n")
+        assert (error.line, error.column) == (2, header.index(word) + 1)
+        assert error.reason == (
+            f"`{word}` is Xyce's logical constant (TRUE is 1, FALSE is 0) and cannot be defined "
+            "as a subcircuit parameter; Xyce stops on it"
+        )
+    # A port may have the name, and a longer default name is an ordinary one.
+    (definition,) = _items(f".subckt s {word} params: {word}x=1\n.ends\n")
+    assert [port.name for port in definition.ports] == [word]
+    assert [param.name for param in definition.params] == [f"{word}x"]
+
+
 @pytest.mark.parametrize("name", ["1x", "a$b", "x#"])
 def test_a_default_takes_a_parameter_name(name: str) -> None:
     # Xyce stops on `1x=1` ("contains illegal character(s)"); a default's name is a parameter

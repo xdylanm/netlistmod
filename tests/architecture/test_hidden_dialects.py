@@ -154,6 +154,7 @@ def test_xyce_has_its_own_formula_grammar() -> None:
     from netlistmod.grammar.formula import (
         build_formula_parser,
         builtin_functions,
+        constant_words,
         parse_formula,
         reserved_words,
     )
@@ -161,6 +162,9 @@ def test_xyce_has_its_own_formula_grammar() -> None:
     assert build_formula_parser(_XYCE) is not build_formula_parser(Dialect.NGSPICE)
     assert "freq" in reserved_words(_XYCE)
     assert "sin" in builtin_functions(_XYCE)
+    # The logical constants are xyce's alone (R1-F1; xyce scoping.md S14).
+    assert constant_words(_XYCE) == {"true", "false"}
+    assert constant_words(Dialect.NGSPICE) == constant_words(Dialect.LTSPICE) == frozenset()
     assert parse_formula("x1:a+1", Dialect.LTSPICE) is None
     assert [token.text for token in parse_formula("x1:a+1", _XYCE) or ()] == ["x1:a"]
     with pytest.raises(ValueError, match="No built-in functions are listed for ngspice"):

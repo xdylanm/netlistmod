@@ -269,8 +269,9 @@ notes:
   parse), in `docs/usage/elements.md` too; the designator form `U<type>!<name>[!<N>]`
   (`"UINV!1"`, `"UAND!1!2"`, as written, one span from the name to the type or the `)`) for the
   usage docs, with `"U1"` a `KeyError` or `EditError` that names the form; the status `excluded` of
-  `xyce-devices.json` and `UnsupportedConstruct` with "out of scope on Xyce" and a hint on the 58
-  excluded Y types (X-M7 B3). The docs and docstrings that say "two constructs" or "v1"
+  `xyce-devices.json` (already in section 6.7's status list, from X-M7 R1) and
+  `UnsupportedConstruct` with "out of scope on Xyce" and a hint on the 58 excluded Y types (X-M7
+  B3). The docs and docstrings that say "two constructs" or "v1"
   absolutely: `README.md` ("Two constructs are out of scope for v1", and "A construct outside
   v1"), `docs/architecture.md` (section 6.7's `.machine` and phasing paragraphs, and the error
   tree), `docs/usage/errors.md` (the `UnsupportedConstruct` entry), `docs/usage/elements.md` (the

@@ -46,6 +46,14 @@
       "note": "only a `;` comment may follow `.END` on its line",
       "xyce": "runs"
     },
+    "excluded_type_in_structure.cir": {
+      "sha256": "99212daeda47500186d9880a0ebc777f14eb85e7c85d5b97cdfef7290e88573c",
+      "line": 4,
+      "column": 1,
+      "error": "UnsupportedConstruct",
+      "note": "YINV, a deprecated digital type, is excluded: the library does not read it (xyce-devices.json; decision 0034 item 9)",
+      "xyce": "runs"
+    },
     "expression_device_unit.cir": {
       "sha256": "81668d77ea5bc132d703da64fe882621b6b58e22842e09f51609e7fdc8cfe9ee",
       "line": 2,
@@ -140,14 +148,6 @@
       "column": 1,
       "error": "ParseError",
       "note": "only blank lines may follow `.END`",
-      "xyce": "runs"
-    },
-    "unsupported_letter.cir": {
-      "sha256": "99212daeda47500186d9880a0ebc777f14eb85e7c85d5b97cdfef7290e88573c",
-      "line": 4,
-      "column": 1,
-      "error": "UnsupportedConstruct",
-      "note": "YINV is a deprecated digital type the library does not read (xyce-devices.json)",
       "xyce": "runs"
     }
   }

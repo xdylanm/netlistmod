@@ -174,8 +174,10 @@ def test_gaps_around_the_count_run(solver: Solver, tmp_path: Path, line: str) ->
         ("U1 AND(0) dp 0 o dm", "a gate with no input", HIGH),
         ("U1 AND(-0) dp 0 o dm", "a gate with no input", HIGH),
         ("U1 OR(0) dp 0 o dm", "a gate with no input", LOW),
-        # Point 5: no blank after `)` (the row `refuses/runs`, `manual`).
-        ("U1 AND(2)dp 0 h h o dm", "reading `dp` as the power node", HIGH),
+        # Point 5: no blank after `)` (the row `refuses/runs`, `manual`): Xyce reads the field as
+        # the power node, `{dp}` as one of the odd name `{DP}` that nothing drives (R1).
+        ("U1 AND(2)dp 0 h h o dm", "reads `dp` as the power node", HIGH),
+        ("U1 AND(2){dp} 0 h h o dm", "under an odd name that no other line names", LOW),
         # A wrong (N) on a fixed type (point 6, the row `refuses/ignores`, `manual`).
         ("U1 INV(2) dp 0 l o dm", "Xyce ignores it", HIGH),
         ("U1 INV(0) dp 0 l o dm", "Xyce ignores it", HIGH),
@@ -218,6 +220,7 @@ def test_a_count_the_library_refuses_runs(
         "U1 AND('2') dp 0 h h o dm",
         "U1 AND(2,1) dp 0 h h o dm",
         "U1 AND(2)(2) dp 0 h h o dm",
+        "U1 AND(2)dp h h o dm",
         "U1 AND(2 dp 0 h h o dm",
         "U1 AND(0) dp 0 h h o dm",
         "U1 AND(3) dp 0 h h o dm",
@@ -467,13 +470,13 @@ def test_a_true_ic_sets_the_output(solver: Solver, tmp_path: Path, name: str, va
 
 
 @pytest.mark.parametrize("params", ["IC1={TRUE}", "IC1='TRUE'", "IC={TRUE}", "IC='TRUE'"])
-def test_a_logical_word_in_an_expression_runs_with_a_finding(
+def test_a_logical_word_in_an_expression_runs_without_a_finding(
     solver: Solver, tmp_path: Path, params: str
 ) -> None:
-    """Xyce reads `TRUE` in an expression as 1; the library reads a parameter's name there."""
+    """Xyce reads `TRUE` in an expression as the constant 1, and so does the library (R1-F1;
+    scoping.md S14)."""
     text = _text(f"{_INV} {params}")
-    (finding,) = _netlist(text).diagnostics
-    assert finding.code is DiagnosticCode.UNRESOLVED_PARAM
+    _reads(text)
     assert _o_and_q(solver, tmp_path, text) == _near(HIGH, LOW)
 
 

@@ -258,8 +258,8 @@ _RUNS_INTEGER = "but the manual takes an integer literal"
         ("U1 INV(x) dp 0 a o dm", 8, "`INV(x)`", "Xyce stops on it"),
         ("U1 INV() dp 0 a o dm", 7, "`INV()`", "Xyce stops on an empty `()`"),
         # No blank after `)` (point 5).
-        ("U1 AND(2)dp 0 a b o dm", 10, "`dp` right after `)`", "reading `dp` as the power node"),
-        ("U1 AND(2){dp} 0 a b o dm", 10, "`{dp}` right after `)`", "that no other line names"),
+        ("U1 AND(2)dp 0 a b o dm", 10, "`dp` right after `)`", "the node count is then wrong"),
+        ("U1 AND(2){dp} 0 a b o dm", 10, "`{dp}` right after `)`", "the node count is then wrong"),
         ("U1 AND(2)(2) dp 0 a b o dm", 10, "`(2)` right after `)`", "Xyce stops on it"),
         ("U1 AND(2)=dp 0 a b o dm", 10, "`=dp` right after `)`", "Xyce stops on it"),
         # The names by place (points 7 and 10).
@@ -289,6 +289,7 @@ _RUNS_INTEGER = "but the manual takes an integer literal"
         (f"{_DFF} IC1=1 {{2}}", 35, "`{2}` after `IC1=`", "stops on a positional value"),
         (f"{_DFF} IC1=1 ic1=0", 35, "`ic1=` is written twice on this line", "write it once"),
         (f"{_DFF} IC1=T", 33, "`T` for `IC1=`: Xyce stops on `T` and `F`", "or `1` or `0`"),
+        (f"{_DFF} IC2=f", 33, "`f` for `IC2=`: Xyce stops on `T` and `F`", "or `1` or `0`"),
         (f"{_DFF} IC1=p", 33, "`p` for `IC1=`: a logical value", "or `1` or `0`"),
         (f"{_DFF} IC=p", 32, "`p` for `IC=`: a logical value", "or `1` or `0`"),
         (f"{_DFF} IC=TRUE,T", 37, "`T` for `IC=`", "(Xyce reference manual Table 2-157 p776)"),
@@ -337,12 +338,34 @@ def test_a_refused_form_names_the_rule(line: str, column: int, start: str, end: 
         ("U1 XNOR dp 0 a b o dm", "Xyce's name is `NXOR`"),
         ("U1 AND3 dp 0 a b c o dm", "write `AND(3)`"),
         ("U1 nand2 dp 0 a b o dm", "write `NAND(2)`"),
+        # A suffix that `(N)` would refuse suggests no count (R1).
+        ("U1 AND1 dp 0 a o dm", "write `AND(N)`, where N is the number of its inputs"),
+        ("U1 OR0 dp 0 o dm", "write `OR(N)`, where N is the number of its inputs"),
+        ("U1 NOR02 dp 0 a b o dm", "write `NOR(N)`, where N is the number of its inputs"),
+        ("U1 AND01 dp 0 a o dm", "write `AND(N)`, where N is the number of its inputs"),
         ("U1 a b 0 dm l=1u", "not ngspice's RC line (URC) or a PSpice digital primitive"),
         ("U1 DLYLINE dp 0 a o dm", "not ngspice's RC line (URC) or a PSpice digital primitive"),
     ],
 )
 def test_a_type_xyce_does_not_have_gets_a_hint(line: str, hint: str) -> None:
     assert hint in _error(line).reason
+
+
+@pytest.mark.parametrize("word", ["AND1", "AND0", "AND01", "AND02"])
+def test_a_count_suffix_that_n_refuses_is_not_suggested(word: str) -> None:
+    # R1: `AND(1)`, `AND(0)` and `AND(02)` are refused, so the hint does not write them.
+    reason = _error(f"U1 {word} dp 0 a b o dm").reason
+    assert f"`AND({word[3:]})`" not in reason
+    assert "write `AND(N)`" in reason
+
+
+def test_t_for_ic1_names_the_table_and_its_text() -> None:
+    # R1: Table 2-157 writes T/F, while the text above it asks for TRUE and FALSE.
+    assert _error(f"{_DFF} IC1=T").reason == (
+        "`T` for `IC1=`: Xyce stops on `T` and `F`, which Xyce reference manual Table 2-157 p776 "
+        "lists, though the text above it asks for TRUE and FALSE; write `TRUE` or `FALSE`, or "
+        "`1` or `0`"
+    )
 
 
 @pytest.mark.parametrize(

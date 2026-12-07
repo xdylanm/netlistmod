@@ -556,17 +556,22 @@ _param_end: NL | eol | blank_tail
 _param_value: EXPR_NUMBER | BRACE_FORMULA | QUOTE_FORMULA | BARE_FORMULA
 param_def: SEP PARAM_NAME EQ _param_value
          | SEP RESERVED_NAME EQ _param_value          -> reserved_def
+         | SEP CONSTANT_NAME EQ _param_value          -> constant_def
          | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) param_def
 param_next: CSEP PARAM_NAME EQ _param_value
           | CSEP RESERVED_NAME EQ _param_value        -> reserved_def
+          | CSEP CONSTANT_NAME EQ _param_value        -> constant_def
           | CSEP param_def
           | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) param_next
 
 // Parameter names (decision 0027 item 9; point 27): a letter or `_`, then letters, digits, `_` and
-// `.`. The reserved words ([xyce-ref] §2.1.26 p121, §2.1.10 p42) end where a name would.
+// `.`. The reserved words ([xyce-ref] §2.1.26 p121, §2.1.10 p42) end where a name would, and so
+// do the logical constants TRUE and FALSE, found by probe (scoping.md S14; decision 0034 item
+// 17): Xyce stops on a parameter of either name, but runs a function or an argument of one.
 // spec: XY-PRM-001
 PARAM_NAME.2: /[A-Za-z_][A-Za-z0-9_.]*/
 RESERVED_NAME.3: /(?:time|freq|hertz|vt|temp|temper|gmin|pi|exp)(?![A-Za-z0-9_.(])/i
+CONSTANT_NAME.3: /(?:true|false)(?![A-Za-z0-9_.(])/i
 
 // .GLOBAL_PARAM: as .PARAM, top level only, without functions (the transformer refuses one;
 // [xyce-ref] §2.1.12 p45).
@@ -605,8 +610,9 @@ BUILTIN_OPEN.4: /(?:abs|ceil|ddt|ddx|floor|fmod|if|int|limit|m|min|max|nint|pwr|
 // refuses them at their keyword (not_in_subckt). `.ENDS` may name a subcircuit, which Xyce does not
 // check (the document layer reports a mismatch). A default's name is a parameter name
 // (XY-PRM-001's class) whose lookahead finds the `=`, so a port is never read as one; a reserved
-// word there is recognised only to be refused (RESERVED_DEFAULT), and a name outside the class
-// (`1x=1`) is a syntax error, since Xyce stops on both (scoping.md S7).
+// word or a logical constant there is recognised only to be refused (RESERVED_DEFAULT,
+// CONSTANT_DEFAULT), and a name outside the class (`1x=1`) is a syntax error, since Xyce stops on
+// them (scoping.md S7 and S14).
 // spec: XY-SBD-001
 subckt_def: subckt_header subckt_item* ends_line
 subckt_header: SUBCKT_KW x_name subckt_port+ params_marker? subckt_param* (NL | eol)
@@ -614,6 +620,7 @@ subckt_port: SEP (WORD | ZERO_PORT)
            | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) subckt_port
 subckt_param: SEP DEFAULT_NAME EQ (NUMBER | BRACE_FORMULA | QUOTE_FORMULA)
             | SEP RESERVED_DEFAULT EQ (NUMBER | BRACE_FORMULA | QUOTE_FORMULA) -> reserved_default
+            | SEP CONSTANT_DEFAULT EQ (NUMBER | BRACE_FORMULA | QUOTE_FORMULA) -> constant_default
             | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) subckt_param
 ?subckt_item: lead
             | body_statement
@@ -639,6 +646,7 @@ PARAMS_KW.3: "params:"i
 // spec: XY-SBD-001
 DEFAULT_NAME.3: /[A-Za-z_][A-Za-z0-9_.]*(?=[ \t]*=)/
 RESERVED_DEFAULT.4: /(?:time|freq|hertz|vt|temp|temper|gmin|pi|exp)(?=[ \t]*=)/i
+CONSTANT_DEFAULT.4: /(?:true|false)(?=[ \t]*=)/i
 
 // .MODEL name type, then name=value parameters, without or within one pair of parentheses, with
 // no comma ([xyce-ref] §2.1.21 p89; decision 0027 item 7). A value is a number of the device
@@ -717,10 +725,13 @@ node: SEP NODE_WORD
 // An instance parameter name=value: the name is one token whose lookahead finds the `=`, above
 // WORD and NODE_WORD, so a name written before `=` is never a model or a node. Its value is a
 // number of the device reader, an expression in braces or quotes, or a bare expression without
-// blanks (decision X-D5). X takes any name, since its parameters are the subcircuit's; R, C, L
-// and D take only their letter's closed list below, where INST_KEY is a name outside the list.
+// blanks (decision X-D5). X, the only user, takes any name, since its parameters are the
+// subcircuit's, but a logical constant (CONSTANT_DEFAULT, of `.SUBCKT`'s defaults) is recognised
+// only to be refused, as Xyce stops on it (scoping.md S14; decision 0034 item 17); R, C, L and D
+// take only their letter's closed list below, where INST_KEY is a name outside the list.
 // spec: XY-ELM-001
 inst_param: SEP INST_KEY EQ _inst_value
+          | SEP CONSTANT_DEFAULT EQ _inst_value       -> constant_inst_param
           | (SEP | TRAILING_COMMENT | INDENTED_TRAILING) inst_param
 _inst_value: NUMBER | BRACE_FORMULA | QUOTE_FORMULA | BARE_FORMULA
 INST_KEY.3: /[A-Za-z_]/ _XY_CHAR* /(?=[ \t]*=)/

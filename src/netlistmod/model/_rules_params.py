@@ -22,6 +22,17 @@ from netlistmod.model.values import Formula, FunctionDefinition, Identifier, Par
 from netlistmod.source import Span
 
 _RESERVED = "time, freq, hertz, vt, temp, temper, gmin, pi and exp"
+
+
+def constant_refusal(name: object, role: str) -> str:
+    """The refusal of a logical constant as the name of a parameter or a subcircuit parameter
+    (scoping.md S14; decision 0034 item 17)."""
+    return (
+        f"`{name}` is Xyce's logical constant (TRUE is 1, FALSE is 0) and cannot be defined as "
+        f"{role}; Xyce stops on it"
+    )
+
+
 _BLANK_IN_VALUE = (
     "a blank inside a bare `.PARAM` value: the library reads a bare value only without blanks; "
     "write the expression in braces, `{1 + 2}`. Xyce deletes the blanks, which may join two "
@@ -51,6 +62,11 @@ class ParamRules(StatementsRules):
             f"`{name}` is a reserved word ({_RESERVED}) and cannot be defined as a parameter "
             "(Xyce reference manual §2.1.26 p121)",
         )
+
+    def constant_def(self, children: list[Any]) -> NoReturn:
+        # `.PARAM` and `.GLOBAL_PARAM` (scoping.md S14; decision 0034 item 17).
+        name = _field_token(children)
+        raise self._parse_error(name, constant_refusal(name, "a parameter"))
 
     def blank_tail(self, children: list[Any]) -> NoReturn:
         raise self._parse_error(children[0], _BLANK_IN_VALUE)

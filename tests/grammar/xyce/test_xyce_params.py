@@ -21,7 +21,12 @@ from netlistmod import (
     parse,
 )
 from netlistmod.dialects import _XYCE
-from netlistmod.grammar.formula import builtin_functions, parse_formula, reserved_words
+from netlistmod.grammar.formula import (
+    builtin_functions,
+    constant_words,
+    parse_formula,
+    reserved_words,
+)
 from netlistmod.model.nodes import FuncStatement, GlobalParamStatement
 from netlistmod.model.values import FunctionDefinition
 
@@ -148,6 +153,30 @@ def test_a_reserved_word_is_rejected_as_a_parameter(word: str) -> None:
             _parse(f"t\n{line}\n.END\n")
     # A longer name is an ordinary one.
     assert _values(f".param {word}x=1") == [(f"{word}x", "NumericValue", "")]
+
+
+@pytest.mark.parametrize("word", ["true", "false", "TRUE", "False"])
+def test_a_logical_constant_is_rejected_as_a_parameter(word: str) -> None:
+    # scoping.md S14: Xyce stops on each ("Illegal parameter name"), found by probe.
+    for line in (f".param {word}=1", f".param a=1, {word}={{2}}", f".global_param {word}=1"):
+        with pytest.raises(ParseError) as raised:
+            _parse(f"t\n{line}\n.END\n")
+        error = raised.value
+        assert (error.line, error.column) == (2, line.index(word) + 1)
+        assert error.reason == (
+            f"`{word}` is Xyce's logical constant (TRUE is 1, FALSE is 0) and cannot be defined "
+            "as a parameter; Xyce stops on it"
+        )
+    # A longer name is an ordinary one, and so is a function or an argument of that name.
+    assert _values(f".param {word}x=1 {word}.y=2 {word}_=3") == [
+        (f"{word}x", "NumericValue", ""),
+        (f"{word}.y", "NumericValue", ""),
+        (f"{word}_", "NumericValue", ""),
+    ]
+    (function,) = _statement(f".param {word}({word})={{{word}*3}}").functions
+    assert (function.name, [arg.name for arg in function.args]) == (word, [word])
+    function = _statement(f".func {word}(a,{word}) {{a+{word}}}").function
+    assert (function.name, [arg.name for arg in function.args]) == (word, ["a", word])
 
 
 def test_param_function_assignments() -> None:
@@ -304,6 +333,15 @@ def test_the_formula_grammar_reads_names_numbers_calls_and_accessors() -> None:
         ("reserved", word)
         for word in ["pi", "exp", "temp", "time", "freq", "vt", "gmin", "hertz", "temper"]
     ]
+    # The logical constants (scoping.md S14) are bare words of the scan too, not reserved words.
+    assert _tokens("TRUE+false*True") == [
+        ("reserved", "TRUE"),
+        ("reserved", "false"),
+        ("reserved", "True"),
+    ]
+    assert _tokens("truex+true(1)") == [("parameter", "truex"), ("function", "true")]
+    assert constant_words(_XYCE) == {"true", "false"}
+    assert not constant_words(_XYCE) & reserved_words(_XYCE)
 
 
 @pytest.mark.parametrize("text", ["a?b:c", "1kohm", "1kk", "a[1]", "1e"])

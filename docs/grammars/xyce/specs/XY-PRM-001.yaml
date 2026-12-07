@@ -17,6 +17,7 @@ grammar:
 - param_next
 - PARAM_NAME
 - RESERVED_NAME
+- CONSTANT_NAME
 core_rules:
 - PARAM_KW
 - CSEP
@@ -27,6 +28,7 @@ tests:
 - tests/grammar/xyce/test_xyce_params.py::test_parameter_names
 - tests/grammar/xyce/test_xyce_params.py::test_a_name_outside_the_parameter_rule_is_rejected
 - tests/grammar/xyce/test_xyce_params.py::test_a_reserved_word_is_rejected_as_a_parameter
+- tests/grammar/xyce/test_xyce_params.py::test_a_logical_constant_is_rejected_as_a_parameter
 - tests/grammar/xyce/test_xyce_params.py::test_param_function_assignments
 - tests/grammar/xyce/test_xyce_params.py::test_param_function_forms
 - tests/grammar/xyce/test_xyce_params.py::test_a_param_function_needs_its_equals_and_a_delimited_body
@@ -36,5 +38,7 @@ tests:
 - tests/solver/test_xyce_param_probes.py::test_xyce_stops_on
 - tests/solver/test_xyce_param_probes.py::test_a_reserved_word_parameter_stops_xyce
 - tests/solver/test_xyce_param_probes.py::test_some_reserved_words_are_ignored
-validation_note: 'Validated on XyceNF Release 7.10.0: every form the library reads gives the expected value. Xyce also takes `f (x)`, ignores four of the reserved words as a name and deletes blanks in a bare value, all refused here (discrepancies.md).'
-notes: '`ParamStatement`, as on ngspice, with `functions` for its function assignments (`FunctionDefinition`; decision 0027 item 9). Assignments are separated by blanks or commas (a comma may stand before a `+` line, not first nor twice); blanks may stand around `=`. A value is EXPR_NUMBER, a braced or quoted expression or a bare one (XY-VAL-001); no strings. A function assignment is `name(args)={body}` or with quotes, the `=` required, no blank before the `(` (discrepancies.md). A parameter name is a letter or `_`, then letters, digits, `_` and `.`, which the manual does not mention (observed); a function name may also hold `#`, `@` and the backtick. A reserved word (time, freq, hertz, vt, temp, temper, gmin, pi, exp) is refused as a name; a built-in function name is refused as a function''s (XY-FUN-001).'
+- tests/solver/test_xyce_param_probes.py::test_defining_a_logical_constant_stops_xyce
+- tests/edits/test_xyce_edits.py::test_refused
+validation_note: 'Validated on XyceNF Release 7.10.0: every form the library reads gives the expected value. Xyce also takes `f (x)`, ignores four of the reserved words as a name and deletes blanks in a bare value, all refused here (discrepancies.md). R1-F1: Xyce stops on a parameter named `true` or `false`, in any case, which the library refuses.'
+notes: '`ParamStatement`, as on ngspice, with `functions` for its function assignments (`FunctionDefinition`; decision 0027 item 9). Assignments are separated by blanks or commas (a comma may stand before a `+` line, not first nor twice); blanks may stand around `=`. A value is EXPR_NUMBER, a braced or quoted expression or a bare one (XY-VAL-001); no strings. A function assignment is `name(args)={body}` or with quotes, the `=` required, no blank before the `(` (discrepancies.md). A parameter name is a letter or `_`, then letters, digits, `_` and `.`, which the manual does not mention (observed); a function name may also hold `#`, `@` and the backtick. A reserved word (time, freq, hertz, vt, temp, temper, gmin, pi, exp) is refused as a name; a built-in function name is refused as a function''s (XY-FUN-001). The logical constants `true` and `false`, in any case (CONSTANT_NAME, found by probe; scoping.md S14, decision 0034 item 17), are refused as a parameter''s name, since Xyce stops on one; a function or an argument of the name is allowed, as Xyce runs both.'

@@ -196,7 +196,16 @@ class DigitalRules(ElementsRules):
         hint = _TYPE_HINTS.get(folded)
         stem = folded.rstrip("0123456789")
         if hint is None and stem in _COUNTED and stem != folded:
-            hint = f"write `{stem.upper()}({folded[len(stem) :]})`"
+            # `AND2` suggests `AND(2)`; a suffix that `(N)` would refuse (`AND1`, `AND0`, `AND02`)
+            # suggests no count.
+            digits = folded[len(stem) :]
+            if digits == str(int(digits)) and int(digits) >= 2:
+                hint = f"write `{stem.upper()}({digits})`"
+            else:
+                hint = (
+                    f"write `{stem.upper()}(N)`, where N is the number of its inputs, an integer "
+                    "literal of at least 2"
+                )
         if hint is None:
             hint = (
                 "an Xyce U is a behavioral digital device, not ngspice's RC line (URC) or a PSpice "
@@ -312,12 +321,19 @@ class DigitalRules(ElementsRules):
 
     def _dig_glued(self, token: Token) -> NoReturn:
         text = _first_word(str(token))
+        # How Xyce reads it, without promising a run: it stops where the node count is then wrong.
         if text[0] in "\"'{":
-            why = "Xyce runs it, reading an odd node name that no other line names"
+            why = (
+                "Xyce reads it as the power node, under an odd name that no other line names, and "
+                "stops where the node count is then wrong"
+            )
         elif text[0] in "(),:=":
             why = "Xyce stops on it"
         else:
-            why = f"Xyce runs it, reading `{text}` as the power node"
+            why = (
+                f"Xyce reads `{text}` as the power node, and stops where the node count is then "
+                "wrong"
+            )
         raise self._parse_error(
             token, f"`{text}` right after `)`: a blank follows `(N)` ({_FORM}); {why}"
         )
@@ -530,6 +546,12 @@ class DigitalRules(ElementsRules):
                 f"`{word}` for `{name}=`: write `TRUE` or `FALSE`, or `1` or `0`; Xyce stops on it "
                 f"unless a `.PARAM` has that name (write `{{{word}}}` for one), although its "
                 f"manual writes the logical values as T/F ({_TABLE})",
+            )
+        if word.lower() in ("t", "f"):
+            raise self._parse_error(
+                token,
+                f"`{word}` for `{name}=`: Xyce stops on `T` and `F`, which {_TABLE} lists, though "
+                "the text above it asks for TRUE and FALSE; write `TRUE` or `FALSE`, or `1` or `0`",
             )
         raise self._parse_error(
             token, logical_refusal(word, str(name), table.reference, reads_names=is_list)

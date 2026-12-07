@@ -1,5 +1,5 @@
 """XyceNF 7.10 probes of the excluded Y types (X-M7 B5; decision 0034 items 9 to 12; xm7-tasks 5.1
-points 36 to 48; X-M7 B3; XY-UNS-001).
+points 60 to 80; X-M7 B3; XY-UNS-001).
 
 The library refuses each type with ``UnsupportedConstruct``, whose message says what to write
 instead; a probe shows that Xyce runs the line (or stops on it), and, for the types with a hint,
@@ -66,7 +66,7 @@ def _same(solver: Solver, folder: Path, one: str, other: str, *nodes: str) -> li
     return first
 
 
-# --- the deprecated digital devices (points 36 and 37) ------------------------------------------
+# --- the deprecated digital devices (points 60 to 62) -------------------------------------------
 
 _DM = (
     ".model dm DIG(CLO=1e-14 CHI=1e-14 S0RLO=5 S0RHI=1e6 S0TSW=1e-10 S0VLO=-1 S0VHI=1.2 S1RLO=1e6"
@@ -110,7 +110,7 @@ def test_a_y_digital_type_is_excluded_and_equals_its_u_line(
     assert any("deprecated" in warning.message for warning in warnings)
 
 
-# --- the power-grid devices (point 38) ----------------------------------------------------------
+# --- the power-grid devices (points 63 to 66) ---------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -132,7 +132,7 @@ def test_a_power_grid_type_is_excluded_and_runs_under_both_spellings(
     assert any(abs(value) > 1e-3 for value in values)
 
 
-# --- YPDE, YEXT, YGENEXT and YNEURONPOP (points 39 to 43) ---------------------------------------
+# --- YPDE, YEXT, YGENEXT and YNEURONPOP (points 67 to 70 and 72) --------------------------------
 
 
 def test_ypde_is_excluded_and_runs(solver: Solver, tmp_path: Path) -> None:
@@ -156,7 +156,7 @@ def test_yext_is_excluded_and_runs_another_netlist(solver: Solver, tmp_path: Pat
 
 
 def test_ygenext_is_excluded_and_stops_xyce(solver: Solver, tmp_path: Path) -> None:
-    """Point 42: only a program that calls Xyce as a library can use it; no row."""
+    """Point 72: only a program that calls Xyce as a library can use it; no row."""
     text = _text("YGENEXT x1 a out")
     _unsupported(text, "YGENEXT")
     assert run(solver, tmp_path / "syntax", text, mode="syntax").ok
@@ -169,7 +169,7 @@ def test_yneuronpop_is_excluded_and_runs(solver: Solver, tmp_path: Path) -> None
     assert _plot(run(solver, tmp_path, text)).real("time")[-1] == pytest.approx(10e-3)
 
 
-# --- the types the manual does not document (points 44 to 46) -----------------------------------
+# --- the types the manual does not document (point 72) ------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -221,7 +221,7 @@ def test_an_unknown_type_is_refused_and_stops_xyce(solver: Solver, tmp_path: Pat
     _stops(solver, tmp_path, text)
 
 
-# --- the letters as types (points 45 and 46; B3's hints) ----------------------------------------
+# --- the letters as types (point 72; B3's hints) ------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -383,7 +383,7 @@ def test_yres_stops_xyce_on_the_other_levels(solver: Solver, tmp_path: Path, lev
     assert run(solver, tmp_path / "r", _text(f"R9 {rest}")).ok
 
 
-# --- YMIL and YMIN (point 47) -------------------------------------------------------------------
+# --- YMIL and YMIN (point 71) -------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
