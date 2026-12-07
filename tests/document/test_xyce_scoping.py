@@ -63,6 +63,37 @@ def test_reserved_words_are_never_references() -> None:
     assert netlist.diagnostics == ()
 
 
+def test_the_logical_constants_are_no_references() -> None:
+    # scoping.md S14: TRUE and FALSE, in any case, are Xyce's constants in every expression.
+    body = (
+        ".param p=TRUE+2 q={True+1} r='false*2+3' s={if(TRUE, 3, 7)} t={(TRUE==1)+1}\n"
+        "V1 a 0 1\nR1 a 0 {FALSE*2+3}\nB1 b 0 V={TRUE}\nR2 b 0 1\n"
+        "T1 a 0 c 0 Z0=50 TD={TRUE*1n}\nR3 c 0 50\n"
+        "U1 DFF dp 0 a a a a o1 o2 dm IC1={TRUE}\n.model dm DIG\n"
+    )
+    netlist = _netlist(body)
+    # The U line's model is its only reference.
+    assert [(ref.kind, ref.name) for ref in netlist.references] == [("model", "dm")]
+    assert netlist.diagnostics == ()
+
+
+def test_a_function_argument_masks_a_logical_constant_and_a_function_may_have_its_name() -> None:
+    netlist = _netlist(
+        ".func f(true) {true*3}\n.func g(x) {x+FALSE}\n.func true(x) {x*3}\n"
+        ".param b={f(2)+g(1)+true(2)}\n"
+    )
+    kinds = [(ref.kind, ref.name, ref.target is not None) for ref in netlist.references]
+    assert kinds == [("function", "f", True), ("function", "g", True), ("function", "true", True)]
+    assert netlist.diagnostics == ()
+
+
+def test_a_near_miss_of_a_logical_constant_is_still_a_parameter() -> None:
+    # Xyce stops on each (scoping.md S14); the library keeps its warning.
+    for formula in ("TRUEX+1", "true()+1"):
+        netlist = _netlist(f".param b={{{formula}}}\n")
+        assert [d.code for d in netlist.diagnostics] == [DiagnosticCode.UNRESOLVED_PARAM]
+
+
 def test_function_calls_are_function_references() -> None:
     netlist = _netlist(".func f(x) {x*a}\n.param a=1 g(y)={y} b={f(1)+g(2)+h(3)+sin(4)+M(5)}\n")
     kinds = [(ref.kind, ref.name, ref.target is not None) for ref in netlist.references]

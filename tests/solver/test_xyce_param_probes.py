@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from netlistmod import DiagnosticCode, Netlist, ParseError
+from netlistmod.dialects import _XYCE
 from tests.support.solvers import Solver
 from tests.support.xyce import op, run
 
@@ -208,3 +210,122 @@ def test_an_undefined_function_stops_xyce(solver: Solver, tmp_path: Path) -> Non
     assert run(solver, tmp_path / "undefined", _divider("{f(1k)}", "")).returncode == 1
     defined = ".func f(x) {x}\n"
     assert run(solver, tmp_path / "defined", _divider("{f(1k)}", defined)).returncode == 0
+
+
+# R1-F1 (scoping.md S14; decision 0034 item 17): TRUE and FALSE, found by probe.
+
+
+def _library(text: str) -> tuple[DiagnosticCode, ...]:
+    return tuple(d.code for d in Netlist.from_text(text, dialect=_XYCE).diagnostics)
+
+
+@pytest.mark.parametrize(
+    ("r2", "lines"),
+    [
+        ("{TRUE*1k}", ""),
+        ("{True*1k}", ""),
+        ("{(FALSE*2+1)*1k}", ""),
+        ("'true*1k'", ""),
+        ("{if(TRUE, 1k, 7k)}", ""),
+        ("{(TRUE==1)*1k}", ""),
+        ("{r}", ".param r=TRUE*1k\n"),
+        ("{r}", ".param r={(1-false)*1k}\n"),
+        ("{f(2)}", ".func f(true) {true*500}\n"),
+        ("{f(500)}", ".func f(x) {x*(1+TRUE)}\n"),
+        ("{true(2)}", ".func true(x) {x*500}\n"),
+        ("{f(1,999)}", ".param f(a,false)={a+false}\n"),
+    ],
+    ids=[
+        "true",
+        "mixed-case",
+        "false",
+        "quoted",
+        "if",
+        "comparison",
+        "bare-param",
+        "braced-param",
+        "masking-argument",
+        "constant-in-a-body",
+        "function-named-true",
+        "param-function-argument",
+    ],
+)
+def test_the_logical_constants_run(solver: Solver, tmp_path: Path, r2: str, lines: str) -> None:
+    """`TRUE` is 1 and `FALSE` 0 in any case and in every expression, unless a function argument
+    of the name masks it; a function may have the name. Neither manual names them; the library
+    reads each without a finding."""
+    text = _divider(r2, lines)
+    assert _library(text) == ()
+    assert _v2(solver, tmp_path, r2, lines) == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ".param true=5\n",
+        ".param FALSE=5\n",
+        ".param a=1, true=5\n",
+        ".global_param true=5\n",
+        ".subckt s a params: false=5\nR1 a 0 1k\n.ends\nX1 1 s\n",
+        ".subckt s a\n.param true=5\nR1 a 0 1k\n.ends\nX1 1 s\n",
+    ],
+    ids=["param", "param-upper", "param-next", "global-param", "default", "body-param"],
+)
+def test_defining_a_logical_constant_stops_xyce(solver: Solver, tmp_path: Path, lines: str) -> None:
+    """Xyce stops on a parameter, a global parameter or a `PARAMS:` default of either name
+    ("Illegal parameter name", "contains illegal character(s)"); the library refuses each."""
+    text = _divider("1k", lines)
+    with pytest.raises(ParseError, match="logical constant"):
+        Netlist.from_text(text, dialect=_XYCE)
+    assert run(solver, tmp_path, text).returncode == 1
+
+
+@pytest.mark.parametrize(
+    ("r2", "lines"),
+    [
+        ("{TRUEX*1k}", ""),
+        ("{(true()+1)*1k}", ""),
+        ("1k", ".step true list 1 2\n"),
+    ],
+    ids=["longer-name", "call", "step-target"],
+)
+def test_a_logical_constant_elsewhere_stops_with_the_warning(
+    solver: Solver, tmp_path: Path, r2: str, lines: str
+) -> None:
+    """A longer name, a call of the name and a `.STEP` target stop Xyce ("not defined", "syntax
+    error"); the library keeps its `UNRESOLVED_PARAM` warning."""
+    text = _divider(r2, lines)
+    assert _library(text) == (DiagnosticCode.UNRESOLVED_PARAM,)
+    assert run(solver, tmp_path, text).returncode == 1
+
+
+# The maintainer at R1, 2026-12-06 (scoping.md S14; decision 0034 item 17): an X line's
+# instance parameter.
+
+_SUB = ".subckt s a b params: p=1\nR1 a b {p*1k}\n.ends\n"
+
+
+@pytest.mark.parametrize(
+    "x_params",
+    ["true=5", "PARAMS: true=5", "TRUE=5", "p=1 False=5", "params: p=1\n+ false=5"],
+)
+def test_a_logical_constant_as_an_instance_parameter_stops_xyce(
+    solver: Solver, tmp_path: Path, x_params: str
+) -> None:
+    """Xyce stops on an X line's parameter named TRUE or FALSE, in any case, with or without
+    `PARAMS:` ("Parameter name TRUE contains illegal character(s)"); the library refuses it."""
+    text = _divider("1e12", f"{_SUB}X1 2 0 s {x_params}\n")
+    with pytest.raises(ParseError, match="cannot be defined as a subcircuit instance parameter"):
+        Netlist.from_text(text, dialect=_XYCE)
+    assert run(solver, tmp_path, text).returncode == 1
+
+
+@pytest.mark.parametrize("x_params", ["zz=5", "PARAMS: zz=5", "time=5", "truex=5", "p=1 false_=5"])
+def test_another_instance_parameter_name_runs(
+    solver: Solver, tmp_path: Path, x_params: str
+) -> None:
+    """A name the subcircuit does not define runs, a reserved word and a longer name too; the
+    library reads each without a finding."""
+    lines = f"{_SUB}X1 2 0 s {x_params}\n"
+    assert _library(_divider("1e12", lines)) == ()
+    assert _v2(solver, tmp_path, "1e12", lines) == pytest.approx(1.0, rel=1e-6)

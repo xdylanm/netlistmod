@@ -391,14 +391,14 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-DAT-001](./specs/XY-DAT-001.yaml) | the .DATA ... .ENDDATA table (an opaque named block) | validated | 9 + 7 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-DCA-001](./specs/XY-DCA-001.yaml) | .DC sweeps (any number, each LIN, DEC, OCT or LIST) | validated | 6 + 5 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-DCA-002](./specs/XY-DCA-002.yaml) | DATA=table on .AC, .DC and .STEP | validated | 6 + 6 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
-| [XY-DIG-001](./specs/XY-DIG-001.yaml) | U digital device lines (type, (N), power, ground, inputs, outputs, a DIG model, IC1=, IC2= and IC=) | validated | 31 + 50 solver | xyce XyceNF Release 7.10.0 (2026-12-02) |
+| [XY-DIG-001](./specs/XY-DIG-001.yaml) | U digital device lines (type, (N), power, ground, inputs, outputs, a DIG model, IC1=, IC2= and IC=) | validated | 33 + 50 solver | xyce XyceNF Release 7.10.0 (2026-12-02) |
 | [XY-DIO-001](./specs/XY-DIO-001.yaml) | D diode lines (model, positional area, flags and parameters) | validated | 4 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-DIR-001](./specs/XY-DIR-001.yaml) | the closed list's untyped dot-commands (.FOUR, .FFT, .RESULT, .SAVE, .SENS, .NOISE, .HB, .LIN, .SAMPLING, .EMBEDDEDSAMPLING, .PCE) as UnknownDirective | observed | 11 + 11 solver | xyce XyceNF Release 7.10.0 (2026-11-16, 2026-11-22) |
 | [XY-DIR-002](./specs/XY-DIR-002.yaml) | any other dot-command is refused (not an Xyce dot-command), with hints | validated | 8 + 8 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-DIR-003](./specs/XY-DIR-003.yaml) | directives in a subcircuit body (the analyses, .STEP, .OPTIONS, .MEAS, .DATA and the untyped commands refused; .IC, .DCVOLT, .NODESET and .PREPROCESS allowed) | validated | 9 + 7 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-ELM-001](./specs/XY-ELM-001.yaml) | element fields (node fields with `:` paths, instance parameters with bare values) | validated | 5 + 4 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-END-001](./specs/XY-END-001.yaml) | required final .END statement | validated | 4 + 4 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
-| [XY-FML-001](./specs/XY-FML-001.yaml) | formula expression syntax for reference scans (formula_xyce.lark) | validated | 7 + 2 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
+| [XY-FML-001](./specs/XY-FML-001.yaml) | formula expression syntax for reference scans (formula_xyce.lark) | validated | 10 + 5 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-FML-002](./specs/XY-FML-002.yaml) | the POLY(n) and inline TABLE atoms of the formula scan (formula_xyce.lark) | validated | 5 + 4 solver | xyce XyceNF Release 7.10.0 (2026-11-28) |
 | [XY-FUN-001](./specs/XY-FUN-001.yaml) | .FUNC user-defined functions | validated | 8 + 5 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-GLB-001](./specs/XY-GLB-001.yaml) | .GLOBAL node names | validated | 5 + 1 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
@@ -428,12 +428,12 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-PRE-001](./specs/XY-PRE-001.yaml) | .PREPROCESS REPLACEGROUND TRUE\|FALSE | validated | 7 + 5 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-PRE-002](./specs/XY-PRE-002.yaml) | .PREPROCESS ADDRESISTORS ONETERMINAL\|NODCPATH value (an UnknownDirective), and any other .PREPROCESS word refused | validated | 6 + 4 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-PRE-003](./specs/XY-PRE-003.yaml) | .PREPROCESS REMOVEUNUSED with a comma list of C, D, I, L, M, Q, R and V (an UnknownDirective) | validated | 6 + 8 solver | xyce XyceNF Release 7.10.0 (2026-11-23) |
-| [XY-PRM-001](./specs/XY-PRM-001.yaml) | .PARAM assignments and function assignments | validated | 9 + 5 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
-| [XY-PRM-002](./specs/XY-PRM-002.yaml) | .GLOBAL_PARAM | validated | 5 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
+| [XY-PRM-001](./specs/XY-PRM-001.yaml) | .PARAM assignments and function assignments | validated | 11 + 6 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
+| [XY-PRM-002](./specs/XY-PRM-002.yaml) | .GLOBAL_PARAM | validated | 6 + 4 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-PRT-001](./specs/XY-PRT-001.yaml) | .PRINT (a required print type of the closed list; the rest kept as text) | observed | 17 + 15 solver | xyce XyceNF Release 7.10.0 (2026-11-21, 2026-11-22) |
 | [XY-RCL-001](./specs/XY-RCL-001.yaml) | R, C and L lines (the model before the value; R=, C=, L= and Q=; the geometry forms) | validated | 17 + 8 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-SAV-001](./specs/XY-SAV-001.yaml) | .SAVE (an UnknownDirective, never a SaveDirective) | validated | 3 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
-| [XY-SBD-001](./specs/XY-SBD-001.yaml) | .SUBCKT/.ENDS subcircuit definitions (ports, `PARAMS` defaults, nesting) | validated | 19 + 7 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
+| [XY-SBD-001](./specs/XY-SBD-001.yaml) | .SUBCKT/.ENDS subcircuit definitions (ports, `PARAMS` defaults, nesting) | validated | 20 + 8 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-SRC-001](./specs/XY-SRC-001.yaml) | V and I independent sources, DC and AC parts, then a transient function | validated | 4 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-SRC-002](./specs/XY-SRC-002.yaml) | transient source functions PULSE, SIN, EXP and SFFM, and the argument list shared by every function | validated | 13 + 7 solver | xyce XyceNF Release 7.10.0 (2026-11-22) |
 | [XY-SRC-003](./specs/XY-SRC-003.yaml) | PAT pattern source function (the DATA bit string and `R=`) | validated | 7 + 6 solver | xyce XyceNF Release 7.10.0 (2026-11-22) |
@@ -441,7 +441,7 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-STP-001](./specs/XY-STP-001.yaml) | .STEP parametric sweep (one sweep per line) | validated | 11 + 9 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-STP-002](./specs/XY-STP-002.yaml) | sweep targets of .DC and .STEP (names, `dev:param`, `model:param`, paths, TEMP) | validated | 4 + 5 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-STR-001](./specs/XY-STR-001.yaml) | netlist structure (title line, body lines, blank lines, final .END) | validated | 8 + 6 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
-| [XY-SUB-001](./specs/XY-SUB-001.yaml) | X subcircuit calls (nodes, optional `PARAMS`, `M=`) | validated | 4 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
+| [XY-SUB-001](./specs/XY-SUB-001.yaml) | X subcircuit calls (nodes, optional `PARAMS`, `M=`) | validated | 7 + 5 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-SWC-001](./specs/XY-SWC-001.yaml) | W current-controlled switch lines (two nodes, a controlling source, a model and an optional ON or OFF) | validated | 6 + 11 solver | xyce XyceNF Release 7.10.0 (2026-11-28) |
 | [XY-SWG-001](./specs/XY-SWG-001.yaml) | the generic S switch (two nodes, a model, an optional ON or OFF and CONTROL=) | validated | 6 + 16 solver | xyce XyceNF Release 7.10.0 (2026-11-28) |
 | [XY-SWV-001](./specs/XY-SWV-001.yaml) | S voltage-controlled switch lines (four nodes, a model and an optional ON or OFF) | validated | 6 + 13 solver | xyce XyceNF Release 7.10.0 (2026-11-28) |

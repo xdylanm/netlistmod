@@ -400,6 +400,29 @@ def test_subcircuit_call_forms_are_refused(line: str) -> None:
     _error(line)
 
 
+@pytest.mark.parametrize(
+    "line",
+    ["X1 a s true=5", "X1 a s PARAMS: TRUE=5", "X1 a s r=1 False = 5", "X1 a s r=1\n+ false=5"],
+)
+def test_a_logical_constant_is_rejected_as_an_instance_parameter(line: str) -> None:
+    # scoping.md S14 (the maintainer at R1, 2026-12-06): Xyce stops on it ("Parameter name TRUE
+    # contains illegal character(s)"), found by probe.
+    error = _error(line)
+    last = line.split("\n")[-1]
+    word = next(w for w in ("true", "TRUE", "False", "false") if w in last)
+    assert (error.line, error.column) == (2 + line.count("\n"), last.index(word) + 1)
+    assert error.reason == (
+        f"`{word}` is Xyce's logical constant (TRUE is 1, FALSE is 0) and cannot be defined as "
+        "a subcircuit instance parameter; Xyce stops on it"
+    )
+
+
+def test_a_name_near_a_logical_constant_is_an_instance_parameter() -> None:
+    # A longer name is an ordinary parameter, and a node or a subcircuit may have the name.
+    instance = _element("X1 true false truex=5 False_=1")
+    assert [param.name for param in instance.params] == ["truex", "False_"]
+
+
 # The device table
 
 

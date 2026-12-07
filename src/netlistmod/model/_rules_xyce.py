@@ -16,6 +16,7 @@ from lark import Token
 
 from netlistmod.dialects import _XYCE, Dialect, fold_name
 from netlistmod.model._numbers import reads_as_number
+from netlistmod.model._rules_params import constant_refusal
 from netlistmod.model._rules_statements import StatementsRules
 from netlistmod.model._rules_xyce_sources import XyceSourcesRules
 from netlistmod.model._tree import (
@@ -292,6 +293,10 @@ class XyceRules(StatementsRules, XyceSourcesRules):
             "stops on time, vt, temp and gmin, and ignores the others",
         )
 
+    def constant_default(self, children: list[Any]) -> NoReturn:
+        name = _field_token(children)
+        raise self._parse_error(name, constant_refusal(name, "a subcircuit parameter"))
+
     def path_field(self, children: list[Any]) -> _Field:
         return self._field(children, lambda token: Identifier(str(token), _span(token)))
 
@@ -349,6 +354,11 @@ class XyceRules(StatementsRules, XyceSourcesRules):
 
     def inst_param(self, children: list[Any]) -> _Field:
         return self.param(children)
+
+    def constant_inst_param(self, children: list[Any]) -> NoReturn:
+        # An X line's `true=` or `false=` (scoping.md S14; decision 0034 item 17).
+        name = _field_token(children)
+        raise self._parse_error(name, constant_refusal(name, "a subcircuit instance parameter"))
 
     def r_param(self, children: list[Any]) -> _Field:
         return self.param(children)

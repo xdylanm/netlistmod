@@ -1,6 +1,6 @@
 """Edited xyce netlists still run in XyceNF 7.10 with the expected value (X-M1 B6; decision
 0027 items 5 and 9; xm1-tasks 5.1 points 10, 11 and 22; X-M6 B6 for T, O and the Y devices,
-decision 0033 item 13; and X-M7 B5 for U, decision 0034 item 13; the circuits of these two are
+decision 0033 item 13; and X-M7 B5 for U, decision 0034 item 7; the circuits of these two are
 described beside their tests).
 
 Each circuit is a 1 V source ``V1`` across the element under test, so the current through ``V1``
@@ -336,7 +336,7 @@ def test_set_model_param_of_a_touchstone_path(
     assert _hb_load(solver, tmp_path, edited) == pytest.approx(1 / 8, rel=1e-6)
 
 
-# U, the digital device (X-M7 B5; decision 0034 item 13). `dp` (3 V) powers it, `h` (3 V) is its
+# U, the digital device (X-M7 B5; decision 0034 item 7). `dp` (3 V) powers it, `h` (3 V) is its
 # input level and `l` is 0 V; DIG `dm` drives an output to 3 V or 0 V against a 1 MOhm load, and
 # `weak` drives a high output through 1 MOhm, so to 1.5 V. The operating point of a DFF with
 # PREB=h and CLRB=l has Q=0 and Qbar=3 V, which IC1= overrides; a gate's output changes DELAY after

@@ -646,6 +646,43 @@ REFUSED: list[tuple[str, str, Op, type[Exception], str]] = [
         EditError,
         "use params.set",
     ),
+    # R1-F1: a logical constant is no parameter name (scoping.md S14); the reparse refuses it.
+    (
+        "param-named-true",
+        ".param a=1\nR1 x 0 {a}\n",
+        lambda n: n.params.set("true", "5"),
+        EditError,
+        "`true` is Xyce's logical constant",
+    ),
+    (
+        "body-param-named-false",
+        "X1 a s\n.subckt s p\nR1 p 0 1\n.ends\n",
+        lambda n: n.params.set("FALSE", "5", scope=("s",), in_definition=True),
+        EditError,
+        "`FALSE` is Xyce's logical constant",
+    ),
+    (
+        "add-param-named-true",
+        "R1 a 0 1k\n",
+        lambda n: n.directives.add(".param true=5"),
+        EditError,
+        "cannot be defined as a parameter; Xyce stops on it",
+    ),
+    # R1: nor is it an X line's instance parameter, with or without `PARAMS:`.
+    (
+        "instance-param-named-true",
+        "X1 a 0 s PARAMS: p=1\n.subckt s x y PARAMS: p=2\nR1 x y {p}\n.ends\n",
+        lambda n: n.set_instance_param("X1", "true", "5"),
+        EditError,
+        "cannot be defined as a subcircuit instance parameter; Xyce stops on it",
+    ),
+    (
+        "instance-param-named-false",
+        "X1 a 0 s\n.subckt s x y PARAMS: p=2\nR1 x y {p}\n.ends\n",
+        lambda n: n.set_instance_param("X1", "FALSE", "5"),
+        EditError,
+        "`FALSE` is Xyce's logical constant",
+    ),
     (
         "bare-param-with-blank",
         ".param a=1\nR1 x 0 {a}\n",

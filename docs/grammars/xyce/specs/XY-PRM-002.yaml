@@ -21,5 +21,7 @@ tests:
 - tests/solver/test_xyce_param_probes.py::test_global_param_is_top_level_only
 - tests/solver/test_xyce_param_probes.py::test_the_first_definition_wins_and_param_beats_global_param
 - tests/solver/test_xyce_param_probes.py::test_xyce_stops_on
-validation_note: 'Validated on XyceNF Release 7.10.0: a top-level `.GLOBAL_PARAM` is a parameter like a `.PARAM`; it stops Xyce in a body or with a function, and a `.PARAM` of the same name wins.'
-notes: 'A `GlobalParamStatement`, a `ParamStatement` of its own keyword (decision 0027 item 9), with the assignments of XY-PRM-001 and no function (a ParseError). It is a top statement; in a subcircuit body it is refused (not_in_subckt, XY-SBD-001). The document layer reads it as a top-level `.PARAM`, listed after the `.PARAM` assignments, so a `.PARAM` of the same name wins (scoping.md S5).'
+- tests/grammar/xyce/test_xyce_params.py::test_a_logical_constant_is_rejected_as_a_parameter
+- tests/solver/test_xyce_param_probes.py::test_defining_a_logical_constant_stops_xyce
+validation_note: 'Validated on XyceNF Release 7.10.0: a top-level `.GLOBAL_PARAM` is a parameter like a `.PARAM`; it stops Xyce in a body or with a function, and a `.PARAM` of the same name wins. R1-F1: it stops on a global parameter named `true` or `false`, which the library refuses.'
+notes: 'A `GlobalParamStatement`, a `ParamStatement` of its own keyword (decision 0027 item 9), with the assignments of XY-PRM-001 and no function (a ParseError). It is a top statement; in a subcircuit body it is refused (not_in_subckt, XY-SBD-001). The document layer reads it as a top-level `.PARAM`, listed after the `.PARAM` assignments, so a `.PARAM` of the same name wins (scoping.md S5). A logical constant is refused as its name, as on `.PARAM` (scoping.md S14).'

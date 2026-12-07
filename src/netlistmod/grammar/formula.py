@@ -35,8 +35,9 @@ class FormulaToken:
     """A name in a formula; ``start`` and ``end`` are offsets into the formula text.
 
     ``kind`` is ``"parameter"`` for a bare identifier that may name a parameter,
-    ``"reserved"`` for a bare word of the dialect's reserved list, ``"function"`` for the name of
-    a call, and ``"node"`` or ``"source"`` for the argument of ``v(...)`` or ``i(...)``.
+    ``"reserved"`` for a bare word of the dialect's reserved list or its constants,
+    ``"function"`` for the name of a call, and ``"node"`` or ``"source"`` for the argument of
+    ``v(...)`` or ``i(...)``.
     """
 
     kind: FormulaTokenKind
@@ -80,6 +81,20 @@ def reserved_words(dialect: Dialect) -> frozenset[str]:
 
 
 @lru_cache(maxsize=None)
+def constant_words(dialect: Dialect) -> frozenset[str]:
+    """The lower-case constants a dialect's formulas read as a value, beside its reserved words,
+    that a definition may not have but a function argument masks (xyce's ``TRUE`` and ``FALSE``,
+    ``scoping.md`` S14); empty for a dialect that lists none."""
+    resource = files("netlistmod.grammar") / _RESERVED
+    parsed = json.loads(resource.read_text(encoding="utf-8"))
+    table = parsed.get(dialect.value) if isinstance(parsed, dict) else None
+    constants = table.get("constants", []) if isinstance(table, dict) else None
+    if not isinstance(constants, list):
+        raise ValueError(f"No formula constants can be read for {dialect.display_name}")
+    return frozenset(str(word).lower() for word in constants)
+
+
+@lru_cache(maxsize=None)
 def builtin_functions(dialect: Dialect) -> frozenset[str]:
     """The lower-case names of a dialect's built-in functions, for a dialect whose formulas may
     call user-defined functions (xyce's ``.FUNC``): a call to one of these is not a reference.
@@ -103,7 +118,7 @@ def parse_formula(text: str, dialect: Dialect) -> tuple[FormulaToken, ...] | Non
     except LarkError:
         return None
     tokens: list[FormulaToken] = []
-    reserved = reserved_words(dialect)
+    reserved = reserved_words(dialect) | constant_words(dialect)
     if isinstance(tree, Token):
         tokens.extend(_leaf(tree, None, reserved))
     else:
