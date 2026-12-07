@@ -357,14 +357,15 @@ express or check the form). Its sections sort the rows by what the library does 
   resolves to the first definition, and two `.OPTIONS OUTPUT` lines both apply.
 - **The manual is silent or imprecise** (`imprecise`): the readings that rest on Xyce alone.
 
-The records of X-M1, X-M2, X-M2.1, X-M3, X-M4, X-M5 and X-M6 are
+The records of X-M1, X-M2, X-M2.1, X-M3, X-M4, X-M5, X-M6 and X-M7 are
 [archive/xyce/xm1-tasks.md](../../design/archive/xyce/xm1-tasks.md),
 [archive/xyce/xm2-tasks.md](../../design/archive/xyce/xm2-tasks.md),
 [archive/xyce/xm2.1-tasks.md](../../design/archive/xyce/xm2.1-tasks.md),
 [archive/xyce/xm3-tasks.md](../../design/archive/xyce/xm3-tasks.md),
 [archive/xyce/xm4-tasks.md](../../design/archive/xyce/xm4-tasks.md),
-[archive/xyce/xm5-tasks.md](../../design/archive/xyce/xm5-tasks.md) and
-[archive/xyce/xm6-tasks.md](../../design/archive/xyce/xm6-tasks.md).
+[archive/xyce/xm5-tasks.md](../../design/archive/xyce/xm5-tasks.md),
+[archive/xyce/xm6-tasks.md](../../design/archive/xyce/xm6-tasks.md) and
+[archive/xyce/xm7-tasks.md](../../design/archive/xyce/xm7-tasks.md).
 
 ## Validation status
 
