@@ -443,16 +443,33 @@ def test_a_poly_form_the_library_refuses_runs(solver: Solver, tmp_path: Path, li
         "E1 out 0 POLY(1) in 0",
         "E1 out 0 POLY(2) in 0 1",
         "E1 out 0 POLY(1) (in,0) 0 1",
-        "E1 out 0 POLY({1}) in 0 0 1",
-        "E1 out 0 POLY(k) in 0 0 1",
     ],
-    ids=["braced", "quoted", "none", "too-few-nodes", "pair", "braced-dimension", "name"],
+    ids=["braced", "quoted", "none", "too-few-nodes", "pair"],
 )
 def test_a_poly_form_xyce_stops_on_is_refused(solver: Solver, tmp_path: Path, lines: str) -> None:
     """Rows: braced or quoted coefficients `refuses/stops`, `imprecise`; no coefficient
     `refuses/stops`, `manual-error`."""
     _refused(_text(lines))
     assert run(solver, tmp_path, _text(lines)).returncode != 0
+
+
+@pytest.mark.parametrize(
+    "lines",
+    ["E1 out 0 POLY({1}) in 0 0 1", "E1 out 0 POLY(k) in 0 0 1"],
+    ids=["braced-dimension", "name"],
+)
+def test_a_poly_dimension_that_is_not_an_integer_is_refused_and_xyce_stops_or_hangs(
+    solver: Solver, tmp_path: Path, lines: str
+) -> None:
+    """`POLY({1})` and `POLY(k)` stop or crash Xyce, or now and then hang it (1 or 2 runs in 10,
+    X-M7 R1); none runs (the row `refuses/stops; refuses/hangs`, `imprecise`)."""
+    text = _text(lines)
+    _refused(text)
+    try:
+        result = run(solver, tmp_path, text, timeout=20)
+    except subprocess.TimeoutExpired:
+        return
+    assert result.returncode != 0
 
 
 # --- controlling sources (decision 0032 item 5; 5.1 points 16 to 19) ---------------------------
