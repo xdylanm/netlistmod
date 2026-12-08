@@ -30,13 +30,22 @@ do not normalize line endings or whitespace.
 | `ngspice/osdi_devices` | Authored in this repository (M17), with a variant | xdylanm | MIT |
 | `ltspice/encoding_samples`, `ltspice/m0_export_candidate` | LTspice exports of circuits authored here | xdylanm | MIT |
 | `ltspice/contributed_examples` | LTspice schematics (`.asc`, `.asy`) drawn by the maintainer in LTspice 26.1.1 for M8 (2026-11-01), with their `-netlist` exports (path comment normalised). LTspice run output is never committed (`.gitignore`; decision 0009 item 2). | xdylanm | MIT |
-| `ltspice/elements_basic`, `ltspice/statements_basic`, `ltspice/names_basic`, and their `_rejects` families | Authored in this repository (M8) | xdylanm | MIT |
+| `ltspice/elements_basic`, `ltspice/statements_basic`, `ltspice/names_basic`, `ltspice/elements_rejects`, `ltspice/statements_rejects`, `ltspice/names_rejects` | Authored in this repository (M8) | xdylanm | MIT |
 | `ltspice/solver_stubs` | Authored in this repository (M9); stand-ins for included files | xdylanm | MIT |
 | `ltspice/edits_golden` | Authored in this repository (M8, M9); expected outputs of golden edits on `contributed_examples` and an authored input, reviewed by hand | xdylanm | MIT |
 | `ltspice/ltspice_transistors` | LTspice versions of the `kicad_transistors` circuits: schematics drawn by the maintainer or written from the KiCad netlists and reviewed by the maintainer, their LTspice 26.1.1 `-netlist` exports (path comment normalised), and variants, each changing one form (M13) | xdylanm | MIT |
 | `ltspice/controlled_sources` | LTspice schematics by the maintainer, their LTspice 26.1.1 `-netlist` exports (path comment normalised), and variants made for M14, M15 and M15b, each changing one form | xdylanm | MIT |
 | `ltspice/transmission_lines` | LTspice schematics by the maintainer, their LTspice 26.1.1 `-netlist` exports (path comment normalised), and variants made for M16 | xdylanm | MIT |
 | `ltspice/special_functions` | LTspice schematics drawn by the maintainer for M17, their `-netlist` exports (path comment normalised), and variants, each changing one form | xdylanm | MIT |
+| `xyce/structure_basic`, `xyce/structure_rejects` | Authored in this repository (X-M1) | xdylanm | MIT |
+| `xyce/elements_basic`, `xyce/elements_rejects` | Authored in this repository (X-M1) | xdylanm | MIT |
+| `xyce/statements_basic`, `xyce/statements_rejects` | Authored in this repository (X-M1; the `.inc` and `.lib` files are included by a fixture, never read alone) | xdylanm | MIT |
+| `xyce/directives_basic`, `xyce/directives_rejects` | Authored in this repository (X-M2) | xdylanm | MIT |
+| `xyce/sources_basic`, `xyce/sources_rejects` | Authored in this repository (X-M3; `wave.csv` holds points a fixture reads with PWL FILE) | xdylanm | MIT |
+| `xyce/transistors_basic`, `xyce/transistors_rejects` | Authored in this repository (X-M4) | xdylanm | MIT |
+| `xyce/controlled_basic`, `xyce/controlled_rejects` | Authored in this repository (X-M5) | xdylanm | MIT |
+| `xyce/lines_basic`, `xyce/lines_rejects` | Authored in this repository (X-M6) | xdylanm | MIT |
+| `xyce/digital_basic`, `xyce/digital_rejects` | Authored in this repository (X-M7) | xdylanm | MIT |
 
 Some files include a file that is not in the repository, named in their manifest's `solver.external`
 field: openjellybean 0.5.0's `jellybean.lib` (MIT), which the solver sweep copies
@@ -52,3 +61,13 @@ performance numbers are never committed; probes run locally, and the LTspice rea
 synthetic files written here. `analogdevicesinc/ltspice-reference` (Apache-2.0) is the cited manual,
 paraphrased; the built-in LTspice Help is not cited or copied. This policy is the maintainer's call
 and is not legal advice.
+
+## Xyce evidence policy
+
+Decision 0026 items 2 and 3. Xyce is GPLv3: its source code, including the headers installed with
+it, is never read. Its manuals, `[xyce-ref]` and `[xyce-ug]`, carry no licence for their text; they
+are cited by section and printed page and paraphrased, not copied. Running the binary to observe
+behaviour is allowed: probes and solver tests run Xyce locally in temporary folders, and nothing
+Xyce produces (raw, `.prn` and names files, logs, timing numbers) is committed. The xyce fixtures
+are authored here, and the reader tests use synthetic strings written in the test. This policy is
+the maintainer's call and is not legal advice.
