@@ -140,9 +140,9 @@ def test_global_param_is_top_level_only(solver: Solver, tmp_path: Path) -> None:
 def test_the_first_definition_wins_and_param_beats_global_param(
     solver: Solver, tmp_path: Path, lines: str
 ) -> None:
-    """A repeated `.PARAM` or `.GLOBAL_PARAM` takes the first value, as Xyce 7.10's own warning
-    says, where the manual says the last (discrepancies.md); a `.PARAM` wins over a
-    `.GLOBAL_PARAM` of the same name in either order (xm1-tasks 5.1 points 22 and 24)."""
+    """A repeated `.PARAM` or `.GLOBAL_PARAM` takes the first value, silently in a default Xyce
+    7.10 run (scoping.md S3), where the manual says the last (discrepancies.md); a `.PARAM` wins
+    over a `.GLOBAL_PARAM` of the same name in either order (xm1-tasks 5.1 points 22 and 24)."""
     assert _v2(solver, tmp_path, "{r}", lines) == pytest.approx(1.0)
 
 

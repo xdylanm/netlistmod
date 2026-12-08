@@ -303,8 +303,8 @@ verification and placement. The dialect branches of the operations are tables ke
 - **Inserted statement text** (`directives.*`, `add_include`) that holds an indented line is an
   `EditError` (decision 0027 item 1): Xyce would read it as a comment. The refusal reads the parse
   of the text, an `IndentedLine` item or an indented line inside a continued statement
-  (`indented_comments` of the parse), so an indented `*` or `;` comment line may stand in it. A later
-  `+` line may be indented.
+  (`ParseResult.indented_comments`), so an indented `*` or `;` comment line may stand in it. A
+  later `+` line may be indented.
 - **`.PREPROCESS REPLACEGROUND`** is topology (P4): `directives.add`, `replace` and `remove` raise
   `TopologyError` on it, and its value is in the signature.
 - `add_include` writes `.include "path"`, the long spelling; a `.LIB` call (`LibCall`, an

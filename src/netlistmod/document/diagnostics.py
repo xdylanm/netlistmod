@@ -261,7 +261,7 @@ def collect_diagnostics(
 ) -> tuple[Diagnostic, ...]:
     """Compute every diagnostic of a netlist, in source order (decision 0006 items 7 and 8).
 
-    ``indented`` holds the xyce indented lines inside continued statements (the parse's
+    ``indented`` holds the xyce indented lines inside continued statements (the parse result's
     ``indented_comments``), which are reported as an :class:`IndentedLine` is."""
     found: list[tuple[DiagnosticCode, Severity, str, Span]] = []
     binning = model_binning(index.root)

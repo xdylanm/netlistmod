@@ -4,6 +4,8 @@ the refusal of the lines the dialect does not read yet."""
 
 from __future__ import annotations
 
+import copy
+import pickle
 from typing import Any
 from unittest.mock import patch
 
@@ -13,10 +15,12 @@ from lark.exceptions import VisitError
 from netlistmod import (
     BlankLine,
     CommentLine,
+    Dialect,
     End,
     GlobalDirective,
     Node,
     ParseError,
+    ParseResult,
     SourceText,
     Span,
     Title,
@@ -27,6 +31,7 @@ from netlistmod.dialects import _XYCE
 from netlistmod.grammar.loader import build_parser, device_matrix, parse_tree, registered_dialects
 from netlistmod.model.nodes import IndentedLine
 from netlistmod.model.transform import _NodeBuilder
+from tests.support.dialect_runs import ALL_DIALECTS
 
 
 def _parse(text: str) -> Any:
@@ -324,6 +329,43 @@ def test_crlf_continuation_across_comments() -> None:
     assert _kinds(text) == [Title, GlobalDirective, End]
     assert [node.name for node in _parse(text).items[1].nodes] == ["a", "b"]
     _tiles(text)
+
+
+def test_indented_comments_records_the_indented_lines_inside_statements() -> None:
+    # `ParseResult.indented_comments` (decision 0035 item 5): the indented lines inside continued
+    # statements, in source order; an indented line between statements is an IndentedLine.
+    text = "t\n.global a\n  one\n+ b\n.global c\n* c\n\t two\n+ d\n  apart\n.END\n"
+    result = _parse(text)
+    found = [text[span.start : span.end] for span in result.indented_comments]
+    assert found == ["  one", "\t two"]
+    assert type(result) is ParseResult
+
+
+@pytest.mark.parametrize("dialect", ALL_DIALECTS, ids=lambda dialect: dialect.value)
+def test_a_parse_result_is_exactly_a_parse_result_on_every_dialect(dialect: Dialect) -> None:
+    # No dialect returns a subclass (decision 0035 item 5); ngspice and LTspice record no lines.
+    result = parse(SourceText("t\n.global a\n+ b\n* c\n.END\n"), dialect)
+    assert type(result) is ParseResult
+    assert result.indented_comments == ()
+
+
+def test_indented_comments_is_empty_without_an_indented_line_inside_a_statement() -> None:
+    result = _parse("t\n.global a\n+ b\n  apart\n.END\n")
+    assert result.indented_comments == ()
+    assert result == ParseResult(result.items, _XYCE)
+
+
+def test_indented_comments_keeps_equality_pickling_and_copying() -> None:
+    # The field compares, copies and pickles as `items` and `dialect` do. The hidden xyce member
+    # does not pickle until decision 0035 item 1, so pickling is checked on ngspice with the field.
+    result = _parse("t\n.global a\n  one\n+ b\n.END\n")
+    assert result != ParseResult(result.items, _XYCE)
+    assert result == ParseResult(result.items, _XYCE, result.indented_comments)
+    assert copy.copy(result) == result
+    assert copy.deepcopy(result) == result
+    carried = ParseResult(result.items, Dialect.NGSPICE, result.indented_comments)
+    assert pickle.loads(pickle.dumps(carried)) == carried
+    assert pickle.loads(pickle.dumps(carried)).indented_comments == result.indented_comments
 
 
 @pytest.mark.parametrize("line", ["$ comment", "// comment", "+ continued"])

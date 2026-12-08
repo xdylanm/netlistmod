@@ -562,13 +562,17 @@ _COMMENT_MARKER_HINTS: Final[dict[Dialect, dict[str, str]]] = {
     },
 }
 # What a refusal adds where the field it stops in has a scale factor the dialect does not read
-# right after a digit: Xyce 7.10 refuses the micro sign, which its manual lists (discrepancies.md,
+# right after a number: Xyce 7.10 refuses the micro sign, which its manual lists (discrepancies.md,
 # `manual-error`), in either code point.
 _SCALE_FACTOR_HINTS: Final[dict[Dialect, dict[str, str]]] = {
     Dialect.NGSPICE: {},
     Dialect.LTSPICE: {},
     _XYCE: dict.fromkeys(("µ", "μ"), "Xyce does not read `µ` as a scale factor; write `u`"),
 }
+# Where such a letter follows a number: a field, or a part of it after `=`, `(`, `,` or an
+# arithmetic operator, that starts like a number, so `n1µ` or `sub1µ`, a name, gets no hint
+# (X-M8 R1.4).
+_NUMBER_BEFORE = r"(?:^|[=(,*/+-])(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?"
 # How many parentheses deep a bare expression may nest, where the dialect's bare-expression
 # terminal is a regular expression that counts the levels (xyce, decision X-D5), or None; a deeper
 # one is refused at its first `(` with a hint to write it in braces (decision 0035 item 6).
@@ -576,6 +580,15 @@ _BARE_EXPRESSION_DEPTHS: Final[dict[Dialect, int | None]] = {
     Dialect.NGSPICE: None,
     Dialect.LTSPICE: None,
     _XYCE: 3,
+}
+# The terminals that read such a bare expression. The depth hint stands only where the parser
+# reads one: at a `(` that one of them may begin (it is among the expected terminals) or that
+# follows one of them with nothing between (it is the token before). A directive field, a source
+# function's arguments or a braced value keeps its own refusal (X-M8 R1.3).
+_BARE_EXPRESSION_TERMINALS: Final[dict[Dialect, frozenset[str]]] = {
+    Dialect.NGSPICE: frozenset(),
+    Dialect.LTSPICE: frozenset(),
+    _XYCE: frozenset({"BARE_FORMULA", "B_BARE_FORMULA"}),
 }
 _TOO_DEEP = (
     "the library reads a bare expression at most {depth} parentheses deep: write it in braces, "
@@ -631,19 +644,27 @@ def with_dialect_hint(
 ) -> ParseError | UnsupportedConstruct:
     """``error`` with the hint of the dialect for an ngspice habit it does not read, where the
     error stops at one: a comment marker (`$`, `//` on xyce) at a line's start or after a blank,
-    with only blanks between the error and it, or a scale factor (`µ` on xyce) right after a digit
-    in the field the error stops in. The grammar and the transformer both refuse such text, each
-    with its own reason, which the hint goes before. Any other error is returned as it is."""
+    with only blanks between the error and it, or a scale factor (`µ` on xyce) right after a number
+    in the field the error stops in (a part that starts like a number, not a name). The grammar
+    and the transformer both refuse such text, each with its own reason. A comment marker's hint
+    replaces that reason, which reads the marker as a field of the line (X-M8 R1.5); a scale
+    factor's hint goes before it. Any other error is returned as it is."""
     if not isinstance(error, ParseError):
         return error
-    hint = _dialect_hint(source, dialect, error.line, error.column)
-    if hint is None or hint in error.reason:
+    found = _dialect_hint(source, dialect, error.line, error.column)
+    if found is None:
         return error
-    reason = f"{hint}. {error.reason}" if error.reason else hint
+    hint, replaces = found
+    if error.reason == hint or (not replaces and hint in error.reason):
+        return error
+    reason = f"{hint}. {error.reason}" if error.reason and not replaces else hint
     return ParseError(error.line, error.column, error.excerpt, error.expected, reason)
 
 
-def _dialect_hint(source: SourceText, dialect: Dialect, line: int, column: int) -> str | None:
+def _dialect_hint(
+    source: SourceText, dialect: Dialect, line: int, column: int
+) -> tuple[str, bool] | None:
+    """The dialect's hint where the error stops, and whether it replaces the error's reason."""
     markers = _COMMENT_MARKER_HINTS[dialect]
     letters = _SCALE_FACTOR_HINTS[dialect]
     if not markers and not letters:
@@ -656,7 +677,7 @@ def _dialect_hint(source: SourceText, dialect: Dialect, line: int, column: int) 
         at += 1
     for marker, hint in markers.items():
         if text.startswith(marker, at) and (at == span.start or text[at - 1] in " \t"):
-            return hint
+            return hint, True
     start = offset
     while start > span.start and text[start - 1] not in " \t":
         start -= 1
@@ -665,21 +686,29 @@ def _dialect_hint(source: SourceText, dialect: Dialect, line: int, column: int) 
         end += 1
     field = text[start:end]
     for letter, hint in letters.items():
-        found = field.find(letter)
-        if found > 0 and (field[found - 1].isdigit() or field[found - 1] == "."):
-            return hint
+        if re.search(_NUMBER_BEFORE + re.escape(letter), field):
+            return hint, False
     return None
 
 
-def _too_deep(source: SourceText, dialect: Dialect, offset: int) -> ParseError | None:
+def _too_deep(
+    source: SourceText,
+    dialect: Dialect,
+    offset: int,
+    expected_terminals: Iterable[object],
+    error: UnexpectedToken | UnexpectedCharacters,
+) -> ParseError | None:
     """A refusal at the first `(` of a bare expression nested deeper than the dialect's
     bare-expression terminal counts, its parentheses closed on the line, with a hint to write it
-    in braces; otherwise ``None``."""
+    in braces; otherwise ``None``. Only where the parser reads a bare expression
+    (``_BARE_EXPRESSION_TERMINALS``)."""
     depth = _BARE_EXPRESSION_DEPTHS[dialect]
     text = source.text
     if depth is None or not text.startswith("(", offset) or offset == 0:
         return None
     if text[offset - 1] in " \t\r\n":
+        return None
+    if not _reads_bare_expression(dialect, offset, expected_terminals, error):
         return None
     level = deepest = 0
     for character in text[offset:]:
@@ -696,6 +725,24 @@ def _too_deep(source: SourceText, dialect: Dialect, offset: int) -> ParseError |
         return None
     line, column = source.position(offset)
     return ParseError(line, column, source.excerpt(offset), (), _TOO_DEEP.format(depth=depth))
+
+
+def _reads_bare_expression(
+    dialect: Dialect,
+    offset: int,
+    expected_terminals: Iterable[object],
+    error: UnexpectedToken | UnexpectedCharacters,
+) -> bool:
+    """Whether the parser stopped at ``offset`` inside a bare expression: one of the dialect's
+    bare-expression terminals may begin there, or is the token that ends right there."""
+    terminals = _BARE_EXPRESSION_TERMINALS[dialect]
+    if terminals & {str(terminal) for terminal in expected_terminals}:
+        return True
+    history = error.token_history or ()
+    if not history:
+        return False
+    before = history[-1]
+    return before.type in terminals and before.end_pos == offset
 
 
 def _expected_names(terminals: Iterable[object], dialect: Dialect) -> tuple[str, ...]:
@@ -804,7 +851,7 @@ def _map_error(
         reason = _MISSING_END if "END_KW" in {str(t) for t in expected_terminals} else ""
         line, column = source.position(offset)
         return ParseError(line, column, source.excerpt(offset), expected, reason)
-    too_deep = _too_deep(source, dialect, offset)
+    too_deep = _too_deep(source, dialect, offset, expected_terminals, error)
     if too_deep is not None:
         return too_deep
     if isinstance(error, UnexpectedToken):

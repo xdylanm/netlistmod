@@ -24,6 +24,7 @@ header and its ``.ends`` line.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any, NoReturn
 
 from lark import Token, Transformer
@@ -44,10 +45,7 @@ from netlistmod.model._rules_structure import StructureRules
 from netlistmod.model._rules_xyce import XyceRules
 from netlistmod.model._rules_ydevices import YDeviceRules
 from netlistmod.model._tree import _span
-from netlistmod.model.nodes import (
-    ParseResult,
-    _IndentedParseResult,
-)
+from netlistmod.model.nodes import ParseResult
 from netlistmod.source import SourceText
 
 # Why ``rkm=True`` is refused on a dialect, or ``None`` where it is accepted.
@@ -136,5 +134,5 @@ def parse(source: SourceText, dialect: Dialect, *, rkm: bool = False) -> ParseRe
         key=lambda span: span.start,
     )
     if indented:
-        return _IndentedParseResult(result.items, result.dialect, tuple(indented))
+        return replace(result, indented_comments=tuple(indented))
     return result

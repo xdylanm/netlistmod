@@ -273,8 +273,9 @@ decision 0027 items 1 and 3):
   warning, since the library reads that word on an element line as a value and Xyce as the model.
 - **`INDENTED_LINE_IGNORED`** reports each `IndentedLine` (section 4), and each indented line
   inside a continued statement, which is one of its trailing comments: the grammar lexes it as
-  `INDENTED_TRAILING`, and the parse records its span (`model.nodes.indented_comments`, internal),
-  which `collect_diagnostics` takes as `indented`.
+  `INDENTED_TRAILING`, and the parse records its span (the field
+  `ParseResult.indented_comments`; decision 0035 item 5), which `collect_diagnostics` takes as
+  `indented`.
 - **Sweep targets** (decision 0028 item 4; `index.py`'s `_SWEEP_LOOKUP`, a per-dialect table): a
   `.DC` sweep or `.STEP` target is resolved as Xyce resolves it. `TEMP` is no reference. A plain
   name is a parameter first (the effective assignment, the first on xyce), then an element of the

@@ -1297,25 +1297,17 @@ class ParseResult:
 
     ``dialect`` is the dialect the source was parsed with, so the document layer's name rules
     follow it.
+
+    ``indented_comments`` holds the spans of the indented lines that stand inside continued
+    statements (xyce, decision 0027 item 1), in source order. Each such line is also one of its
+    statement's trailing comments; the document layer reports it as it reports an
+    :class:`IndentedLine`. It is empty on ngspice and LTspice, and on an xyce parse without such a
+    line (decision 0035 item 5; a best-effort addition, decision 0024 item 11).
     """
 
     items: tuple[TopLevelItem, ...]
     dialect: Dialect
-
-
-@dataclass(frozen=True, slots=True)
-class _IndentedParseResult(ParseResult):
-    """A parse whose continued statements hold indented lines (xyce, decision X-D1): the spans of
-    those lines, each also one of its statement's trailing comments, so that the document layer
-    reports them as it reports an :class:`IndentedLine`. Internal while the dialect is hidden
-    (decision 0026; xm1-tasks 5.1 point 31); only a parse that has such a line is one."""
-
-    indented: tuple[Span, ...] = ()
-
-
-def indented_comments(result: ParseResult) -> tuple[Span, ...]:
-    """The indented lines inside continued statements of ``result``, in source order (xyce)."""
-    return result.indented if isinstance(result, _IndentedParseResult) else ()
+    indented_comments: tuple[Span, ...] = ()
 
 
 # What messages call each element (review R3): the edit errors and MODEL_TYPE_MISMATCH.
