@@ -37,3 +37,4 @@ them. Use [the decision record template](TEMPLATE.md).
 - [0032 — xyce controlled and behavioural sources, switches and the expression scan](0032-xyce-controlled-sources-and-switches.md)
 - [0033 — xyce transmission lines and Y-types: T, O, the Y designator (X-D4) and five Y devices](0033-xyce-lines-and-y-types.md)
 - [0034 — xyce digital devices and exclusions: U, the DIG model and X-D6](0034-xyce-digital-devices-and-exclusions.md)
+- [0035 — The xyce dialect goes public: `Dialect.XYCE`, its names and the X-M8 amendments](0035-xyce-public-dialect.md)

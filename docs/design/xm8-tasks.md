@@ -90,7 +90,7 @@ Every task that changes a file ends with the checks green, run as `uv run --env-
 
 ### Stage 2 — fixes (from G1)
 
-- [ ] **B1 — Decision record** 0035 (decision 7), if G1 confirms it.
+- [x] **B1 — Decision record** [0035](../decisions/0035-xyce-public-dialect.md) (decision 7), `proposed` until the X-M8 review.
 - [ ] **B2 and on —** as section 5.1 "Stage 2, as proposed", once the maintainer has decided the questions there.
 
 ### R1
@@ -181,3 +181,4 @@ Subject to the answers above; grammar and rule changes one after another, the re
 - 2026-12-07: stage 1 done: A1 (356 probes), A2, A3 and A4 complete with findings; the lead reproduced the gaps and defects (section 5.1, `scratchpad/xm8-g1`) and corrected section 1's exit and section 4.1. G1 questions 1 to 20 for the maintainer.
 - 2026-12-07: the maintainer answered 1, 2, 3, 6, 7, 9 to 14, 19 and 20 (14 otherwise: Xyce in both examples); 4, 5, 8 and 15 to 18 wait for a confirmation.
 - 2026-12-07: the maintainer answered the rest: 4, 8 and 15 to 18 as recommended, 5 otherwise (a public field `ParseResult.indented_comments`). G1 closed.
+- 2026-12-07: B1 done: [decision 0035](../decisions/0035-xyce-public-dialect.md), `proposed` (items 1 to 11), reviewed by the maintainer. Left to later tasks: the category of the directive-number rows (B2, by decision 0029) and whether Xyce's reading flags are a section 21 candidate or a section 7.8 limit (B6, with the maintainer).
