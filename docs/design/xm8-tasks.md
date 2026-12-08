@@ -19,7 +19,7 @@ X-M8 adds no construct. It checks the hidden xyce dialect against the plan and t
   - ngspice and LTspice behaviour, except a defect the audits find there, which is triaged at G1;
   - a release, which the maintainer decides apart from the milestone.
 
-**Exit:** every audit finding is fixed with a test, recorded as a limit, or set aside with the maintainer's agreement; the maintainer has passed the review package; `Dialect.XYCE` is public and documented; the signature snapshot changes only by the additions of section 8.2, and the compatibility test passes; the full run with ngspice, LTspice and Xyce passes from a clean clone, and CI is green.
+**Exit:** every audit finding is fixed with a test, recorded as a limit, or set aside with the maintainer's agreement; the maintainer has passed the review package; `Dialect.XYCE` is public and documented; the signature snapshot's ngspice and LTspice entries are unchanged, and the compatibility test passes with the exports G1 accepts; the full run with ngspice, LTspice and Xyce passes from a clean clone, and CI is green.
 
 ## 2. Decisions
 
@@ -54,7 +54,7 @@ Every task that changes a file ends with the checks green, run as `uv run --env-
 
 ### Stage 0
 
-- [ ] **T0 — Branch, baseline and briefs.** Branch `xm8-audit-review` from `11f911e`; the baseline run of section 4.1 with three solvers; the stage 1 briefs.
+- [x] **T0 — Branch, baseline and briefs.** Branch `xm8-audit-review` from `11f911e`; the stage 1 briefs. The baseline is X-M7's full run (section 4.1): `src/` and `tests/` are unchanged between the tree it ran on and `11f911e` (the maintainer, 2026-12-07).
 
 ### Stage 1 — audits (read-only, in parallel)
 
@@ -86,12 +86,12 @@ Every task that changes a file ends with the checks green, run as `uv run --env-
 
 ### G1
 
-- [ ] **G1 — Findings and decisions.** Section 5.1; the maintainer's decisions; the stage 2 tasks.
+- [x] **G1 — Findings and decisions.** Section 5.1; the maintainer's decisions; the stage 2 tasks.
 
 ### Stage 2 — fixes (from G1)
 
 - [ ] **B1 — Decision record** 0035 (decision 7), if G1 confirms it.
-- [ ] **B2 and on —** defined at G1. Expected from what is known now: the xyce lookaround table (A1.5); the property tests and the oracle on xyce (A2.4), as far as G1 accepts.
+- [ ] **B2 and on —** as section 5.1 "Stage 2, as proposed", once the maintainer has decided the questions there.
 
 ### R1
 
@@ -115,15 +115,69 @@ Every task that changes a file ends with the checks green, run as `uv run --env-
 - **Version:** `1.0.0`, released; tags `v1.0.0`, `v0.10.0`, `v0.9.0`. The CHANGELOG's top entry is `1.0.0`.
 - **Decisions:** 0001 to 0034, all accepted.
 - **xyce:** hidden (`netlistmod.dialects._XYCE`). 80 spec entries (74 `validated`, 6 `observed`, none `documented`); 190 `discrepancies.md` rows; 18 corpus families (a `_basic` and a `_rejects` for each of structure, elements, statements, directives, sources, transistors, controlled, lines and digital); in `xyce-devices.json` no key `planned` and 58 `excluded`.
-- **Not on xyce:** no property test or Hypothesis oracle runs on it.
+- **Property tests on xyce:** one Hypothesis property test runs on it (`tests/edits/test_xyce_edits.py`, `test_allowed_edits_keep_everything_else`); no dialect-parametrised property test or oracle does (corrected at G1, A2 4.1).
 - **Last full run** (X-M7, 2026-12-07): the solver tests with three solvers required, 5254 passed; the other tests 13443 passed, 2 skipped, coverage 99.30%.
 
 ## 5. Findings and log
 
 ### 5.1 G1 findings and decisions
 
-(Written at G1.)
+Four reports (A1: 356 probes, 300 of them also run on XyceNF 7.10; A2: the full xyce solver set, 2422 passed, and 48 rows read against their tests; A3: 650 ngspice and LTspice loads, 70 diagnostic and 75 edit cases on xyce; A4: the documents). Scratchpads `xm8-a1` to `xm8-a4`; the lead's reproductions in `xm8-g1`. Point numbers are A*n*.*m*, the report and its row.
+
+**Confirmed by the lead** (reproduced 2026-12-07): A1.7 (`.tran 1nfoo 1u` refused, Xyce runs it), A1.8 (`R1 n 0 {1k+{b}}` refused, Xyce runs it), A1.9 (a bare expression four parentheses deep refused, Xyce runs it), A1.6 (`.model qm NPN level=10` and a Q on it load without a finding, Xyce stops), A1.19 (`YDL_PARAM_KW` printed in an "Expected:" list), A4.1 (`V(X1:a)` is an `UNRESOLVED_NODE` warning and `V(X1:m)` a `NODE_INTO_INSTANCE` warning, not the "info" `names.md` says), A3.1.6 (the nine classes are not in `netlistmod.__all__`), A3.1.18 (`Scope.designator_hint` is public), A2.4.2 (each `test_xyce_*` module under `tests/edits` and `tests/document` is collected as `[ngspice]` and `[ltspice]`), A4.24 (`docs/provenance.md` names no xyce family), A2.4.3 and A3.5 (`test_broad_oracle.py:180` parametrises over `list(Dialect)`).
+
+**Found sound:** every device and statement row of the plan read, refused or excluded as Xyce does (A1.1, A1.4, A1.5, A1.12); no collision among the 12 unchecked terminals (A1.18); every dialect-keyed table has an xyce entry (A1.20); every spec and row citation collected, and the sampled rows assert what they say (A2.1, A2.2, A2.5); the corpus manifests, hashes and attributes (A2.3.1); the additions of section 8.2 empty, `None` or unreached on ngspice and LTspice (A3.1); the held `errors.md` paragraphs and `edit/api.py` texts still true, but for A3.3.2.
+
+#### Questions for the maintainer
+
+Each has a recommendation; "as recommended" answers all of them.
+
+1. **When the dialect goes public** (decision 5). Recommend (a), one pull request, stage 3 after the review.
+2. **The internal names** (decision 6; A3's table). Recommend: `Scope._functions` becomes the public property `Scope.functions` (beside `params`, `models` and `subckts`; it needs `FunctionDefinition` exported), and `scope_functions` goes; every other name stays internal. `model.xyce_levels` and `model.xyce_values` are internal submodules (decision 0024 item 1) and leave the release notes.
+3. **The nine classes in the public unions but not exported** (A3.1.6): `PortSource`, `DataTable`, `LibCall`, `GlobalParamStatement`, `FuncStatement`, `PrintDirective`, `IndentedLine`, `PreprocessDirective`, `FunctionDefinition`. A user cannot match them with `isinstance` from a public import. Recommend: export all nine from `netlistmod` and `netlistmod.model` at C1, as best-effort additions.
+4. **`Scope.designator_hint`** (A3.1.18), public by name only, read only inside the package and in no release yet. Recommend: rename it `_designator_hint` in stage 2.
+5. **`_IndentedParseResult`** (A3.1.19), the `ParseResult` subclass an xyce parse returns (`type(r) is ParseResult` is false on xyce only). Recommend: keep it internal and say in the usage guide that an xyce parse result may be a subclass; *alternative:* a defaulted public field `ParseResult.indented_comments`.
+6. **A decision record** (decision 7). Recommend: 0035, also carrying the amendments decision 0027 made but the architecture never received (§6.3 rule 10 and §19 decision 21, A4.14) and an xyce paragraph in §6.4.
+7. **Corpus origin** (decision 8; A2.3.7). Recommend: the authored files, with family-level provenance as for ngspice and LTspice.
+8. **The evidence** (decision 9). Recommend as written.
+9. **Property tests on xyce** (A2.4; A2's estimates). (a) the minimum: the broad oracle gets an xyce branch, the usage-docs tests a per-dialect expectation, the duplicate runs go (about half a day); (b) **recommended:** (a) plus an xyce element oracle and the edit and topology properties on xyce (about 2.5 days), since those test round-trip and minimal diffs (P3); the device oracles and the device, line, controlled and behavioural edit properties become a limit; (c) full parity (5 to 6 days).
+10. **Directive numbers with trailing letters** (A1.7): `.tran 1nfoo 1u`, `.dc … 0.1foo`, `.ic v(n)=1foo`, `.step … 1kfoo`, `.data` values and the like run in Xyce, and the library refuses them, with no row; `numbers.md` says Xyce refuses them too, and the `.DATA` message says "is not a number Xyce reads". Recommend: keep the refusal (P5), add the `refuses/runs` rows, correct `numbers.md`, reword the message.
+11. **Nested braces and four-deep parentheses** (A1.8, A1.9): both refused, Xyce runs both. Recommend: keep the refusals; a `manual` row for nested braces (as row 113 for TABLE) and a `library-limit` row for the depth, with a line in `numbers.md` and a hint "write it in braces".
+12. **A Q on an unknown LEVEL** (A1.6): loads silently, Xyce stops. Recommend: a `reads/stops` `library-limit` row (the levels table names the levels the library knows); no new diagnostic.
+13. **The "Expected:" lists on xyce** (A1.19, X-M7 R1 nit 7): ngspice meanings for `P_NAME`, `U_NAME` and `CONTROL_KW`, and 26 terminals printed raw. Recommend: fix in X-M8 (the xyce entries of `_DIALECT_TERMINAL_NAMES`), with hints for `$`, `//` and `µ` (A4.12), which ngspice users will meet.
+14. **The usage examples with `--dialect xyce`** (A4.30, A3.5): `edit_and_simulate.py` would run Xyce with LTspice's command line. Recommend: `read_only_demo.py` offers xyce (no solver); `edit_and_simulate.py` keeps ngspice and LTspice, with Xyce support a later candidate; *alternative:* add Xyce to it (`XYCE_EXE`, Xyce's command line and raw file).
+15. **xyce in the signature snapshot** (A3.1.20). Recommend: add xyce topology digests at C1 (`_MODES[Dialect.XYCE]`); the exit criterion is reworded (section 1).
+16. **The messages "out of scope for v1"** on the ngspice digital U and LTspice `.machine` (A3.4). Recommend: keep them (a message change for no gain); only docs and docstrings change.
+17. **The hidden-dialect helper** (`_hidden_member`, A3.5). Recommend: remove it at C1; decision 0026 records the method for a later dialect.
+18. **`validated_on`** (A2.1.3) records the first validation. Recommend: keep that meaning and say so in the grammar README.
+19. **The Xyce clean-room rule in `AGENTS.md` and `CONTRIBUTING.md`** (A4.26), today only in §12 and decision 0026. Recommend: add it to both.
+20. **Checker hardening** (A2.1.4, A2.2.8): a spec's solver test must be the dialect's, an `observed` entry needs a `validation_note`, and a row cites a library test and a solver test (rows 250 and 251 exempt). Recommend: yes, in stage 2.
+
+#### The maintainer's answers (2026-12-07)
+
+Answered: 1, 2, 3, 6 (the maintainer reviews record 0035 once written), 7 (author xdylanm, license MIT, as the manifests already say), 9 (b), 10, 11, 12, 13, 19 and 20 as recommended; 14 **otherwise:** Xyce is added to both `read_only_demo.py` and `edit_and_simulate.py`. The architecture changes (B1, B6, C2) are reviewed with the maintainer one by one. Then 4, 8 and 15 to 18 as recommended; 5 **otherwise:** the alternative, a defaulted public field `ParseResult.indented_comments` (empty on ngspice and LTspice) in place of the subclass `_IndentedParseResult`, a best-effort addition in record 0035 and the release notes. Also: the work of 14 is accepted (Xyce discovery, its command line and a raw reader inside `edit_and_simulate.py`); the node classes exported since 1.0.0 get their release note with X-M8, and no release is planned before it.
+
+#### Stage 2, as proposed
+
+Subject to the answers above; grammar and rule changes one after another, the rest in parallel on disjoint files.
+
+- **B1 — Decision record 0035** (questions 1 to 6, 10 to 13, 16): going public, the names, the exports, the 0027 amendments, §6.4, and the amendments of §6.7, §17 and decision 0021 item 11 that decision 0034 left for X-M8 (the texts change at C2).
+- **B2 — Grammar, messages and rows** (questions 10 to 13): the rows of A1.6 to A1.9 and their tests; the `.DATA` message; the "Expected:" names and the `$`, `//` and `µ` hints; the `continuation_line` wording (A1.13); the `designator_hint` rename (question 4).
+- **B3 — Evidence** (question 20): a library-side test for row 202 (A2.2.3); row 115's never-run note (A2.2.4); H and I rejects (A2.3.5); a `statements_basic` CRLF twin (A2.3.2); the include fragments round-tripped inside wrappers, or a limit (A2.3.3); stale spec notes `XY-NUM-001` and `XY-LIB-001` (A2.1.5); the checker hardening.
+- **B4 — Tests on xyce** (question 9): the duplicate runs (A2.4.2); the broad oracle and the usage-docs tests (A2.4.3); the element oracle and the edit and topology properties (A2.4 plan).
+- **B5 — The xyce grammar docs:** `names.md` (A4.1, A4.9 an N9 row for the U designator, A4.10), `numbers.md` (A4.2, A4.3, A1.11), `scoping.md` (A4.4), `devices.md` (A4.9), the README's discrepancy summary with counts by section and category (A4.5, A2.2.7), its internal-classes paragraph (A4.7), its lookaround table from A1's draft with the checked terminals apart (A1.17, A4.6), `validated_on` (question 18); the plan's stale lines (A1.2, A1.3, A1.16, A4.28, and section 8.2's wording, A3.1.6, A3.1.7, A3.1.13, A3.1.16).
+- **B6 — Architecture and records:** §4's layout (A4.13), §7.8's limits (A4.17), §10.3's Xyce discovery and harness (A4.19), §17's list of the 13 xyce codes (A4.21), §21 or a documented limit for `-hspice-ext` and `-redefined_params` (A4.22); `testing.md` (A4.23); `provenance.md`'s xyce families, an Xyce evidence policy and a test that every corpus family has a row (A4.24); `CONTRIBUTING.md` (A4.25) and question 19.
+
+**Stage 3 additions** (from A3 and A4, beside C1 to C3): the exports (question 3) and `Scope.functions` (question 2); A3.3.2's corrected `.FUNC` sentence; A3.3.3's `MODEL_TYPE_MISMATCH` paragraph for O, YTRANSLINE, YLIN, YMEMRISTOR and U; A3.3.4's `rkm` row; the `edit/api.py` texts A3.3.6 to A3.3.12; `Transistor.area`'s docstring (A3.1.14); the dialects module's stale text (A3.5.y); the usage examples (question 14); the snapshot (question 15); the guides outlined by A4 (item 1) and the CHANGELOG outline (A4 item 4, the seven node classes already exported since 1.0.0 among them, A3.1.15).
+
+**Set aside** (no change): A1.14 (`YPDE!d1` is a `ParseError`, not `UnsupportedConstruct`), A1.21 (wording on forms Xyce stops on), A2.3.4 (two manifests with CRLF), A4.8 (a by-construct summary of the grammar README; stage 3 may add one), A1.4 (§2.1.7 of [xyce-ref] is never cited; by its place between `.END` and `.FFT`, presumably `.ENDS`, which the grammar reads; to confirm in the manual).
+
+**For the review package** (G3): A4's limits list (item 5: 39 `library-limit` rows in nine groups, 18 `manual-error` rows, the other limits O1 to O9), with the rows question 10 to 12 add.
 
 ### 5.2 Log
 
 - 2026-12-07: task list written; X-M7 merged as #41.
+- 2026-12-07: the maintainer: X-M7's full run stands as the baseline (T0); stage 1 started, A1 to A4 in parallel.
+- 2026-12-07: stage 1 done: A1 (356 probes), A2, A3 and A4 complete with findings; the lead reproduced the gaps and defects (section 5.1, `scratchpad/xm8-g1`) and corrected section 1's exit and section 4.1. G1 questions 1 to 20 for the maintainer.
+- 2026-12-07: the maintainer answered 1, 2, 3, 6, 7, 9 to 14, 19 and 20 (14 otherwise: Xyce in both examples); 4, 5, 8 and 15 to 18 wait for a confirmation.
+- 2026-12-07: the maintainer answered the rest: 4, 8 and 15 to 18 as recommended, 5 otherwise (a public field `ParseResult.indented_comments`). G1 closed.
