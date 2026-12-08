@@ -149,7 +149,8 @@ def test_queries_run_on_every_accept_file(path: Path) -> None:
     + [("transistors_basic/bjt_crlf.cir", "transistors_basic/bjt.cir")]
     + [("controlled_basic/dependent_crlf.cir", "controlled_basic/dependent.cir")]
     + [("lines_basic/ydevices_crlf.cir", "lines_basic/ydevices.cir")]
-    + [("digital_basic/digital_crlf.cir", "digital_basic/digital.cir")],
+    + [("digital_basic/digital_crlf.cir", "digital_basic/digital.cir")]
+    + [("statements_basic/subckt_crlf.cir", "statements_basic/subckt.cir")],
 )
 def test_a_crlf_twin_reads_as_its_lf_file(crlf: str, lf: str) -> None:
     crlf_bytes = (CORPUS / crlf).read_bytes()
@@ -163,6 +164,46 @@ def test_a_crlf_twin_reads_as_its_lf_file(crlf: str, lf: str) -> None:
     ]
     assert twin.signature().digest() == plain.signature().digest()
     assert [d.code for d in twin.diagnostics] == [d.code for d in plain.diagnostics]
+
+
+_FRAGMENTS = sorted(
+    path
+    for family in ACCEPT_FAMILIES
+    for path in (CORPUS / family).iterdir()
+    if path.suffix in {".inc", ".lib"}
+)
+
+
+def test_the_include_fragments_are_statements_basics() -> None:
+    assert [path.name for path in _FRAGMENTS] == [
+        "buffer.inc",
+        "corner.lib",
+        "models.inc",
+        "stage.inc",
+    ]
+
+
+@pytest.mark.parametrize("path", _FRAGMENTS, ids=_id)
+def test_an_include_fragment_round_trips_inside_a_wrapper(path: Path) -> None:
+    # X-M8 B3: a fragment has no title and no `.END`, so it is read between a title line and
+    # `.END`; its own lines tile exactly its bytes, and the whole saves back byte for byte.
+    fragment = path.read_bytes()
+    assert fragment.endswith(b"\n") and b"\r" not in fragment
+    title, end = b"wrapper\n", b".END\n"
+    data = title + fragment + end
+    source = SourceText.from_bytes(data)
+    items = parse(source, _XYCE).items
+    start, stop = len(title), len(title) + len(fragment)
+    inner = [item for item in items if start <= item.span.start < stop]
+    assert inner and inner[0].span.start == start and inner[-1].span.end == stop
+    assert [item.span for item in items] == [
+        items[0].span,
+        *(i.span for i in inner),
+        items[-1].span,
+    ]
+    assert source.to_bytes() == data
+    netlist = Netlist.from_text(data.decode("utf-8"), dialect=_XYCE)
+    assert netlist.to_bytes() == data
 
 
 def _reject_cases() -> list[tuple[str, str]]:

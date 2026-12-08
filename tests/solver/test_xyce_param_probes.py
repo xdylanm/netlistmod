@@ -331,6 +331,24 @@ def test_another_instance_parameter_name_runs(
     assert _v2(solver, tmp_path, "1e12", lines) == pytest.approx(1.0, rel=1e-6)
 
 
+@pytest.mark.parametrize(
+    ("r2", "lines"),
+    [("{1µ}", ""), ("{p}", ".param p={2µ}\n"), ("{1kfoo}", ""), ("'1µ'", "")],
+    ids=["micro", "param-micro", "trailing-letters", "quoted-micro"],
+)
+def test_a_braced_value_xyce_cannot_read_loads_and_stops_xyce(
+    solver: Solver, tmp_path: Path, r2: str, lines: str
+) -> None:
+    """X-M8 B3: inside braces or quotes the library reads no number (architecture §8), so `µ` and
+    letters outside the expression reader's list load without a finding; Xyce stops, "syntax error
+    in expression" (discrepancies.md, `reads/stops`, `library-limit`)."""
+    text = _divider(r2, lines)
+    assert Netlist.from_text(text, dialect=_XYCE).diagnostics == ()
+    result = run(solver, tmp_path, text)
+    assert result.returncode == 1, result.log
+    assert "syntax error in expression" in result.log
+
+
 # Nested braces and deep bare expressions (X-M8 B2; decision 0035 item 6). Each value is 1k.
 
 

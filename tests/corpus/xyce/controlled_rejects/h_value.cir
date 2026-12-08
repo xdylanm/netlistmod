@@ -1,0 +1,6 @@
+reject: VALUE= in the place of H's controlling source
+V1 in 0 2
+R9 in 0 1k
+H1 out 0 VALUE={1k*I(V1)}
+RL out 0 1k
+.END

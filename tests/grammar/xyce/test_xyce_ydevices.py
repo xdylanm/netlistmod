@@ -766,6 +766,21 @@ def test_a_step_of_a_y_device_alone_has_no_default_parameter() -> None:
 
 
 @pytest.mark.parametrize(
+    "line",
+    [
+        "YTRANSLINE l1 1 2 tm LEN=1 LUMPS=0.5\n.model tm transline r=1 l=1n c=1p",
+        "YTRANSLINE l1 1 2 tm LEN=1 LUMPS=0\n.model tm transline r=1 l=1n c=1p",
+        "YDELAY d1 3 0 1 0 TD=0\nR3 3 0 1",
+    ],
+    ids=["lumps-fraction", "lumps-zero", "td-zero"],
+)
+def test_a_value_out_of_xyces_range_is_read_without_findings(line: str) -> None:
+    # The range row (`reads/stops`, `library-limit`; point 52): values are not range-checked.
+    netlist = _netlist(f"{line}\n")
+    assert netlist.diagnostics == ()
+
+
+@pytest.mark.parametrize(
     ("device", "line"),
     [
         ("YDELAY!d1", "YDELAY d1 2 0 1 0 TD=1n"),

@@ -4,7 +4,7 @@
   "license": "MIT",
   "author": "xdylanm",
   "date": "2026-11-22",
-  "notes": "Each fixture is one construct the library refuses; line and column are 1-based. 'error' is ParseError or UnsupportedConstruct. 'xyce' is what XyceNF 7.10.0 does with the fixture and an added `.op` (stops, or runs: a discrepancies.md row), checked by tests/solver/test_xyce_solver_corpus.py.",
+  "notes": "Each fixture is one construct the library refuses; line and column are 1-based. 'error' is ParseError or UnsupportedConstruct. 'xyce' is what XyceNF 7.10.0 does with the fixture and an added `.op` (stops, or runs: a discrepancies.md row), checked by tests/solver/test_xyce_solver_corpus.py. i_fn_before_ac.cir: Authored in this repository for X-M8 (task B3), by xdylanm, MIT.",
   "fixtures": {
     "fn_before_ac.cir": {
       "sha256": "b92122e4422b53faaf9fe9d9bf2455c87cd71701fc61aea7fe5f83921332d2c0",
@@ -52,6 +52,14 @@
       "column": 33,
       "error": "ParseError",
       "note": "an unbalanced parenthesis (XY-SRC-002)",
+      "xyce": "runs"
+    },
+    "i_fn_before_ac.cir": {
+      "sha256": "e8355c0bbf121428e900d96a753d80f2b9d676c1c399bf197599816e95796092",
+      "line": 2,
+      "column": 21,
+      "error": "ParseError",
+      "note": "an I line's function stands last (XY-SRC-001)",
       "xyce": "runs"
     },
     "p_complex_z0.cir": {

@@ -4,7 +4,7 @@
   "license": "MIT",
   "author": "xdylanm",
   "date": "2026-11-28",
-  "notes": "Each fixture is one E, F, G, H, B, S or W construct the library refuses; line and column are 1-based. 'error' is ParseError or UnsupportedConstruct. 'xyce' is what XyceNF 7.10.0 does with the fixture and an added `.op` (stops, or runs: a discrepancies.md row), checked by tests/solver/test_xyce_solver_corpus.py.",
+  "notes": "Each fixture is one E, F, G, H, B, S or W construct the library refuses; line and column are 1-based. 'error' is ParseError or UnsupportedConstruct. 'xyce' is what XyceNF 7.10.0 does with the fixture and an added `.op` (stops, or runs: a discrepancies.md row), checked by tests/solver/test_xyce_solver_corpus.py. h_value.cir: Authored in this repository for X-M8 (task B3), by xdylanm, MIT.",
   "fixtures": {
     "b_other_quantity.cir": {
       "sha256": "b688fbbc1b2b1ab33055e5d8ea7dfd93c1f91d72ff539b5b856d2ef120b7276e",
@@ -109,6 +109,14 @@
       "error": "ParseError",
       "note": "G's list is M (XY-VCC-001)",
       "xyce": "runs"
+    },
+    "h_value.cir": {
+      "sha256": "bc129af53d1681b0bc4155439cc27472e649797d4c52c751c38e51b44e1376fc",
+      "line": 4,
+      "column": 10,
+      "error": "ParseError",
+      "note": "`VALUE=` in the controlling source's place: H takes a source and a gain (XY-CCC-001)",
+      "xyce": "stops"
     },
     "poly_braced_coefficient.cir": {
       "sha256": "91e8149312c5ff8c9e5f072aa9f274aecf1a81ddb1c6a79130a69a5a8ce2d933",

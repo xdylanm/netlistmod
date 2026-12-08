@@ -73,6 +73,14 @@ def solver_fields() -> dict[Path, dict[str, Any]]:
     return found
 
 
+# Rejects on which Xyce 7.10 stops, or now and then crashes instead (an access violation): YMIL
+# stopped or crashed in every X-M7 probe (decision 0034 item 10), and crashed 1 run in 30 at X-M8.
+_ACCESS_VIOLATION = 0xC0000005
+_CRASHES: dict[str, set[int]] = {
+    "lines_rejects/y_internal_type.cir": {_ACCESS_VIOLATION, _ACCESS_VIOLATION - 2**32},
+}
+
+
 def with_op(data: bytes) -> bytes:
     """``data`` with an ``.op`` line before its ``.END`` (or at its end), in its line endings."""
     eol = b"\r\n" if b"\r\n" in data else b"\n"
@@ -174,7 +182,8 @@ def test_xyce_stops_on_or_runs_each_rejection(
     path = CORPUS / family / name
     result = run(solver, tmp_path, with_op(path.read_bytes()), name=name)
     if outcome == "stops":
-        assert result.returncode == 1, result.log
+        accepted = {1} | _CRASHES.get(f"{family}/{name}", set())
+        assert result.returncode in accepted, result.log
     else:
         assert outcome == "runs"
         assert result.ok, result.log

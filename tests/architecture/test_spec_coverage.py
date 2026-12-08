@@ -247,6 +247,7 @@ DISCREPANCIES = ROOT / "docs" / "grammars" / "ngspice" / "discrepancies.md"
 RULE_ROW = re.compile(r"^\| ([A-Z]\d+) \|(.*)\| ([^|]*) \| ([^|]*) \|$", re.MULTILINE)
 VALIDATED_ON_LINE = re.compile(r"^Validated on: \w+ [\w.]+ \(\d{4}-\d{2}-\d{2}\)(?:, .+)?$", re.M)
 TEST_CITATION = re.compile(r"`(?:(tests/[\w/]+\.py)::)?(test_\w+)`")
+SOLVERS = ("ngspice", "ltspice", "xyce")
 
 
 def _solver_test_names(root: Path) -> set[str]:
@@ -256,21 +257,43 @@ def _solver_test_names(root: Path) -> set[str]:
     return names
 
 
+def _is_own_solver_test(reference: str, solver: str) -> bool:
+    """Whether a ``tests/solver/`` reference is ``solver``'s: its file is ``test_<solver>_…``, or,
+    in a file that names no solver (decision 0012's probes, shared by ngspice and LTspice), its
+    test is ``test_<solver>_…``."""
+    path, _, selector = reference.partition("::")
+    name = path.removeprefix(SOLVER_TESTS)
+    if name.startswith(f"test_{solver}_"):
+        return True
+    names_a_solver = any(name.startswith(f"test_{other}_") for other in SOLVERS)
+    return not names_a_solver and selector.startswith(f"test_{solver}_")
+
+
 def check_validation_status(
-    root: Path, spec_directory: Path, discrepancies: Path, solver: str = "ngspice"
+    root: Path,
+    spec_directory: Path,
+    discrepancies: Path,
+    solver: str = "ngspice",
 ) -> None:
     """Tie each spec entry's status to its solver evidence (decision 0008, architecture §11.2).
 
     ``validated`` and ``observed`` need a ``validated_on`` list (``solver``, ``version`` and
     ``date`` in each item, the solver being the dialect's) and a ``tests/solver/`` test;
     ``disputed`` needs a row in ``discrepancies.md`` that names the id; ``documented`` needs a
-    ``validation_note``.
+    ``validation_note``, and so does ``observed``. Every ``tests/solver/`` reference is the
+    dialect's own solver test (decision 0035 item 9).
     """
     discrepancy_text = discrepancies.read_text(encoding="utf-8")
-    for identifier, entry in _load_specs(spec_directory).items():
+    specs = _load_specs(spec_directory)
+    for identifier, entry in specs.items():
         status = entry.get("status")
         if status not in STATUSES:
             raise ValueError(f"Unknown status in {identifier}: {status!r}")
+        for reference in entry.get("tests") or []:
+            if str(reference).startswith(SOLVER_TESTS) and not _is_own_solver_test(
+                str(reference), solver
+            ):
+                raise ValueError(f"{identifier} cites another dialect's solver test: {reference}")
         if status in ("validated", "observed"):
             records = entry.get("validated_on")
             if not isinstance(records, list) or not records:
@@ -288,8 +311,10 @@ def check_validation_status(
         elif status == "disputed":
             if not re.search(rf"^\|.*\b{re.escape(identifier)}\b.*\|$", discrepancy_text, re.M):
                 raise ValueError(f"disputed entry has no discrepancies.md row: {identifier}")
-        elif not isinstance(entry.get("validation_note"), str) or not entry["validation_note"]:
-            raise ValueError(f"documented entry has no validation_note: {identifier}")
+        if status in ("documented", "observed") and not (
+            isinstance(entry.get("validation_note"), str) and entry["validation_note"]
+        ):
+            raise ValueError(f"{status} entry has no validation_note: {identifier}")
 
 
 def check_rule_tables(root: Path, documents: list[Path], discrepancies: Path) -> None:
@@ -417,14 +442,15 @@ def _status_project(tmp_path: Path, entry: str, discrepancy: str = "") -> tuple[
     (specs / "NG-TEST-001.yaml").write_text("id: NG-TEST-001\n" + entry, encoding="utf-8")
     solver = tmp_path / "tests" / "solver"
     solver.mkdir(parents=True)
-    (solver / "test_probe.py").write_text("def test_probe():\n    pass\n", encoding="utf-8")
+    (solver / "test_ngspice_probe.py").write_text("def test_probe():\n    pass\n", "utf-8")
     discrepancies = tmp_path / "discrepancies.md"
     discrepancies.write_text(f"| Solver | Library | Evidence |\n{discrepancy}", encoding="utf-8")
     return specs, discrepancies
 
 
 _RECORD = "validated_on:\n- solver: ngspice\n  version: '47'\n  date: '2026-10-31'\n"
-_SOLVER_TEST = "tests: [tests/solver/test_probe.py::test_probe]\n"
+_SOLVER_TEST = "tests: [tests/solver/test_ngspice_probe.py::test_probe]\n"
+_NOTE = "validation_note: observed on ngspice 47\n"
 _SUMMARY = (
     "| [NG-TEST-001](./specs/NG-TEST-001.yaml) | thing | {status} | {tests} |"
     " ngspice 47 (2026-10-31) |\n\n{totals}\n"
@@ -432,7 +458,7 @@ _SUMMARY = (
 _SUMMARY_ENTRY = (
     "construct: thing\nstatus: validated\n"
     + _RECORD
-    + "tests: [tests/grammar/x.py::test_x, tests/solver/test_probe.py::test_probe]\n"
+    + "tests: [tests/grammar/x.py::test_x, tests/solver/test_ngspice_probe.py::test_probe]\n"
 )
 _TOTALS = "1 entries: 1 validated, 0 observed, 0 disputed, 0 documented."
 
@@ -475,7 +501,7 @@ def test_status_summary_is_the_generated_table(tmp_path: Path) -> None:
     ("entry", "discrepancy"),
     [
         ("status: validated\n" + _RECORD + _SOLVER_TEST, ""),
-        ("status: observed\n" + _RECORD + _SOLVER_TEST, ""),
+        ("status: observed\n" + _RECORD + _SOLVER_TEST + _NOTE, ""),
         ("status: disputed\n", "| reads it differently (NG-TEST-001) | x | y |\n"),
         ("status: documented\nvalidation_note: the solver cannot tell\n", ""),
     ],
@@ -504,12 +530,39 @@ def test_status_check_accepts_backed_statuses(tmp_path: Path, entry: str, discre
             "  date: '2026-10-31'\n" + _SOLVER_TEST,
             "another solver",
         ),
+        # Decision 0035 item 9: an `observed` entry has a `validation_note`, and a solver test
+        # is the dialect's own.
+        ("status: observed\n" + _RECORD + _SOLVER_TEST, "observed entry has no validation_note"),
+        (
+            "status: validated\n" + _RECORD + "tests: [tests/solver/test_xyce_probe.py::test_x]\n",
+            "another dialect's solver test",
+        ),
+        (
+            "status: validated\n"
+            + _RECORD
+            + "tests: [tests/solver/test_shared.py::test_ltspice_x]\n",
+            "another dialect's solver test",
+        ),
+        (
+            "status: validated\n"
+            + _RECORD
+            + "tests: [tests/solver/test_ngspice_probe.py::test_probe,"
+            " tests/solver/test_ltspice_probe.py::test_ngspice_x]\n",
+            "another dialect's solver test",
+        ),
     ],
 )
 def test_status_check_rejects_unbacked_statuses(tmp_path: Path, entry: str, message: str) -> None:
     specs, discrepancies = _status_project(tmp_path, entry)
     with pytest.raises(ValueError, match=message):
         check_validation_status(tmp_path, specs, discrepancies)
+
+
+def test_a_shared_solver_file_counts_for_the_dialect_its_test_names(tmp_path: Path) -> None:
+    # Decision 0012's probes are one file for ngspice and LTspice; each test names its solver.
+    reference = "tests: [tests/solver/test_shared.py::test_ngspice_x]\n"
+    specs, discrepancies = _status_project(tmp_path, "status: validated\n" + _RECORD + reference)
+    check_validation_status(tmp_path, specs, discrepancies)
 
 
 _TABLE = "| ID | Rule | Manual | Status | Tests |\n|---|---|---|---|---|\n"

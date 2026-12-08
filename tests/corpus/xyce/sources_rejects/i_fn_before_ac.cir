@@ -1,0 +1,4 @@
+reject: the function stands last
+I1 0 1 SIN(0 1m 1k) AC 1
+R1 1 0 1k
+.END

@@ -4,7 +4,7 @@
   "license": "MIT",
   "author": "xdylanm",
   "date": "2026-11-16",
-  "notes": "The parameters, functions, models, subcircuits, includes and libraries of X-M1 B3 and B4. The .inc and .lib files are the files includes.cir includes, never read as netlists; the solver test copies the family beside each netlist and adds `.op` before `.END`.",
+  "notes": "The parameters, functions, models, subcircuits, includes and libraries of X-M1 B3 and B4. The .inc and .lib files are the files includes.cir includes, never read alone as netlists; the solver test copies the family beside each netlist and adds `.op` before `.END`. The `_crlf` file is the CRLF variant of its LF twin, byte for byte otherwise (Authored in this repository for X-M8 (task B3), by xdylanm, MIT). tests/grammar/xyce/test_xyce_corpus.py also reads each .inc and .lib file inside a minimal netlist, byte for byte.",
   "fixtures": {
     "buffer.inc": {
       "sha256": "2537ef957d0fa0beed2f2e9c4fdee5f313289664f41f24aff7ce6e513c61fc7e",
@@ -24,6 +24,7 @@
       "sha256": "7adb39c4fc217ff2a8906bfb8a3b0b27a2cee7fa9fa58711288a4899855bc859",
       "role": "included whole by includes.cir (`.include`)"
     },
-    "subckt.cir": "61944cc5c57ed614365999edd9f869520245e9e6fffcf91a17a7ea59d76bacca"
+    "subckt.cir": "61944cc5c57ed614365999edd9f869520245e9e6fffcf91a17a7ea59d76bacca",
+    "subckt_crlf.cir": "e32386cb64826ec3fed9175d98fb9e5523742da6c2ad6d95fca6ee25b3dedc70"
   }
 }
