@@ -117,6 +117,10 @@ YTRANSLINE, YDELAY, YLIN, YACC and YMEMRISTOR is read by its grammar rule (`XY-Y
 devices `XY-YTL-001`, a `LumpedLine` with a TRANSLINE model; `XY-YDL-001`, an `IdealDelay`; `XY-YLN-001`, a `LinearDevice` with a LIN model and its Touchstone file; `XY-YAC-001`, an `AcceleratedMass`; and `XY-YMR-001`, a `Memristor` with a MEMRISTOR model), and its designator is `Y<type>!<name>`; any other first field is a `ParseError`, not an Xyce Y device
 type, unless it is an excluded type.
 
+A U line is read by its letter, and its designator is Xyce's name for it, `U<type>!<name>[!<N>]`:
+the type, the name and a written `(N)` as written (`U1 INV` is `UINV!1`, `U1 AND(2)` `UAND!1!2`;
+[names.md](./names.md) N9, `XY-DIG-001`). `U1` is a `KeyError` or `EditError` that names the form.
+
 The 58 excluded types (decision X-D6, [decision 0034](../../decisions/0034-xyce-digital-devices-and-exclusions.md)
 items 9 to 12; `XY-UNS-001`) raise `UnsupportedConstruct`, "<TYPE> device, out of scope on Xyce", by
 their own rows:
