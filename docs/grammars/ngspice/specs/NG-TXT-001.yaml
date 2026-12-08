@@ -14,6 +14,7 @@ validated_on:
   - solver: ngspice
     version: "47"
     date: "2026-11-11"
+validation_note: The manual gives the comment markers (§2.4.4) but is silent on quoting in generic directive text, on whether braces protect a marker, and on // in an .include path; those readings rest on ngspice 47 (the include-path probes and the lone-CR probe).
 grammar:
   - rest
   - line_rest

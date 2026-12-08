@@ -10,6 +10,8 @@ validated_on:
 - solver: ngspice
   version: '47'
   date: '2026-10-31'
+validation_note: The manual's scale-factor table does not list the micro sign U+00B5, so its reading as micro
+  rests on ngspice 47, which reads 1µ as 1u (test_standard_numbers_agree_with_solver).
 grammar:
 - _MICRO
 tests:

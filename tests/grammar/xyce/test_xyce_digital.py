@@ -423,6 +423,12 @@ def test_a_netlist_with_a_u_reads_without_findings() -> None:
     assert isinstance(reference.target, ModelStatement)
 
 
+@pytest.mark.parametrize("model", [".model dz DIG RLOAD=0", ".model dz DIG(S0RLO=0 RLOAD=0)"])
+def test_a_dig_value_out_of_xyces_range_is_read_without_findings(model: str) -> None:
+    # The range row (`reads/stops`, `library-limit`; decision 0034 item 5): not range-checked.
+    assert _findings(_netlist(f"U1 INV dp 0 a o dz\n{model}\n")) == []
+
+
 def test_a_true_on_a_u_is_no_parameter_reference() -> None:
     netlist = _netlist("U1 DFF dp 0 a a a a o q dm IC=TRUE,{zz}\nR2 q 0 1\n")
     assert _codes(netlist) == [DiagnosticCode.UNRESOLVED_PARAM]

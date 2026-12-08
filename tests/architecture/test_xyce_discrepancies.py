@@ -11,6 +11,10 @@ checked. So each row also states its facts in the **Library/Xyce** column, one `
 pair per form, from a closed vocabulary (X-M2.1 R1): the pairs must fit the row's section, and a
 ``reads/stops`` or ``reads/hangs`` pair must be ``manual`` or ``library-limit`` in any section.
 ``none`` is allowed only on a row whose library cell says it is not a reading.
+
+Each row's evidence cites a library test (outside ``tests/solver/``) and an Xyce solver test
+(decision 0035 item 9), except the row that is not a reading (Xyce's ``-r`` abort) and the row on
+the forms that hang Xyce, which are never run; each is found by its content, not its line.
 """
 
 from __future__ import annotations
@@ -149,6 +153,81 @@ def test_the_evidence_names_tests_that_exist(row: Row) -> None:
         assert re.search(rf"^def {name}\(", source.read_text(encoding="utf-8"), re.M), (
             f"{path}::{name}"
         )
+
+
+SOLVER_TESTS = "tests/solver/"
+XYCE_SOLVER_TESTS = "tests/solver/test_xyce_"
+NEVER_RUN = "never run"  # the library cell of the row on the forms that hang Xyce says so
+
+
+def evidence_exemption(row: Row) -> str | None:
+    """Why ``row`` need not cite a library and a solver test, or None (decision 0035 item 9)."""
+    if row.cells["Library/Xyce"] == NOT_A_READING:
+        return "not a reading"
+    if {side for _, side in _pairs(row)} == {"hangs"} and NEVER_RUN in row.cells[
+        "Library behaviour"
+    ]:
+        return "never run"
+    return None
+
+
+def check_evidence(row: Row) -> None:
+    """A row cites a library test and an Xyce solver test, unless it is exempt."""
+    if evidence_exemption(row) is not None:
+        return
+    paths = [path for path, _ in _CITATION.findall(row.cells["Evidence"])]
+    if not any(path.startswith(XYCE_SOLVER_TESTS) for path in paths):
+        raise ValueError(f"line {row.line}: the evidence cites no Xyce solver test")
+    if all(path.startswith(SOLVER_TESTS) for path in paths):
+        raise ValueError(f"line {row.line}: the evidence cites no library test")
+
+
+@pytest.mark.parametrize("row", ROWS, ids=_id)
+def test_every_row_cites_a_library_test_and_a_solver_test(row: Row) -> None:
+    check_evidence(row)
+
+
+def test_the_rows_exempt_from_citing_both_are_the_r_abort_and_the_hangs() -> None:
+    exempt = {row.line: reason for row in ROWS if (reason := evidence_exemption(row))}
+    assert sorted(exempt.values()) == ["never run", "not a reading"], exempt
+
+
+_GRAMMAR = "`tests/grammar/xyce/test_x.py::test_x`"
+_SOLVER = "`tests/solver/test_xyce_x.py::test_x`"
+
+
+def _row(evidence: str, pairs: str = "`refuses/runs`", library: str = "`ParseError`.") -> Row:
+    cells = {"Library behaviour": library, "Library/Xyce": pairs, "Evidence": evidence}
+    return Row("section", 7, cells)
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        _row(f"{_SOLVER}; {_GRAMMAR}"),
+        _row(_SOLVER, NOT_A_READING, "Not a reading."),
+        _row(_GRAMMAR, "`refuses/hangs`", f"`ParseError`. These are {NEVER_RUN}."),
+    ],
+)
+def test_the_evidence_check_accepts_a_row_citing_both_or_an_exempt_row(row: Row) -> None:
+    check_evidence(row)
+
+
+@pytest.mark.parametrize(
+    ("row", "message"),
+    [
+        (_row(_GRAMMAR), "no Xyce solver test"),
+        (_row(_SOLVER), "no library test"),
+        (_row(f"`tests/solver/test_ngspice_x.py::test_x`; {_GRAMMAR}"), "no Xyce solver test"),
+        (_row(_GRAMMAR, "`refuses/hangs`"), "no Xyce solver test"),
+        (_row(_GRAMMAR, "`refuses/runs`; `refuses/hangs`", NEVER_RUN), "no Xyce solver test"),
+    ],
+)
+def test_the_evidence_check_rejects_a_row_missing_a_library_or_a_solver_test(
+    row: Row, message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        check_evidence(row)
 
 
 def _pairs(row: Row) -> list[tuple[str, str]]:

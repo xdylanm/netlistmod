@@ -3,6 +3,7 @@ decision 0027 items 9 to 11)."""
 
 from __future__ import annotations
 
+from dataclasses import fields, is_dataclass
 from typing import Any
 
 import pytest
@@ -11,6 +12,7 @@ from netlistmod import (
     End,
     Formula,
     Identifier,
+    Netlist,
     NumericValue,
     ParamAssignment,
     ParamStatement,
@@ -148,6 +150,36 @@ def test_nested_braces_outside_table_and_b_are_refused(line: str, column: int) -
     with pytest.raises(ParseError) as captured:
         _parse(f"t\n.param b=1\n{line}\n.END\n")
     assert (captured.value.line, captured.value.column) == (3, column)
+
+
+@pytest.mark.parametrize(
+    ("lines", "formula"),
+    [
+        ("R1 n 0 {1µ}", "1µ"),
+        (".param p={2µ}\nR1 n 0 {p}", "2µ"),
+        ("R1 n 0 {1kfoo}", "1kfoo"),
+        ("R1 n 0 '1µ'", "1µ"),
+    ],
+)
+def test_a_braced_value_is_not_checked_inside(lines: str, formula: str) -> None:
+    # X-M8 B3: inside braces or quotes the library scans for names and reads no number
+    # (architecture §8), so `µ` and letters outside the lists load without a finding; Xyce stops
+    # ("syntax error in expression"; discrepancies.md, `library-limit`). A bare value is refused.
+    netlist = Netlist.from_text(f"t\nV1 n 0 1\n{lines}\n.op\n.END\n", dialect=_XYCE)
+    assert netlist.diagnostics == ()
+    texts = [node.text for item in netlist.parse_result.items for node in _formulas(item)]
+    assert formula in texts
+
+
+def _formulas(node: object) -> list[Formula]:
+    """Every ``Formula`` inside ``node``, depth first."""
+    if isinstance(node, Formula):
+        return [node]
+    if isinstance(node, tuple):
+        return [found for child in node for found in _formulas(child)]
+    if is_dataclass(node) and not isinstance(node, type | Span):
+        return [found for field in fields(node) for found in _formulas(getattr(node, field.name))]
+    return []
 
 
 @pytest.mark.parametrize(
