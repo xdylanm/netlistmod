@@ -24,5 +24,11 @@ tests:
 - tests/solver/test_xyce_param_probes.py::test_param_forms
 - tests/solver/test_xyce_param_probes.py::test_a_bare_value_loses_its_blanks
 - tests/solver/test_xyce_param_probes.py::test_xyce_stops_on
+- tests/grammar/xyce/test_xyce_params.py::test_nested_braces_outside_table_and_b_are_refused
+- tests/grammar/xyce/test_xyce_params.py::test_a_bare_expression_four_parentheses_deep_is_refused_with_a_hint
+- tests/grammar/xyce/test_xyce_params.py::test_a_bare_expression_three_parentheses_deep_reads
+- tests/grammar/xyce/test_xyce_params.py::test_the_depth_hint_leaves_other_refusals_alone
+- tests/solver/test_xyce_param_probes.py::test_nested_braces_run
+- tests/solver/test_xyce_param_probes.py::test_a_bare_expression_four_parentheses_deep_runs
 validation_note: 'Validated on XyceNF Release 7.10.0: braced, quoted and bare values give the same value. Xyce deletes the blanks inside a bare `.PARAM` value, which the library refuses (discrepancies.md).'
 notes: 'A braced or single-quoted expression is a `Formula` with its delimiter; the terminals exclude only `{`, `}`, `;` and line ends (and a quote its own delimiter). On `.PARAM` and `.GLOBAL_PARAM` a value may also be a bare expression without blanks (decision X-D5, an exception to architecture §6.3 rule 10), a `Formula` with an empty delimiter, which ends at a blank, a comma outside parentheses, `;` or the line end; a word that begins like a number is a number (XY-NUM-002), so `1kohm` is refused rather than read as an expression. A blank inside a value is a ParseError with the hint to use braces (BLANK_TAIL); a blank inside parentheses ends the value too, a plain ParseError. Instance `name=` values (X-M1 B5) take the same bare value; `PARAMS:` defaults and V/I DC values take none (xm1-tasks 5.1 point 21).'

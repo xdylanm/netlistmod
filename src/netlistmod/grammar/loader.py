@@ -398,6 +398,38 @@ _DIALECT_TERMINAL_NAMES: Final[dict[Dialect, dict[str, str]]] = {
         "FIELD_TEXT": "text",
         "DATA_BLOCK_KW": "`.DATA`",
         "ENDDATA_KW": "`.ENDDATA`",
+        # The designators and keywords that mean something else on ngspice (X-M8 B2; decision
+        # 0035 item 7), and the xyce terminals that no other table names.
+        "P_NAME": "port (`P`)",
+        "U_NAME": "digital device (`U`)",
+        "S_NAME": "switch (`S`)",
+        "CONTROL_KW": "`CONTROL=`",
+        "E_FORM_KW": "`VALUE=` or `VOL=`",
+        "G_FORM_KW": "`VALUE=` or `CUR=`",
+        "Y_TRANSLINE": "lumped transmission line (`YTRANSLINE`)",
+        "Y_DELAY": "ideal delay (`YDELAY`)",
+        "Y_LIN": "linear device (`YLIN`)",
+        "Y_ACC": "accelerated mass (`YACC`)",
+        "Y_MEMRISTOR": "memristor (`YMEMRISTOR`)",
+        "YTL_PARAM_KW": "`YTRANSLINE` parameter",
+        "YDL_PARAM_KW": "`YDELAY` parameter",
+        "YDL_WORD": "name",
+        "YAC_PARAM_KW": "`YACC` parameter",
+        "YMR_PARAM_KW": "`YMEMRISTOR` parameter",
+        "DIG_IC_KW": "`IC=`",
+        "DIG_PARAM_KW": "`IC1=` or `IC2=`",
+        "GAIN_KEY": "parameter name and `=`",
+        "JZ_PARAM_KW": "JFET or MESFET parameter",
+        "EV_PARAM_KW": "`RCCONST=` or `SMOOTHBSRC=`",
+        "G_PARAM_KW": "`M=`",
+        "E_FORM_WORD": "`VALUE` or `VOL` without `=`",
+        "G_FORM_WORD": "`VALUE` or `CUR` without `=`",
+        "POLY_WORD": "`POLY`",
+        "T_NOEQ_KW": "`Z0`, `ZO`, `TD`, `F` or `NL` without `=`",
+        "RU_LETTER": "device letter (`C`, `D`, `I`, `L`, `M`, `Q`, `R` or `V`)",
+        "MODEL_WORD": "word",
+        "B_BARE_FORMULA": "expression",
+        "B_BRACE_FORMULA": "`{expression}`",
     },
 }
 # Whether a dot-command that no terminal matches at the start of a line is outside the dialect's
@@ -518,6 +550,37 @@ _COMMA_AFTER_PARAMS = (
     '`.subckt`, "syntax error" on X); write the first parameter after a blank, '
     "`params: r=1k`"
 )
+# What a refusal adds where it stops at a comment marker of another dialect that this one does not
+# read, at a line's start or after a blank (X-M8 B2; decision 0035 item 7): Xyce reads only `;` as
+# an in-line comment (discrepancies.md, `manual-error`).
+_COMMENT_MARKER_HINTS: Final[dict[Dialect, dict[str, str]]] = {
+    Dialect.NGSPICE: {},
+    Dialect.LTSPICE: {},
+    _XYCE: {
+        "$": "`$` does not begin a comment on Xyce; use `;`",
+        "//": "`//` does not begin a comment on Xyce; use `;`",
+    },
+}
+# What a refusal adds where the field it stops in has a scale factor the dialect does not read
+# right after a digit: Xyce 7.10 refuses the micro sign, which its manual lists (discrepancies.md,
+# `manual-error`), in either code point.
+_SCALE_FACTOR_HINTS: Final[dict[Dialect, dict[str, str]]] = {
+    Dialect.NGSPICE: {},
+    Dialect.LTSPICE: {},
+    _XYCE: dict.fromkeys(("µ", "μ"), "Xyce does not read `µ` as a scale factor; write `u`"),
+}
+# How many parentheses deep a bare expression may nest, where the dialect's bare-expression
+# terminal is a regular expression that counts the levels (xyce, decision X-D5), or None; a deeper
+# one is refused at its first `(` with a hint to write it in braces (decision 0035 item 6).
+_BARE_EXPRESSION_DEPTHS: Final[dict[Dialect, int | None]] = {
+    Dialect.NGSPICE: None,
+    Dialect.LTSPICE: None,
+    _XYCE: 3,
+}
+_TOO_DEEP = (
+    "the library reads a bare expression at most {depth} parentheses deep: write it in braces, "
+    "`{{...}}`"
+)
 
 
 @lru_cache(maxsize=None)
@@ -552,11 +615,87 @@ def parse_tree(source: SourceText, dialect: Dialect) -> Tree[Token]:
     except UnexpectedToken as error:
         at_end = error.token.type == _END_OF_INPUT
         offset = len(source.text) if at_end else int(error.token.start_pos or 0)
-        raise _map_error(source, dialect, offset, error.expected, error) from error
-    except UnexpectedCharacters as error:
-        raise _map_error(
-            source, dialect, int(error.pos_in_stream or 0), error.allowed or (), error
+        raise with_dialect_hint(
+            source, dialect, _map_error(source, dialect, offset, error.expected, error)
         ) from error
+    except UnexpectedCharacters as error:
+        raise with_dialect_hint(
+            source,
+            dialect,
+            _map_error(source, dialect, int(error.pos_in_stream or 0), error.allowed or (), error),
+        ) from error
+
+
+def with_dialect_hint(
+    source: SourceText, dialect: Dialect, error: ParseError | UnsupportedConstruct
+) -> ParseError | UnsupportedConstruct:
+    """``error`` with the hint of the dialect for an ngspice habit it does not read, where the
+    error stops at one: a comment marker (`$`, `//` on xyce) at a line's start or after a blank,
+    with only blanks between the error and it, or a scale factor (`µ` on xyce) right after a digit
+    in the field the error stops in. The grammar and the transformer both refuse such text, each
+    with its own reason, which the hint goes before. Any other error is returned as it is."""
+    if not isinstance(error, ParseError):
+        return error
+    hint = _dialect_hint(source, dialect, error.line, error.column)
+    if hint is None or hint in error.reason:
+        return error
+    reason = f"{hint}. {error.reason}" if error.reason else hint
+    return ParseError(error.line, error.column, error.excerpt, error.expected, reason)
+
+
+def _dialect_hint(source: SourceText, dialect: Dialect, line: int, column: int) -> str | None:
+    markers = _COMMENT_MARKER_HINTS[dialect]
+    letters = _SCALE_FACTOR_HINTS[dialect]
+    if not markers and not letters:
+        return None
+    text = source.text
+    span = source.line_span(line)
+    offset = min(span.start + column - 1, span.end)
+    at = offset
+    while at < span.end and text[at] in " \t":
+        at += 1
+    for marker, hint in markers.items():
+        if text.startswith(marker, at) and (at == span.start or text[at - 1] in " \t"):
+            return hint
+    start = offset
+    while start > span.start and text[start - 1] not in " \t":
+        start -= 1
+    end = offset
+    while end < span.end and text[end] not in " \t\r\n;":
+        end += 1
+    field = text[start:end]
+    for letter, hint in letters.items():
+        found = field.find(letter)
+        if found > 0 and (field[found - 1].isdigit() or field[found - 1] == "."):
+            return hint
+    return None
+
+
+def _too_deep(source: SourceText, dialect: Dialect, offset: int) -> ParseError | None:
+    """A refusal at the first `(` of a bare expression nested deeper than the dialect's
+    bare-expression terminal counts, its parentheses closed on the line, with a hint to write it
+    in braces; otherwise ``None``."""
+    depth = _BARE_EXPRESSION_DEPTHS[dialect]
+    text = source.text
+    if depth is None or not text.startswith("(", offset) or offset == 0:
+        return None
+    if text[offset - 1] in " \t\r\n":
+        return None
+    level = deepest = 0
+    for character in text[offset:]:
+        if character in "\r\n;":
+            break
+        if character == "(":
+            level += 1
+            deepest = max(deepest, level)
+        elif character == ")":
+            level -= 1
+            if level == 0:
+                break
+    if level != 0 or deepest <= depth:
+        return None
+    line, column = source.position(offset)
+    return ParseError(line, column, source.excerpt(offset), (), _TOO_DEEP.format(depth=depth))
 
 
 def _expected_names(terminals: Iterable[object], dialect: Dialect) -> tuple[str, ...]:
@@ -665,6 +804,9 @@ def _map_error(
         reason = _MISSING_END if "END_KW" in {str(t) for t in expected_terminals} else ""
         line, column = source.position(offset)
         return ParseError(line, column, source.excerpt(offset), expected, reason)
+    too_deep = _too_deep(source, dialect, offset)
+    if too_deep is not None:
+        return too_deep
     if isinstance(error, UnexpectedToken):
         parenthesis = _unclosed_parenthesis(error)
         if parenthesis is not None:

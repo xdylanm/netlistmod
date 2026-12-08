@@ -223,3 +223,43 @@ def test_the_expression_reader_takes_its_units_and_j(text: str) -> None:
 def test_the_expression_reader_refuses_the_device_units(text: str) -> None:
     # `.param r=1kohm` stops Xyce (xm1-tasks 5.1 point 19).
     assert not _matches("EXPR_NUMBER", text)
+
+
+_DIRECTIVE = "t\nV1 1 0 2 AC 1\nR1 1 2 1k\nR2 2 0 1k\nC1 2 0 1n\n"
+
+
+@pytest.mark.parametrize(
+    ("lines", "field"),
+    [
+        (".tran 1nfoo 1u", "1nfoo"),
+        (".tran 1nsec 1us", "1nsec"),
+        (".tran 1n 1ufoo", "1ufoo"),
+        (".dc V1 0 1 0.1foo", "0.1foo"),
+        (".ac dec 10 1 1kfoo", "1kfoo"),
+        (".ic v(2)=1foo\n.tran 1n 10n", "1foo"),
+        (".dcvolt 2 1foo\n.tran 1n 10n", "1foo"),
+        (".nodeset 2 1foo\n.op", "1foo"),
+        (".step R1 1kfoo 2k 500\n.op", "1kfoo"),
+        (".step R1 list 1kfoo 2k\n.op", "1kfoo"),
+        (".options device temp=27foo\n.op", "27foo"),
+        (".data t R1\n+ 1kfoo\n+ 2k\n.enddata\n.dc data=t", "1kfoo"),
+        (".data t R1\n+ 1k\n+ 2kfoo\n+ 3k\n.enddata\n.dc data=t", "2kfoo"),
+        (".preprocess addresistors nodcpath 1gfoo\n.op", "1gfoo"),
+        (".preprocess addresistors oneterminal 1gfoo\n.op", "1gfoo"),
+    ],
+)
+def test_a_directive_number_with_trailing_letters_is_refused(lines: str, field: str) -> None:
+    # Decision 0035 item 6: a directive's numbers are those of the device-field reader (XY-NUM-001),
+    # and other letters are refused at the field. Xyce stops on most of these forms, and runs a
+    # later `.DATA` row and `.PREPROCESS ADDRESISTORS`, which it does not read as numbers
+    # (discrepancies.md, `imprecise`).
+    text = f"{_DIRECTIVE}{lines}\n.END\n"
+    with pytest.raises(ParseError) as captured:
+        _parse(text)
+    error = captured.value
+    offset = text.index(field, len(_DIRECTIVE))
+    assert (error.line, error.column) == (
+        text.count("\n", 0, offset) + 1,
+        offset - text.rfind("\n", 0, offset),
+    )
+    assert "Xyce reads" not in error.reason

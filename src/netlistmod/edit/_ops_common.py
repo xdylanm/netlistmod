@@ -283,7 +283,7 @@ def _element(netlist: Netlist, designator: str, scope: ScopePath, in_definition:
     elements = found.elements.get(found.fold(designator), ())
     if not elements:
         raise EditError(
-            f"no element `{designator}` in {found.describe()}{found.designator_hint(designator)}"
+            f"no element `{designator}` in {found.describe()}{found._designator_hint(designator)}"
         )
     if len(elements) > 1:
         raise EditError(

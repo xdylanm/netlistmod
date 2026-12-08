@@ -222,7 +222,8 @@ def test_a_continuation_line_is_refused_by_its_own_rule() -> None:
     error = captured.value.orig_exc
     assert isinstance(error, UnsupportedConstruct)
     assert error.construct == (
-        "`+` continuation line after a comment or blank line; not yet supported on Xyce"
+        "`+` continuation line after a comment or blank line: it joins the statement before "
+        "them, which is refused"
     )
     assert (error.line, error.column) == (4, 1)
 

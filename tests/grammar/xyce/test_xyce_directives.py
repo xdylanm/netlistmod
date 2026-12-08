@@ -237,8 +237,8 @@ def test_options_continue_across_plus_comment_and_indented_lines() -> None:
         (".options output initial_interval=1n 5n", "5n", "has no partner"),
         (".options output initial_interval=1n,2n 5n 6n", "5n", "is not a `name=value` item"),
         (".options output initial_interval=1n 5n x", "x", "is not a `name=value` item"),
-        (".options device tnom=1abc", "1abc", "is not a number Xyce reads"),
-        (".options output outputtimepoints=1n,1abc", "1abc", "is not a number Xyce reads"),
+        (".options device tnom=1abc", "1abc", "is not a number: a"),
+        (".options output outputtimepoints=1n,1abc", "1abc", "is not a number: a"),
     ],
 )
 def test_malformed_option_items_are_rejected(line: str, piece: str, message: str) -> None:
@@ -501,7 +501,8 @@ def test_tables_and_directives_tile_the_source() -> None:
         (".data t\n+ r1\n+ {1k}\n.enddata", "{1k}", "a plain number"),
         (".data t\n+ r1\n+ '1k'\n.enddata", "'1k'", "a plain number"),
         (".data t\n+ r1\n+ 1 x\n.enddata", "x", "stand before the values"),
-        (".data t\n+ r1 1abc\n+ 1\n.enddata", "1abc", "is not a number Xyce reads"),
+        (".data t\n+ r1 1abc\n+ 1\n.enddata", "1abc", "is not a number: a"),
+        (".data t r1\n+ 1k\n+ 2kfoo\n.enddata", "2kfoo", "is not a number: a `.DATA` value"),
         (".data 1 r1\n+ 1\n.enddata", "1", "where the table's name is"),
         (".data t r1\n+ 1\n.enddata t", "t\n", "takes no name"),
         (".enddata", ".enddata", "closes no `.DATA` table"),

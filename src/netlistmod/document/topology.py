@@ -169,7 +169,7 @@ class TopologyView:
         if not elements:
             raise KeyError(
                 f"no element {designator!r} in {found.describe()}"
-                f"{found.designator_hint(designator)}"
+                f"{found._designator_hint(designator)}"
             )
         element = elements[0]
         formulas = [formula.span for formula in walk_nodes(element, Formula, bodies=False)]
@@ -196,7 +196,7 @@ class TopologyView:
         if not elements:
             raise KeyError(
                 f"no element {designator!r} in {found.describe()}"
-                f"{found.designator_hint(designator)}"
+                f"{found._designator_hint(designator)}"
             )
         element = elements[0]
         return tuple(
