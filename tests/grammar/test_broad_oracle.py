@@ -1,11 +1,13 @@
-"""Independent oracle over source formatting and generated edits, on both dialects (M9 T8, T5 tier).
+"""Independent oracle over source formatting and generated edits, on each dialect (M9 T8, T5 tier).
 
 The generator writes a netlist piece by piece and records what it wrote, with offsets: every item's
 kind and extent, each value, each comment, and the line ending before each insertion point. The
 expected parse and the expected text after an edit are computed from that record, by splicing
 strings, and never from the parser. It covers what ``ngspice/test_element_oracle.py`` does not: LF,
 CRLF and mixed endings, every continuation and comment form of the dialect, indentation,
-whitespace-only lines and block variants.
+whitespace-only lines and block variants. On xyce (X-M8 B4) it writes only what Xyce reads: `;`
+comments, no backslash or comma gaps, no blocks, `.print` for `.save`, and an indented statement
+line as the `IndentedLine` it is (decision 0027 item 1).
 """
 
 from __future__ import annotations
@@ -19,11 +21,21 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from netlistmod import Component, Dialect, End, Netlist, SourceText, StepDirective, parse
+from netlistmod.dialects import _XYCE
+from tests.support.dialect_runs import ALL_DIALECTS
 
 _VALUES = ("1k", "2.2u", "1e-3", "10", "{rx}")
 _COMMENTS = {
     Dialect.NGSPICE: (" ; c", ";c", " $ c", " // c"),
     Dialect.LTSPICE: (" ; c", ";c", " $ c"),
+    _XYCE: (" ; c", ";c", "	; c"),
+}
+# Each dialect's comment-line markers, and its probe directive with the kind it parses to.
+_MARKERS = {Dialect.NGSPICE: "*", Dialect.LTSPICE: "*;", _XYCE: "*;"}
+_PROBES = {
+    Dialect.NGSPICE: (".save v(a)", "SaveDirective"),
+    Dialect.LTSPICE: (".save v(a)", "SaveDirective"),
+    _XYCE: (".print tran v(a)", "PrintDirective"),
 }
 _BLOCKS = (
     ".control\nrun\n.endc\n",
@@ -63,7 +75,9 @@ class _Writer:
     def begin(self, kind: str) -> _Item:
         item = _Item(kind, len(self.text))
         self.items.append(item)
-        if self.rng.random() < 0.2:
+        # On xyce an indented statement line is an IndentedLine (see `indented`).
+        indents = self.dialect is not _XYCE or kind in ("BlankLine", "CommentLine")
+        if indents and self.rng.random() < 0.2:
             self.text += self.rng.choice(("  ", "\t", " \t "))
         return item
 
@@ -114,6 +128,13 @@ class _Writer:
         self.text += value
         self.finish(item)
 
+    def indented(self) -> None:
+        """An indented statement line, which xyce reads as an IndentedLine, a comment."""
+        item = _Item("IndentedLine", len(self.text))
+        self.items.append(item)
+        self.text += self.rng.choice(("  ", "	", " 	 ")) + "R99 b 0 1k"
+        self.line_end(item)
+
     def dot_command(self, kind: str, text: str) -> None:
         item = self.begin(kind)
         self.text += text
@@ -121,7 +142,7 @@ class _Writer:
 
     def comment_line(self) -> None:
         item = self.begin("CommentLine")
-        marker = "*" if self.dialect is Dialect.NGSPICE else self.rng.choice("*;")
+        marker = self.rng.choice(_MARKERS[self.dialect])
         self.text += f"{marker} note"
         self.finish(item, comment=False)
 
@@ -155,13 +176,15 @@ def _write(dialect: Dialect, seed: int) -> _Writer:
         elif choice == 4:
             writer.dot_command("TranDirective", ".tran 1n 1u")
         elif choice == 5:
-            writer.dot_command("SaveDirective", ".save v(a)")
+            writer.dot_command(_PROBES[dialect][1], _PROBES[dialect][0])
         elif choice == 6:
             writer.comment_line()
         elif choice == 7:
             writer.blank()
         elif dialect is Dialect.NGSPICE:
             writer.block()
+        elif dialect is _XYCE:
+            writer.indented()
     end = writer.begin("End")
     writer.text += rng.choice((".end", ".END"))
     if rng.random() < 0.3:
@@ -177,7 +200,8 @@ def _splice(text: str, edits: list[tuple[int, int, str]]) -> str:
     return text
 
 
-_both = pytest.mark.parametrize("dialect", list(Dialect))
+# ngspice, LTspice and xyce, each once, before and after xyce becomes a member (decision 0035).
+_both = pytest.mark.parametrize("dialect", ALL_DIALECTS, ids=lambda dialect: dialect.value)
 
 
 @_both
@@ -217,6 +241,7 @@ def _pick_edit(written: _Writer, rng: random.Random) -> tuple[Edit, list[tuple[i
     after = params[-1] if params else written.items[0]
     before_end = written.items[-1].start
     before = next(item.ending for item in reversed(written.items) if item.end == before_end)
+    probe = _PROBES[written.dialect][0]
     table: list[tuple[Edit, list[tuple[int, int, str]]]] = [
         (lambda n: n.set_value(name, "4700"), [(start, end, "4700")]),
         (lambda n: n.set_formula(name, "rx*2"), [(start, end, "{rx*2}")]),
@@ -230,8 +255,8 @@ def _pick_edit(written: _Writer, rng: random.Random) -> tuple[Edit, list[tuple[i
             [(after.end, after.end, f".param newp=1{after.ending}")],
         ),
         (
-            lambda n: n.directives.add(".save v(a)"),
-            [(before_end, before_end, f".save v(a){before}")],
+            lambda n: n.directives.add(probe),
+            [(before_end, before_end, f"{probe}{before}")],
         ),
     ]
     return rng.choice(table)
