@@ -1,7 +1,7 @@
 # xyce review package
 
-> **Status:** FOR REVIEW (2026-12-08). T1 ran on 2026-12-08 from a clean clone of `6a2ee71`.
-> **Part of:** [xm8-tasks.md](./xm8-tasks.md) (T2; gate G3). The plan is [xyce-plan.md](./xyce-plan.md) section 8. The record under review is [decision 0035](../decisions/0035-xyce-public-dialect.md) (`proposed`). Modelled on the [v1 review package](./archive/phase-2/v1-review.md).
+> **Status:** PASSED (2026-12-08, the maintainer; T3). T1 ran on 2026-12-08 from a clean clone of `6a2ee71`.
+> **Part of:** [xm8-tasks.md](./xm8-tasks.md) (T2; gate G3). The plan is [xyce-plan.md](./xyce-plan.md) section 8. The record under review is [decision 0035](../decisions/0035-xyce-public-dialect.md) (`accepted` with the review). Modelled on the [v1 review package](./archive/phase-2/v1-review.md).
 
 ## 1. Where things stand
 
@@ -12,8 +12,8 @@
 | Fixes (B1 to B7) | Done and committed; the log is section 5.2 of the task list |
 | Independent review (R1) | Done: findings R1.1 to R1.8, fixed in B7 or set aside |
 | Final evidence (T1) | Done: section 2 |
-| The dialect | Still hidden (`netlistmod.dialects._XYCE`); it goes public at stage 3 (C1 to C4), once you pass this review |
-| Your review (T3) | **Open:** sections 5 and 8 |
+| The dialect | Still hidden (`netlistmod.dialects._XYCE`); it goes public at stage 3 (C1 to C4) |
+| Your review (T3) | **Passed** 2026-12-08: section 5.1 |
 
 ## 2. Results
 
@@ -91,11 +91,13 @@ The corpus: 18 families under `tests/corpus/xyce/`, a `_basic` and a `_rejects` 
 
 Collected by A4 (item 5) and brought up to date with B2, B3, B4, B6 and R1. "Decided" means a decision record or your answer at G1 already accepted it. The gate asks whether the whole list is acceptable for the public dialect.
 
-### 5.1 Open
+### 5.1 Answered at T3 (2026-12-08)
 
-1. **The limits list as a whole** (section 5.2): acceptable for making the dialect public?
-2. **Your own netlists** (xm8 decision 8; section 8): the corpus is authored here. Your hands-on use is the only check against real Xyce netlists; anything it finds goes back to stage 2.
-3. **Decision 0035** becomes `accepted` with your pass, in the stage 3 commits. It now holds items 1 to 11, with B6's additions to item 8 that you approved on 2026-12-08.
+1. **The limits list as a whole** (section 5.2): acceptable for making the dialect public. **Answer:** acceptable.
+2. **Your own netlists** (xm8 decision 8; section 8): the corpus is authored here. **Answer:** the netlists of the tests are acceptable; no others are added. The hands-on script stands as written.
+3. **Decision 0035** becomes `accepted` with your pass. **Answer:** agreed; it is accepted, with items 1 to 11 and B6's additions to item 8.
+
+Also: the uncovered lines added since v1 (section 3) are accepted on the lead's reading; no reachability probes are run.
 
 ### 5.2 Decided, carried into the public dialect
 
@@ -162,9 +164,9 @@ Section 1's exit in [xm8-tasks.md](./xm8-tasks.md).
 | Property tests and an oracle run on xyce | B4; G1 question 9 (b) | Met (scope as decided) |
 | ngspice and LTspice are unchanged | Signature snapshot; R1's collection diff and probes; T1 | Met |
 | The full run with ngspice, LTspice and Xyce passes from a clean clone | Section 2 | Met (T1) |
-| You have used the library on your own Xyce netlists | Section 8 | **Open** |
-| Remaining limits are documented and acceptable | Section 5 | **Open** |
-| `Dialect.XYCE` is public and documented; the compatibility test passes with the accepted exports; CI is green | Stage 3 (C1 to C4) | After your pass |
+| You have used the library on your own Xyce netlists | Section 5.1 point 2 | Met (the test netlists accepted in its place) |
+| Remaining limits are documented and acceptable | Section 5 | Met (T3) |
+| `Dialect.XYCE` is public and documented; the compatibility test passes with the accepted exports; CI is green | Stage 3 (C1 to C4) | Stage 3 |
 
 ## 8. Suggested hands-on script
 
