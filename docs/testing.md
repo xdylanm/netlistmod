@@ -63,7 +63,7 @@ pytest treats warnings as errors (`filterwarnings` in `pyproject.toml`; [decisio
 
 **CI does not replace the local run.** It installs no solver, so the solver tests skip and no
 solver behaviour is checked. Each milestone also runs the full suite locally with
-`--require-solver ngspice --require-solver ltspice`, and the xyce suite (from X-M0) with
+`--require-solver ngspice --require-solver ltspice`, and the xyce suite with
 `--require-solver xyce`. macOS is not tested.
 
 CI runs Hypothesis with `--hypothesis-profile=ci`, which is derandomized, so a pull request fails
@@ -311,7 +311,7 @@ drift. Append `validated_on` items with `solver: ltspice`.
 The LTspice solver suite runs for much longer than a normal test run, so it is worth
 starting on its own (`-m solver -k ltspice`). If a local LTspice timeout appears, close the GUI and rerun once.
 
-### The Xyce harness (X-M0)
+### The Xyce harness
 
 Every Xyce solver test goes through `tests/support/xyce.py`. Xyce is GPLv3: only the binary is run,
 and its source, including the headers installed under `include/`, is never read (P10). Discovery
@@ -349,11 +349,12 @@ locally and write everything to temporary folders. The reader's and parsers' uni
 (`tests/test_xyce_raw_reader.py`) use synthetic strings written in the test.
 `tests/solver/test_xyce_harness.py` checks what the harness relies on, and
 `tests/solver/test_xyce_structure_probes.py` holds the X-M0 probes (comments, continuation, title,
-`.END`, brackets, ground). The xyce corpus (`tests/corpus/xyce/`, X-M1 B7) holds no analysis,
-since the directives are X-M2's: `tests/solver/test_xyce_solver_corpus.py` copies a fixture's family
-(the files it includes) into a temporary folder, adds an `.op` before its `.END`, and checks that
-it runs, that the library's top-level nets are Xyce's nodes, and that an unedited save gives the
-same results. A rejection fixture's manifest `xyce` field (`stops` or `runs`) is what Xyce does with
+`.END`, brackets, ground). For the xyce corpus (`tests/corpus/xyce/`),
+`tests/solver/test_xyce_solver_corpus.py` copies a fixture's family (the files it includes) into a
+temporary folder, adds an `.op` before its `.END` (which gives way to the fixture's own analysis),
+and checks that it runs, that the library's top-level nets are Xyce's nodes, and that an unedited
+save gives the same results; a fixture whose manifest `solver` field is `{"mode": "print"}` runs
+without `-r`, on which Xyce aborts for some analyses. A rejection fixture's manifest `xyce` field (`stops` or `runs`) is what Xyce does with
 it, checked the same way. Run them with:
 
 ```powershell

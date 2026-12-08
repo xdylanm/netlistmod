@@ -15,7 +15,8 @@ This file summarizes working rules; it does not replace or duplicate that docume
 - **P8 (§2):** documented behavior is validated, not assumed.
 - **P9 (§2):** never launch a simulator from `src/`.
 - **P10 (§2, §12):** keep clean-room provenance; do not use GPL-derived code or tests,
-  including material from spicelib.
+  including material from spicelib. Xyce is GPL: never read its source or installed headers,
+  paraphrase its manuals, and commit nothing Xyce produces.
 - **P11 (§2):** edits state their scope.
 - **P12 (§2):** build for agents as well as humans.
 - **P13 (§2):** syntax lives in the grammar.
