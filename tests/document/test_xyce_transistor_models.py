@@ -400,3 +400,12 @@ def test_the_topology_stays_the_nodes_written() -> None:
 def test_ngspice_counts_by_letter_only() -> None:
     netlist = _netlist("M1 d g 0 0 mm\n.model mm nmos level=2000\n", Dialect.NGSPICE)
     assert netlist.diagnostics == ()
+
+
+@pytest.mark.parametrize("level", ["10", "5", "2"])
+def test_a_q_on_a_level_the_table_does_not_know_loads_without_a_finding(level: str) -> None:
+    # Decision 0035 item 6: the level table names the levels the library knows (decision 0031
+    # item 5) and says nothing of another; Xyce stops on it (discrepancies.md, `library-limit`).
+    assert level_nodes("BipolarTransistor", int(level)) is None
+    netlist = _netlist(f"Q1 c b 0 qm\n.model qm NPN level={level}\nV1 c 0 1\nV2 b 0 0.7\n")
+    assert netlist.diagnostics == ()

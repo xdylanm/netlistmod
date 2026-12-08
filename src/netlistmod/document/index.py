@@ -412,7 +412,7 @@ class Scope:
         for child in self._children:
             yield from child.walk()
 
-    def designator_hint(self, designator: str) -> str:
+    def _designator_hint(self, designator: str) -> str:
         """What a ``KeyError`` or ``EditError`` for a designator that names no element adds: on
         xyce, a designator with a blank whose first word is a Y type it reads (``YDELAY d1``, in
         any case) gets the ``!`` form of a Y device (X-M6 R1), and the name that a U line of this

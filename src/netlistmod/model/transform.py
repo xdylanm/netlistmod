@@ -31,7 +31,7 @@ from lark.exceptions import VisitError
 
 from netlistmod.dialects import _XYCE, Dialect
 from netlistmod.errors import ParseError, UnsupportedConstruct
-from netlistmod.grammar.loader import parse_tree
+from netlistmod.grammar.loader import parse_tree, with_dialect_hint
 from netlistmod.model._rules_behavioral import BehavioralRules
 from netlistmod.model._rules_digital import DigitalRules
 from netlistmod.model._rules_lines import LinesRules
@@ -120,7 +120,7 @@ def parse(source: SourceText, dialect: Dialect, *, rkm: bool = False) -> ParseRe
         result = _NodeBuilder(source, dialect, rkm=rkm).transform(tree)
     except VisitError as error:
         if isinstance(error.orig_exc, ParseError | UnsupportedConstruct):
-            raise error.orig_exc from None
+            raise with_dialect_hint(source, dialect, error.orig_exc) from None
         raise
     if not _INDENTED_TRAILING[dialect]:
         return result

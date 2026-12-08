@@ -501,3 +501,18 @@ def _names(solver: Solver, folder: Path, text: str) -> frozenset[str]:
     result = run(solver, folder, text, mode="namesfile")
     assert result.ok, result.log
     return result.names
+
+
+@pytest.mark.parametrize("level", [10, 5, 2])
+def test_a_q_on_a_level_the_table_does_not_know_loads_and_xyce_stops(
+    solver: Solver, tmp_path: Path, level: int
+) -> None:
+    """Xyce stops on a Q whose model's LEVEL it does not have ("Model is required for device Q1
+    and no valid model card found"); the level table knows no such level, so the library loads
+    the netlist without a finding (decision 0035 item 6; discrepancies.md, `library-limit`)."""
+    text = f"lv\n.model qm NPN level={level}\nQ1 c b 0 qm\nVC c 0 1\nVB b 0 0.7\n.op\n.end\n"
+    assert level_nodes("BipolarTransistor", level) is None
+    assert _netlist(text).diagnostics == ()
+    result = run(solver, tmp_path, text)
+    assert result.returncode != 0
+    assert any("no valid model card found" in item.message for item in result.errors)

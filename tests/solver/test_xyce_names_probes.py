@@ -9,6 +9,7 @@ probes show what the solver does, which the spec entries and ``discrepancies.md`
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -231,6 +232,75 @@ def test_expressions_take_an_imaginary_part(solver: Solver, tmp_path: Path, valu
     parameter takes the real part."""
     text = _divider("1k", "1k", before=f".param c={value}\n")
     assert op(solver, tmp_path, text)["v(2)"] == pytest.approx(1.0)
+
+
+# Directive numbers with trailing letters (X-M8 B2; decision 0035 item 6). `-norun` passes each,
+# since Xyce converts a directive's numbers only when it sets the analysis up; a full run shows
+# what it does. The library refuses every form (tests/grammar/xyce/test_xyce_names_numbers.py).
+_DIRECTIVE = "letters\nV1 1 0 2 AC 1\nR1 1 2 1k\nR2 2 0 1k\nC1 2 0 1n\n"
+_FLOATING = f"{_DIRECTIVE}C3 2 3 1n\nC4 3 0 1n\n"
+
+
+@pytest.mark.parametrize(
+    ("lines", "field"),
+    [
+        (".tran 1nfoo 1u", "1nfoo"),
+        (".tran 1nsec 1us", "1nsec"),
+        (".tran 1n 1ufoo", "1ufoo"),
+        (".dc V1 0 1 0.1foo", "0.1foo"),
+        (".ac dec 10 1 1kfoo", "1kfoo"),
+        (".ic v(2)=1foo\n.tran 1n 10n", "1FOO"),
+        (".dcvolt 2 1foo\n.tran 1n 10n", "1FOO"),
+        (".nodeset 2 1foo\n.op", "1FOO"),
+        (".step R1 1kfoo 2k 500\n.op", "1kfoo"),
+        (".step R1 list 1kfoo 2k\n.op", "1kfoo"),
+        (".options device temp=27foo\n.op", "27foo"),
+    ],
+)
+def test_a_directive_number_with_trailing_letters_stops_xyce(
+    solver: Solver, tmp_path: Path, lines: str, field: str
+) -> None:
+    """Xyce stops on such a number in an analysis, an initial condition, a sweep or an option:
+    "Cannot convert '1nfoo' to double for expression TSTEP" (the manual lists the scale factors
+    and is silent on other letters, [xyce-ug] §4.1.3 p41–42)."""
+    result = run(solver, tmp_path, f"{_DIRECTIVE}{lines}\n.end\n")
+    messages = [item.message for item in result.errors]
+    assert result.returncode != 0
+    assert any(f"Cannot convert '{field}' to double" in message for message in messages)
+
+
+def test_a_first_data_value_with_trailing_letters_stops_xyce(
+    solver: Solver, tmp_path: Path
+) -> None:
+    """In the first row of a `.DATA` table the word is not a value: with one column Xyce stops
+    on the table, with two it reads the word as a name."""
+    one = f"{_DIRECTIVE}.data t R1\n+ 1kfoo\n+ 2k\n.enddata\n.dc data=t\n.end\n"
+    result = run(solver, tmp_path / "one", one)
+    assert [item.message for item in result.errors] == [".DATA line T not formatted correctly."]
+    two = f"{_DIRECTIVE}.data t R1 R2\n+ 1kfoo 1k\n+ 2k 1k\n.enddata\n.dc data=t\n.end\n"
+    result = run(solver, tmp_path / "two", two)
+    assert result.returncode != 0
+    assert any("1KFOO is not defined" in item.message for item in result.errors)
+
+
+def test_xyce_runs_trailing_letters_where_it_reads_no_number(
+    solver: Solver, tmp_path: Path
+) -> None:
+    """Two forms run (discrepancies.md, `imprecise`). A later `.DATA` row with such a value ends
+    the table there, silently: only the rows before it are swept. `.PREPROCESS ADDRESISTORS`
+    copies its value unread into the resistors it writes to `<netlist>_xyce.cir`."""
+    table = f"{_DIRECTIVE}.data t R1\n+ 1k\n+ 2kfoo\n+ 3k\n.enddata\n.dc data=t\n.end\n"
+    result = run(solver, tmp_path / "data", table)
+    assert result.ok
+    (plot,) = result.plots
+    assert [row[0].real for row in plot.rows] == [pytest.approx(1000.0)]
+    for kind in ("nodcpath", "oneterminal"):
+        circuit = _FLOATING if kind == "nodcpath" else f"{_DIRECTIVE}R3 2 3 1k\n"
+        text = f"{circuit}.preprocess addresistors {kind} 1gfoo\n.op\n.end\n"
+        result = run(solver, tmp_path / kind, text)
+        assert result.ok
+        copy = (tmp_path / kind / "probe.cir_xyce.cir").read_text(encoding="utf-8")
+        assert re.search(r"^R\w+ 3 0 1GFOO$", copy, re.MULTILINE), copy
 
 
 # Node paths into an instance (decision X-D2, decision 0027 item 4; names.md N7). `X1` is a

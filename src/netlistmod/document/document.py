@@ -169,7 +169,7 @@ class Netlist:
         if not elements:
             raise KeyError(
                 f"no element {designator!r} in {found.describe()}"
-                f"{found.designator_hint(designator)}"
+                f"{found._designator_hint(designator)}"
             )
         return elements[0]
 

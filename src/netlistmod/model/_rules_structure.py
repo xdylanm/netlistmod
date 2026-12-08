@@ -320,8 +320,10 @@ class StructureRules(_Rules):
         raise self._parse_error(word, f"`{word}` is not a `.PREPROCESS` form: {_PREPROCESS_FORMS}")
 
     def continuation_line(self, children: list[Any]) -> NoReturn:
+        # Reached only on a subtree: the `+` line joins the statement before the comment or blank
+        # lines, and every statement it may join so is refused first (X-M8 B2; A1.13).
         raise self._unsupported(
             children[0],
-            f"`+` continuation line after a comment or blank line; not yet supported on "
-            f"{self._dialect.display_name}",
+            "`+` continuation line after a comment or blank line: it joins the statement before "
+            "them, which is refused",
         )

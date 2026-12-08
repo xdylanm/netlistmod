@@ -926,8 +926,8 @@ class XyceRules(StatementsRules, XyceSourcesRules):
         if reads_as_number(str(token)):
             raise self._parse_error(
                 token,
-                f"`{token}` is not a number Xyce reads: a number takes a scale factor and a unit "
-                "of the device-field lists (Xyce users' manual Table 4-1 p42)",
+                f"`{token}` is not a number: a number takes a scale factor and a unit of the "
+                "device-field lists (Xyce users' manual Table 4-1 p42)",
             )
         return Identifier(str(token), _span(token))
 
@@ -1302,8 +1302,9 @@ class XyceRules(StatementsRules, XyceSourcesRules):
             elif values or reads_as_number(str(token)):
                 raise self._parse_error(
                     token,
-                    f"`{token}` is not a number Xyce reads, and the column names stand before "
-                    "the values (Xyce reference manual §2.1.2 p26)",
+                    f"`{token}` is not a number: a `.DATA` value takes a scale factor and a unit "
+                    "of the device-field lists (Xyce users' manual Table 4-1 p42), and the "
+                    "column names stand before the values (Xyce reference manual §2.1.2 p26)",
                 )
             elif "" in str(token).split(":"):
                 raise self._parse_error(

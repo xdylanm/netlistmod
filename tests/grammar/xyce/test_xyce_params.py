@@ -133,6 +133,74 @@ def test_a_blank_inside_a_bare_value_is_rejected_with_a_hint(line: str) -> None:
     assert captured.value.line == 2
 
 
+@pytest.mark.parametrize(
+    ("line", "column"),
+    [
+        ("R1 n 0 {1k+{b}}", 8),
+        (".param p={1+{b}}", 10),
+        ("R1 n 0 r={1+{b}}", 10),
+    ],
+)
+def test_nested_braces_outside_table_and_b_are_refused(line: str, column: int) -> None:
+    # Decision 0035 item 6: the manual calls nested braces an error ([xyce-ref] §2.3.12 p233);
+    # Xyce runs them (discrepancies.md, `manual`). Only TABLE's expression and B's formula read
+    # one level of inner braces, and TABLE refuses it (decision 0032 item 3).
+    with pytest.raises(ParseError) as captured:
+        _parse(f"t\n.param b=1\n{line}\n.END\n")
+    assert (captured.value.line, captured.value.column) == (3, column)
+
+
+@pytest.mark.parametrize(
+    ("line", "column"),
+    [
+        ("R1 n 0 r=a*(1+(2*(3+(4))))", 12),
+        (".param p=a*(1+(2*(3+(4))))", 12),
+        (".param p=f(1+(2*(3+(4))))", 11),
+        ("B1 n 0 V=a*(1+(2*(3+(4))))", 12),
+        ("E1 n 0 VALUE=a*(1+(2*(3+(4))))", 16),
+    ],
+)
+def test_a_bare_expression_four_parentheses_deep_is_refused_with_a_hint(
+    line: str, column: int
+) -> None:
+    # Decision 0035 item 6: the bare-expression terminal counts three levels (decision X-D5), a
+    # library limit (discrepancies.md); the braced form reads. The refusal stands at the first
+    # `(` and says to write braces.
+    text = f"t\n.param a=1\n.func f(x) {{x}}\n{line}\nR9 n 0 1k\n.END\n"
+    with pytest.raises(ParseError) as captured:
+        _parse(text)
+    error = captured.value
+    assert (error.line, error.column) == (4, column)
+    assert error.reason == (
+        "the library reads a bare expression at most 3 parentheses deep: write it in braces, "
+        "`{...}`"
+    )
+    braced = line[: column - 1].rpartition("=")[0] + "={" + line.partition("=")[2] + "}"
+    _parse(text.replace(line, braced))
+
+
+@pytest.mark.parametrize(
+    "line",
+    [".param p=a*(1+(2*(3)))", "R1 n 0 r=a*(1+(2*(3)))", ".param p=(((1)))"],
+)
+def test_a_bare_expression_three_parentheses_deep_reads(line: str) -> None:
+    _parse(f"t\n.param a=1\n{line}\n.END\n")
+
+
+@pytest.mark.parametrize(
+    ("line", "reason"),
+    [
+        (".param a = 1 + 2", "a blank inside a bare `.PARAM` value"),
+        (".param p=a*(1+(2*(3+(4)", ""),
+    ],
+)
+def test_the_depth_hint_leaves_other_refusals_alone(line: str, reason: str) -> None:
+    with pytest.raises(ParseError) as captured:
+        _parse(f"t\n.param a=1\n{line}\n.END\n")
+    assert captured.value.reason.startswith(reason)
+    assert "parentheses deep" not in captured.value.reason
+
+
 @pytest.mark.parametrize("name", ["a", "A_1", "_x", "a.b", "a.b.c", "x1"])
 def test_parameter_names(name: str) -> None:
     assert _values(f".param {name}=1") == [(name, "NumericValue", "")]

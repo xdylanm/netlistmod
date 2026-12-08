@@ -329,3 +329,45 @@ def test_another_instance_parameter_name_runs(
     lines = f"{_SUB}X1 2 0 s {x_params}\n"
     assert _library(_divider("1e12", lines)) == ()
     assert _v2(solver, tmp_path, "1e12", lines) == pytest.approx(1.0, rel=1e-6)
+
+
+# Nested braces and deep bare expressions (X-M8 B2; decision 0035 item 6). Each value is 1k.
+
+
+@pytest.mark.parametrize(
+    ("r2", "lines"),
+    [
+        ("{1k+{b}-1}", ".param b=1\n"),
+        ("{p}", ".param b=1\n.param p={1k+{b}-1}\n"),
+        ("r={1k+{b}-1}", ".param b=1\n"),
+    ],
+)
+def test_nested_braces_run(solver: Solver, tmp_path: Path, r2: str, lines: str) -> None:
+    """Xyce runs nested braces in a device value and in `.PARAM`, with the value of the braces
+    without the inner pair, though the manual calls them an error ([xyce-ref] §2.3.12 p233); the
+    library refuses them (discrepancies.md, `manual`)."""
+    with pytest.raises(ParseError):
+        Netlist.from_text(_divider(r2, lines), dialect=_XYCE)
+    assert _v2(solver, tmp_path, r2, lines) == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize(
+    ("r2", "lines"),
+    [
+        ("r=a*(1+(2*(3+(4))))", ".param a=1k/15\n"),
+        ("{p}", ".param a=1k/15\n.param p=a*(1+(2*(3+(4))))\n"),
+    ],
+)
+def test_a_bare_expression_four_parentheses_deep_runs(
+    solver: Solver, tmp_path: Path, r2: str, lines: str
+) -> None:
+    """Xyce runs a bare expression nested four parentheses deep, as its braced form; the library
+    reads three levels and refuses it with "write it in braces" (discrepancies.md,
+    `library-limit`)."""
+    with pytest.raises(ParseError, match="write it in braces"):
+        Netlist.from_text(_divider(r2, lines), dialect=_XYCE)
+    braced = r2.replace("r=", "r={") + "}" if r2.startswith("r=") else r2
+    lines_braced = lines.replace("p=a*", "p={a*").replace("))))\n", "))))}\n")
+    Netlist.from_text(_divider(braced, lines_braced), dialect=_XYCE)
+    assert _v2(solver, tmp_path / "bare", r2, lines) == pytest.approx(1.0)
+    assert _v2(solver, tmp_path / "braced", braced, lines_braced) == pytest.approx(1.0)
