@@ -11,6 +11,8 @@ from typing import Any
 import pytest
 
 from netlistmod import Dialect, Netlist
+from netlistmod.dialects import _XYCE
+from tests.support.dialect_runs import ALL_DIALECTS
 from tests.support.solvers import Solver
 
 ROOT = Path(__file__).parents[1]
@@ -63,7 +65,8 @@ def test_read_only_demo_help(
     with pytest.raises(SystemExit) as exit_:
         _run_read_only_demo(monkeypatch, "--help")
     assert exit_.value.code == 0
-    assert "--dialect {ngspice,ltspice}" in capsys.readouterr().out
+    # The demo offers each member, so xyce once it is one (decision 0035 items 1 and 10).
+    assert f"--dialect {{{','.join(d.value for d in Dialect)}}}" in capsys.readouterr().out
 
 
 def test_read_only_demo_takes_a_dialect_and_a_path(
@@ -100,7 +103,7 @@ def _demo() -> dict[str, Any]:
     return runpy.run_path(str(USAGE / "examples" / "edit_and_simulate.py"), run_name="demo")
 
 
-@pytest.mark.parametrize("dialect", list(Dialect))
+@pytest.mark.parametrize("dialect", ALL_DIALECTS, ids=lambda dialect: dialect.value)
 def test_edit_demo_saves_a_minimal_diff(dialect: Dialect, tmp_path: Path) -> None:
     demo = _demo()
     netlist = Netlist.from_text(demo["TEXT"], dialect=dialect)
@@ -112,7 +115,7 @@ def test_edit_demo_saves_a_minimal_diff(dialect: Dialect, tmp_path: Path) -> Non
     )
 
 
-@pytest.mark.parametrize("dialect", list(Dialect))
+@pytest.mark.parametrize("dialect", ALL_DIALECTS, ids=lambda dialect: dialect.value)
 def test_edit_demo_adds_op_only_if_missing(dialect: Dialect) -> None:
     with_op = _demo()["with_op"]
     bare = Netlist.from_text("t\nR1 a 0 1k\n.end\n", dialect=dialect)
@@ -121,7 +124,7 @@ def test_edit_demo_adds_op_only_if_missing(dialect: Dialect) -> None:
     assert with_op(written).text == written.text
 
 
-@pytest.mark.parametrize("dialect", list(Dialect))
+@pytest.mark.parametrize("dialect", ALL_DIALECTS, ids=lambda dialect: dialect.value)
 @pytest.mark.parametrize(
     ("line", "found"),
     [
@@ -138,7 +141,15 @@ def test_edit_demo_refuses_another_analysis(
     path = tmp_path / "other.cir"
     path.write_bytes(f"t\nV1 a 0 1\nR1 a 0 1k\n{line}\n.end\n".encode())
     assert _demo()["main"](dialect, path, None, "a") == 1
-    assert f"line 4: this script runs only .op, and found {found}" in capsys.readouterr().err
+    error = capsys.readouterr().err
+    if dialect is _XYCE and found in _NOT_XYCE:
+        # Xyce has no such dot-command, so the library refuses the line before the script sees it.
+        assert f"line 4, column 1: `{found}` is not an Xyce dot-command" in error
+    else:
+        assert f"line 4: this script runs only .op, and found {found}" in error
+
+
+_NOT_XYCE = {".tf"}
 
 
 def test_edit_demo_refuses_a_step(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

@@ -1,7 +1,8 @@
 """Edit invariants over generated netlists (M6 T9, T5 tier, Hypothesis).
 
 The circuits and formatting styles are the M5 generators of ``tests/document/test_topology.py``
-(blanks, tabs, comments, ``+`` and ``\\\\`` continuations, directives, a subcircuit).
+(blanks, tabs, comments, ``+`` and ``\\\\`` continuations, directives, a subcircuit). The checks
+take the dialect, so ``test_xyce_edit_properties.py`` runs them on xyce with its renderer (X-M8 B4).
 """
 
 from __future__ import annotations
@@ -13,23 +14,32 @@ from pathlib import Path
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from netlistmod import EditPlan, Netlist, Placement
+from netlistmod import Dialect, EditPlan, Netlist, Placement
 from netlistmod.edit import operations
 from netlistmod.edit.plan import apply_edits
 from netlistmod.edit.verify import check_outside
 from tests.document.test_topology import _STYLES, _Circuit, _circuits, _render, _Style
+from tests.support.dialect_runs import is_xyce
 from tests.support.dialects import current_dialect
 
 Operation = Callable[[Netlist], Netlist]
 _VALUES = ["2k", "{rx*2}", "'rx+1'", "4.7e3", "1"]
 
 
-def _load(circuit: _Circuit, style: _Style) -> Netlist:
-    return Netlist.from_text(_render(circuit, style), dialect=current_dialect())
+Case = tuple[_Circuit, _Style, list[tuple[str, Operation]]]
+
+
+def _load(circuit: _Circuit, style: _Style, dialect: Dialect) -> Netlist:
+    return Netlist.from_text(_render(circuit, style, dialect), dialect=dialect)
+
+
+def _probe(dialect: Dialect) -> str:
+    """A directive line to add: xyce has no `.save` and prints instead."""
+    return ".print tran v(in)" if is_xyce(dialect) else ".save v(in)"
 
 
 @st.composite
-def _operations(draw: st.DrawFn, circuit: _Circuit) -> tuple[str, Operation]:
+def _operations(draw: st.DrawFn, circuit: _Circuit, dialect: Dialect) -> tuple[str, Operation]:
     """One allowed operation on ``circuit`` (described for failure messages)."""
     choices: list[tuple[str, Operation]] = []
     value = draw(st.sampled_from(_VALUES))
@@ -61,61 +71,75 @@ def _operations(draw: st.DrawFn, circuit: _Circuit) -> tuple[str, Operation]:
             lambda n: n.params.set("k", "1", scope=("sub",), in_definition=True),
         ),
         ("directives.set .tran", lambda n: n.directives.set(".tran 1u 1m")),
-        ("directives.set .temp", lambda n: n.directives.set(".temp 50")),
     ]
+    if is_xyce(dialect):
+        # Xyce has no `.temp` (it is `.OPTIONS DEVICE TEMP=`, a repeatable directive).
+        choices.append(("directives.set .ac", lambda n: n.directives.set(".ac dec 10 1 1k")))
+    else:
+        choices.append(("directives.set .temp", lambda n: n.directives.set(".temp 50")))
     return draw(st.sampled_from(choices))
 
 
 @st.composite
-def _cases(draw: st.DrawFn) -> tuple[_Circuit, _Style, list[tuple[str, Operation]]]:
+def _cases(draw: st.DrawFn, dialect: Dialect | None = None) -> Case:
+    """A circuit, a style and up to five operations, for ``dialect`` (the running one if None)."""
+    dialect = current_dialect() if dialect is None else dialect
     circuit = draw(_circuits())
     style = draw(_STYLES)
-    steps = draw(st.lists(_operations(circuit), min_size=1, max_size=5))
+    steps = draw(st.lists(_operations(circuit, dialect), min_size=1, max_size=5))
     return circuit, style, steps
 
 
-@settings(max_examples=120, deadline=None)
-@given(_cases())
-def test_any_sequence_of_allowed_edits_preserves_the_signature(
-    case: tuple[_Circuit, _Style, list[tuple[str, Operation]]],
-) -> None:
+def check_edits_preserve_the_signature(dialect: Dialect, case: Case) -> None:
     circuit, style, steps = case
-    netlist = _load(circuit, style)
+    netlist = _load(circuit, style, dialect)
     for _, operation in steps:
         netlist = operation(netlist)
         assert netlist.signature() == netlist.baseline
-    fresh = Netlist.from_text(netlist.text, dialect=current_dialect())
-    assert fresh.signature() == _load(circuit, style).signature()
+    fresh = Netlist.from_text(netlist.text, dialect=dialect)
+    assert fresh.signature() == _load(circuit, style, dialect).signature()
 
 
 @settings(max_examples=120, deadline=None)
 @given(_cases())
-def test_each_operation_is_idempotent(
-    case: tuple[_Circuit, _Style, list[tuple[str, Operation]]],
-) -> None:
+def test_any_sequence_of_allowed_edits_preserves_the_signature(case: Case) -> None:
+    check_edits_preserve_the_signature(current_dialect(), case)
+
+
+def check_each_operation_is_idempotent(dialect: Dialect, case: Case) -> None:
     circuit, style, steps = case
-    netlist = _load(circuit, style)
+    netlist = _load(circuit, style, dialect)
     for description, operation in steps:
         once = operation(netlist)
         assert operation(once).text == once.text, description
         netlist = once
 
 
-@settings(max_examples=60, deadline=None)
-@given(_circuits(), _STYLES)
-def test_an_empty_plan_returns_identical_bytes(circuit: _Circuit, style: _Style) -> None:
-    netlist = _load(circuit, style)
+@settings(max_examples=120, deadline=None)
+@given(_cases())
+def test_each_operation_is_idempotent(case: Case) -> None:
+    check_each_operation_is_idempotent(current_dialect(), case)
+
+
+def check_an_empty_plan_returns_identical_bytes(
+    dialect: Dialect, circuit: _Circuit, style: _Style
+) -> None:
+    netlist = _load(circuit, style, dialect)
     assert netlist.apply(EditPlan()).to_bytes() == netlist.to_bytes()
     with netlist.batch():
         pass
 
 
-@settings(max_examples=120, deadline=None)
-@given(_circuits(), _STYLES, st.sampled_from(_VALUES))
-def test_text_outside_the_edited_spans_is_unchanged(
-    circuit: _Circuit, style: _Style, value: str
+@settings(max_examples=60, deadline=None)
+@given(_circuits(), _STYLES)
+def test_an_empty_plan_returns_identical_bytes(circuit: _Circuit, style: _Style) -> None:
+    check_an_empty_plan_returns_identical_bytes(current_dialect(), circuit, style)
+
+
+def check_text_outside_the_edited_spans_is_unchanged(
+    dialect: Dialect, circuit: _Circuit, style: _Style, value: str
 ) -> None:
-    netlist = _load(circuit, style)
+    netlist = _load(circuit, style, dialect)
     element = next(e for e in circuit.top)
     edits = (
         operations.set_dc(netlist, element.designator, "5")
@@ -123,7 +147,7 @@ def test_text_outside_the_edited_spans_is_unchanged(
         else operations.set_param(netlist, element.designator, "temp", "0")
     )
     edits += operations.set_param_statement(netlist, "rnew", value)
-    edits += operations.add_directive(netlist, ".save v(in)", placement=Placement.AFTER_TITLE)
+    edits += operations.add_directive(netlist, _probe(dialect), placement=Placement.AFTER_TITLE)
     plan = EditPlan(edits)
     edited = netlist.apply(plan)
     assert edited.text == apply_edits(netlist.text, plan)
@@ -134,19 +158,29 @@ def test_text_outside_the_edited_spans_is_unchanged(
     assert edited.text.endswith(netlist.text[last:])
 
 
-@settings(max_examples=60, deadline=None)
-@given(_cases())
-def test_save_then_load_gives_the_same_items(
-    case: tuple[_Circuit, _Style, list[tuple[str, Operation]]],
+@settings(max_examples=120, deadline=None)
+@given(_circuits(), _STYLES, st.sampled_from(_VALUES))
+def test_text_outside_the_edited_spans_is_unchanged(
+    circuit: _Circuit, style: _Style, value: str
 ) -> None:
+    check_text_outside_the_edited_spans_is_unchanged(current_dialect(), circuit, style, value)
+
+
+def check_save_then_load_gives_the_same_items(dialect: Dialect, case: Case) -> None:
     circuit, style, steps = case
-    netlist = _load(circuit, style)
+    netlist = _load(circuit, style, dialect)
     for _, operation in steps:
         netlist = operation(netlist)
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "edited.cir"
         netlist.save(path)
-        loaded = Netlist.load(path, dialect=current_dialect())
+        loaded = Netlist.load(path, dialect=dialect)
     assert loaded.parse_result == netlist.parse_result
     assert loaded.to_bytes() == netlist.to_bytes()
     assert loaded.signature() == netlist.baseline
+
+
+@settings(max_examples=60, deadline=None)
+@given(_cases())
+def test_save_then_load_gives_the_same_items(case: Case) -> None:
+    check_save_then_load_gives_the_same_items(current_dialect(), case)

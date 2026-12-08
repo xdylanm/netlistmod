@@ -8,8 +8,9 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from netlistmod import Net, Netlist, Resistor, SubcktInstance
-from tests.support.dialects import current_dialect, is_ltspice
+from netlistmod import Dialect, Net, Netlist, Resistor, SubcktInstance
+from tests.support.dialect_runs import is_xyce
+from tests.support.dialects import current_dialect
 
 
 def _netlist(body: str) -> Netlist:
@@ -113,7 +114,8 @@ def test_signature_uses_exact_text_and_has_a_stable_digest() -> None:
     assert case_only.signature() != signature
 
 
-# Hypothesis: a generator that knows the topology it renders (T9, T5 a-c).
+# Hypothesis: a generator that knows the topology it renders (T9, T5 a-c). The renderer and the
+# checks take the dialect, so `test_xyce_topology_properties.py` runs them on xyce (X-M8 B4).
 
 _NODES = ["in", "OUT", "out2", "n1", "/v", "gnd", "0", "00", "N_3"]
 _VALUES = ["1k", "{rx}", "2.2e3", "'rx*2'", "10"]
@@ -185,9 +187,9 @@ _STYLES = st.builds(
 )
 
 
-def _element_line(element: _Element, style: _Style) -> str:
-    if is_ltspice() and style.continuation == "\\\\":
-        style = replace(style, continuation="+")  # LTspice has no backslash continuation
+def _element_line(element: _Element, style: _Style, dialect: Dialect) -> str:
+    if dialect is not Dialect.NGSPICE and style.continuation == "\\\\":
+        style = replace(style, continuation="+")  # only ngspice has the backslash continuation
     gap = style.blank
     value = style.value if element.letter != "V" else "DC 1"
     if element.letter == "C" and style.value == "{rx}":
@@ -202,7 +204,10 @@ def _element_line(element: _Element, style: _Style) -> str:
     return line + (" ; note" if style.comments else "")
 
 
-def _render(circuit: _Circuit, style: _Style) -> str:
+def _render(circuit: _Circuit, style: _Style, dialect: Dialect | None = None) -> str:
+    """The netlist text; on xyce, `.options` names a package and an X line may write `PARAMS:`."""
+    dialect = current_dialect() if dialect is None else dialect
+    xyce = is_xyce(dialect)
     lines = ["generated"]
     if style.param_line:
         lines.append(f".param rx={style.value if style.value[0].isdigit() else '1k'}")
@@ -213,13 +218,15 @@ def _render(circuit: _Circuit, style: _Style) -> str:
     if style.comments:
         lines.append("* a comment line")
     lines.append(f".subckt sub {' '.join(circuit.ports)}")
-    lines.extend(_element_line(element, style) for element in circuit.local)
+    lines.extend(_element_line(element, style, dialect) for element in circuit.local)
     lines.append(".ends")
     if style.directives:
-        lines.extend(["", ".op", ".options reltol=1e-3"])
-    lines.extend(_element_line(element, style) for element in circuit.top)
+        lines.extend(["", ".op", ".options device temp=27" if xyce else ".options reltol=1e-3"])
+    lines.extend(_element_line(element, style, dialect) for element in circuit.top)
+    # On xyce an instance parameter may follow `PARAMS:`, so edits meet both forms.
+    params = f"{style.blank}PARAMS: k=1" if xyce and style.param_line else ""
     for index, nodes in enumerate(circuit.instances):
-        lines.append(f"X{index}{style.blank}{style.blank.join(nodes)}{style.blank}sub")
+        lines.append(f"X{index}{style.blank}{style.blank.join(nodes)}{style.blank}sub{params}")
     inductors = [e.designator for e in circuit.top if e.letter == "L"]
     if circuit.coupling and len(inductors) >= 2:
         lines.append(f"K1 {inductors[0]} {inductors[1]} 0.5")
@@ -227,8 +234,17 @@ def _render(circuit: _Circuit, style: _Style) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _load(circuit: _Circuit, style: _Style) -> Netlist:
-    return Netlist.from_text(_render(circuit, style), dialect=current_dialect())
+def _load(circuit: _Circuit, style: _Style, dialect: Dialect | None = None) -> Netlist:
+    dialect = current_dialect() if dialect is None else dialect
+    return Netlist.from_text(_render(circuit, style, dialect), dialect=dialect)
+
+
+def check_signature_ignores_formatting(
+    dialect: Dialect, circuit: _Circuit, first: _Style, second: _Style
+) -> None:
+    one, two = _load(circuit, first, dialect), _load(circuit, second, dialect)
+    assert one.signature() == two.signature()
+    assert one.signature().digest() == two.signature().digest()
 
 
 @settings(max_examples=150, deadline=None)
@@ -236,9 +252,7 @@ def _load(circuit: _Circuit, style: _Style) -> Netlist:
 def test_signature_ignores_formatting_values_and_directives(
     circuit: _Circuit, first: _Style, second: _Style
 ) -> None:
-    one, two = _load(circuit, first), _load(circuit, second)
-    assert one.signature() == two.signature()
-    assert one.signature().digest() == two.signature().digest()
+    check_signature_ignores_formatting(current_dialect(), circuit, first, second)
 
 
 def _mutations(circuit: _Circuit) -> list[_Circuit]:
@@ -270,19 +284,30 @@ def _mutations(circuit: _Circuit) -> list[_Circuit]:
     return mutated
 
 
+def check_signature_changes_with_topology(
+    dialect: Dialect, circuit: _Circuit, style: _Style
+) -> None:
+    signature = _load(circuit, style, dialect).signature()
+    for mutated in _mutations(circuit):
+        changed = _load(mutated, style, dialect).signature()
+        assert changed != signature, _render(mutated, style, dialect)
+
+
 @settings(max_examples=100, deadline=None)
 @given(_circuits(), _STYLES)
 def test_signature_changes_with_any_topology_token(circuit: _Circuit, style: _Style) -> None:
-    signature = _load(circuit, style).signature()
-    for mutated in _mutations(circuit):
-        assert _load(mutated, style).signature() != signature, _render(mutated, style)
+    check_signature_changes_with_topology(current_dialect(), circuit, style)
 
 
-def _oracle(circuit: _Circuit, scope: tuple[str, ...]) -> list[tuple[str, tuple[str, ...]]]:
+def _oracle(
+    circuit: _Circuit, scope: tuple[str, ...], dialect: Dialect
+) -> list[tuple[str, tuple[str, ...]]]:
     shared = {name.lower() for name in circuit.globals}
+    # Only `0` is ground on xyce: `gnd` is an ordinary net there (names.md N1).
+    grounds = {"0"} if is_xyce(dialect) else {"0", "gnd"}
 
     def key(name: str) -> tuple[str, tuple[str, ...]]:
-        canonical = "0" if name.lower() in {"0", "gnd"} else name.lower()
+        canonical = "0" if name.lower() in grounds else name.lower()
         return (canonical, () if canonical == "0" or canonical in shared else scope)
 
     if scope:
@@ -296,13 +321,17 @@ def _oracle(circuit: _Circuit, scope: tuple[str, ...]) -> list[tuple[str, tuple[
     return list(dict.fromkeys(key(name) for name in names))
 
 
-@settings(max_examples=150, deadline=None)
-@given(_circuits(), _STYLES)
-def test_nets_agree_with_the_generator(circuit: _Circuit, style: _Style) -> None:
-    netlist = _load(circuit, style)
-    assert _names(netlist.nets()) == _oracle(circuit, ())
-    assert _names(netlist.nets(scope=("sub",))) == _oracle(circuit, ("sub",))
+def check_nets_agree_with_the_generator(dialect: Dialect, circuit: _Circuit, style: _Style) -> None:
+    netlist = _load(circuit, style, dialect)
+    assert _names(netlist.nets()) == _oracle(circuit, (), dialect)
+    assert _names(netlist.nets(scope=("sub",))) == _oracle(circuit, ("sub",), dialect)
     for element in circuit.top:
         found = netlist.element(element.designator)
         assert [c.node.name for c in netlist.connections(element.designator)] == list(element.nodes)
         assert isinstance(found, Resistor) == (element.letter == "R")
+
+
+@settings(max_examples=150, deadline=None)
+@given(_circuits(), _STYLES)
+def test_nets_agree_with_the_generator(circuit: _Circuit, style: _Style) -> None:
+    check_nets_agree_with_the_generator(current_dialect(), circuit, style)
