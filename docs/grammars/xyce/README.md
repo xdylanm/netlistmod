@@ -26,9 +26,15 @@ Until the X-M8 review the dialect is not a member of `Dialect`: it is the intern
 (`tests/architecture/test_hidden_dialects.py`). It is passed wherever a dialect is, for example
 `Netlist.from_text(text, dialect=_XYCE)`. It cannot be pickled. X-M8 makes it the member
 `Dialect.XYCE`.
-The node classes only xyce has (`IndentedLine`, `PreprocessDirective`, `GlobalParamStatement`,
-`FuncStatement`, `LibCall`, `PrintDirective`, and the value `FunctionDefinition`) live in `netlistmod.model` and are
-not exported from `netlistmod` until then.
+
+Nine classes that only an xyce parse produces are members of the public unions, or a public
+field's type, that no public import reaches: `PortSource`, `DataTable`, `LibCall`,
+`GlobalParamStatement`, `FuncStatement`, `PrintDirective`, `IndentedLine` and
+`PreprocessDirective` in `netlistmod.model.nodes`, and the value `FunctionDefinition` in
+`netlistmod.model.values`. They are exported from `netlistmod` and `netlistmod.model` with the
+member ([decision 0035](../../decisions/0035-xyce-public-dialect.md) item 3). The other xyce-only
+node classes, `ExpressionSwitch`, `LumpedLine`, `IdealDelay`, `LinearDevice`, `AcceleratedMass`,
+`Memristor` and `DigitalDevice`, are exported already (decisions 0032 to 0034).
 
 ## What the dialect reads
 
@@ -329,32 +335,65 @@ Every difference between the manuals, Xyce and the library is a row of
 ([decision 0029](../../decisions/0029-xyce-discrepancy-categories.md)): `manual` (the manual is
 precise, Xyce lenient or buggy), `imprecise` (Xyce fills a gap in the manual), `manual-error`
 (the manual is wrong; the library follows Xyce) or `library-limit` (the library's model cannot
-express or check the form). Its sections sort the rows by what the library does beside Xyce:
+express or check the form). Its sections sort the rows by what the library does beside Xyce.
+It holds 195 rows (counted at X-M8 B5 from the table; no test checks these counts):
+
+| Section | Rows | `manual` | `imprecise` | `manual-error` | `library-limit` |
+|---|---:|---:|---:|---:|---:|
+| Forms Xyce runs and the library refuses | 92 | 73 | 19 | 0 | 0 |
+| Forms the manual and Xyce accept and the library refuses | 9 | 0 | 0 | 0 | 9 |
+| Forms the library reads and Xyce stops on or ignores | 43 | 10 | 0 | 0 | 33 |
+| Forms the library reads or refuses as Xyce does, against the manual | 18 | 0 | 0 | 18 | 0 |
+| Where the manual is silent or imprecise | 33 | 0 | 33 | 0 | 0 |
+| **All** | **195** | **83** | **52** | **18** | **42** |
 
 - **Xyce runs, the library refuses** (`manual`, `imprecise`): Xyce runs without `.END`, ignores
   text after it and on its line, warns on an unknown dot-command and ignores it, takes commas in
-  `.GLOBAL`, `"` and non-ASCII in names, a few number forms that no list holds, blanks in a bare
-  `.PARAM` value, a blank before a function's `(`, some reserved and built-in names, which it
-  ignores, a second field on `.INC`, and, on element lines, the ngspice order of R, C and L, an R
-  without a value, a value written twice, one inductor on K without a model, a number before D's
-  model, a comma on a source line and `:` in a designator; on directives a repeated `.TRAN` flag,
-  extra fields on `.OP`, a one-value `LIST`, two sweeps on one `.STEP` line, an unknown or a
-  missing `.OPTIONS` package, a bare word after an option, the `TR` mode and print type, a
-  `.PRINT` without an output variable, a table without its bare `.ENDDATA`, and directives in a
-  body, which it silently ignores.
-- **The manual and Xyce accept, the library refuses** (`library-limit`): a bare `AC`, a comma first on a `+` line in U's `IC=`, and the
-  documented excluded Y types.
+  `.GLOBAL`, `"` and non-ASCII in names, a few number forms that no list holds, trailing letters on
+  a later `.DATA` value and the `.PREPROCESS ADDRESISTORS` value, blanks in a bare `.PARAM` value,
+  a blank before a function's `(`, some reserved and built-in names, which it ignores, a second
+  field on `.INC`, nested braces outside B, and, on element lines, the ngspice order of R, C and L,
+  an R without a value, a value written twice, one inductor on K without a model, a number before
+  D's model, a comma on a source line and `:` in a designator; on sources a function before `AC`,
+  `name=` arguments, extra or unbalanced arguments and an odd PWL, and a P line without `port=` or
+  with an odd port; on transistors extra nodes, a model named by a number and an area after a
+  parameter; `.PREPROCESS REMOVEUNUSED` letters apart or with a trailing comma; on `.MODEL` a bare
+  word or a `.PARAM` name as a value; on E, F, G, H, B, S and W a bare expression as F's and H's gain, a keyword without
+  `=`, a repeated `VALUE=`, `V=` or `CONTROL=`, a bare name as a TABLE value or a POLY
+  coefficient, `POLY(0)`, a switch's `ON=` or a state after `CONTROL=`, and text after the gain or
+  the model, which it ignores; on T, O and the Y devices parameters without `=`, extra nodes and undocumented models
+  and types; on U a gate with no input, a wrong `(N)`, quoted values and `IC2=` on one output; on
+  directives a repeated `.TRAN` flag, extra fields on `.OP`, a one-value `LIST`, two sweeps on one
+  `.STEP` line, an unknown or a missing `.OPTIONS` package, a bare word after an option, the `TR`
+  mode and print type, a `.PRINT` without an output variable, a table without its bare
+  `.ENDDATA`, and directives in a body, which it silently ignores.
+- **The manual and Xyce accept, the library refuses** (`library-limit`): a bare `AC`, a bare
+  parameter name as the gain of E, F, G and H, a braced or quoted formula over a `+` line, a bare
+  expression more than three parentheses deep, a comma first on a `+` line in U's `IC=`, and the
+  documented excluded Y types (the deprecated digital and power-grid types, YPDE and YEXT).
 - **The library reads, Xyce stops on or ignores** (`manual`, `library-limit`): a schedule after
   tstart, the full `.TRAN` form and a zero-argument `.FUNC`, which the library reads as the manual
   writes them; `.PCE`; a `.PRINT` type that does not agree with the first analysis, which the
-  manual says is not processed (`PRINT_TYPE_MISMATCH` warns); and what the library does not
-  check: R's and D's parameter lists (the union of their levels' tables), the `DEC` and `OCT`
-  point counts, ngspice's `.save v(2)`, a `_CONT` measure type and a `.PRINT` line's output
-  variables.
+  manual says is not processed (`PRINT_TYPE_MISMATCH` warns); a positional area before parameters
+  or a bare `off`, a second M that selects a bin of a set, an unquoted `tablefile` name and a
+  constant `CONTROL=`; and what the library does not check: R's and D's parameter lists (the union
+  of their levels' tables), node counts and models by LEVEL and a Q's unknown LEVEL, the `DEC` and
+  `OCT` point counts, ngspice's `.save v(2)`, a `_CONT` measure type, a `.MEAS` mode or `.LIN`
+  against the analysis, a `.PRINT` line's output variables, `µ` or other letters inside braces,
+  PWL's `R=`, files that are missing, `.LIN` port numbers, bin selection, `.PREPROCESS
+  REMOVEUNUSED`, a `.FUNC` body's reads, `V()` and `I()` where Xyce forbids them, paths through an
+  instance, currents and accessors Xyce does not read, T and O in `.AC`, a LEVEL in switch, LTRA
+  and TRANSLINE models, the contents of LTRA, MEMRISTOR and LIN models, the parameters a model's
+  type has, YTRANSLINE's `LUMPS` and YDELAY's `TD`, `.STEP` of a device without a default
+  parameter, YLIN's nodes against its file, a U node that names a DIG model and a swept U
+  `IC=`.
 - **The library follows Xyce against the manual** (`manual-error`): `//` is no comment, `µ` no
   scale factor, a bracketed `[s]` is a node name, a `.SUBCKT` needs a port, `PARAMS:` takes no
   comma, a one-field `.LIB` opens a block, a `.DATA` table needs its name, a repeated `.PARAM`
-  resolves to the first definition, and two `.OPTIONS OUTPUT` lines both apply.
+  resolves to the first definition, two `.OPTIONS OUTPUT` lines both apply, PAT's repeat count is
+  `R=` only, `TNODEOUT` needs a value, MEXTRAM 504 and 505 take four and five nodes, TABLE needs a
+  pair and POLY a coefficient, O needs its model and takes no `IC=`, `NOSTEPLIMIT=1` does not turn
+  the step limit off, and `T` and `F` are no logical values.
 - **The manual is silent or imprecise** (`imprecise`): the readings that rest on Xyce alone.
 
 The records of X-M1, X-M2, X-M2.1, X-M3, X-M4, X-M5, X-M6 and X-M7 are
@@ -373,7 +412,11 @@ Status words have the meanings of
 [decision 0008](../../decisions/0008-validation-status-and-solver-harnesses.md);
 `tests/architecture/test_spec_coverage.py` checks each against its evidence and this table against
 the entries. The probes (`tests/solver/test_xyce_*.py`) ran on XyceNF Release 7.10.0, which each
-entry records under `validated_on`. An entry they confirm is validated, and one whose reading rests
+entry records under `validated_on`. `validated_on` records an entry's first validation
+([decision 0035](../../decisions/0035-xyce-public-dialect.md) item 9): a task that later extended
+an entry did not always add a date (`XY-MOD-001` is dated 2026-11-15, though its model types grew
+in X-M4 and X-M6), and a full solver run reruns every entry without adding one. A new Xyce
+version is validated by appending to it (decision 0024 item 5). An entry they confirm is validated, and one whose reading rests
 only on the binary is observed; `XY-UNS-001` is a refusal of the library's own choice, validated in that
 the solver runs the documented types it excludes. "Tests" counts an entry's test references: those outside `tests/solver/`,
 then the solver probes, which run only where the solver is installed. The table and its totals line
@@ -467,23 +510,40 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 ## Lookaround terminals
 
 As for ngspice ([ngspice README](../ngspice/README.md#lookaround-terminals)): Lark's strict mode
-skips these terminals in its collision check, and `UNCHECKED_TERMINALS` in
-`tests/architecture/test_contracts.py` lists them. Each was reviewed by hand (Lark 1.3.1; X-M0, and
-X-M1 B2 to B7 for the changed and new ones). `.N` is a terminal's priority; the state counts are
-parse states. The blocks are a `.LIB` definition (B4) and a `.DATA` table (X-M2 B3).
+checks equal-priority collisions only for terminals interegular can model, so it skips a terminal
+with a lookaround it cannot read, and `UNCHECKED_TERMINALS` in
+`tests/architecture/test_contracts.py` lists them. The xyce grammar has twelve, each reviewed by
+hand (Lark 1.3.1; X-M0 to X-M7, and again at X-M8 against the grammar of this commit, A1 and B5).
+`.N` is a terminal's priority. The counts in "Candidate in" are parse states, from
+`build_parser(_XYCE).parser.lexer.lexers` (3233 states); a same-priority overlap was checked by
+matching each competitor's pattern on the contested text. The blocks are a `.LIB` definition and a
+`.DATA` table.
 
 | Terminal | Matches | Candidate in | Competitors | Why no collision |
 |---|---|---|---|---|
-| `COMMENT_LINE.3` | `*` or `;`, then text to the end of the line | 56 states: line starts | above: `INDENTED_LINE.10`, `WS`, `LINE_END`; `END_KW.4`, `DOT_NAME.4`, `PREPROCESS_KW.4`, `GLOBAL_KW.4`; at its priority: `PLUS_LINE.3` | Only it starts with `*` or `;`, and `INDENTED_LINE` excludes a `*` or `;` after the blanks, so an indented `*` or `;` line is a comment. |
-| `INDENTED_LINE.10` | blanks, then a character other than a blank, `+`, `*` or `;`, then text to the end of the line | 56 states: line starts | `COMMENT_LINE`, `PLUS_LINE`, the keywords, `DOT_NAME`, `LINE_END`; below: `WS.9` | No competitor at its priority; it outranks `WS`, so an indented line is one token, and a line of blanks, which it cannot match, is still `WS` and `LINE_END`. Nothing else starts with a blank. |
-| `PLUS_LINE.3` | `+` to the end of the line | 50 states: line starts after a statement | as `COMMENT_LINE` | Only it starts with `+`. It is reached only after a refused line (a statement refused in a body, and the other `REST_TEXT` refusals), whose `REST_TEXT` leaves the line end to `NL`: after a statement the dialect reads, `SEP` takes a `+` line, with or without comment lines before it. |
-| `REST_TEXT.2` | a non-blank, then text to the end of the line | after a refused word of `.PREPROCESS REMOVEUNUSED` (X-M4 B4), another `.PREPROCESS` word or `ADDRESISTORS` kind (X-M2 B4), a statement refused in a subcircuit body, `.STEP`'s refused `param` and second sweep (X-M2 B2), and the refused `.IC` forms, `.MEASURE` mode and stray `.ENDDATA` (X-M2 B3) | `NL`, `CONT`, `WS` | No competitor at its priority, and only line ends compete. |
-| `TITLE_TEXT.2` | as in ngspice | 1 state: line 1 | `LINE_END`, `WS` | No competitor at its priority; Xyce has no `TITLE_KW`. |
-| `SEP.10` | blanks; a line end and a `+` line's `+`; or a line end whose lookahead finds blank, comment or indented lines and then a `+` line | 95 states: before a field and at the end of a statement | `NL.5`, `CONT.7` (ignored), `WS.9` (ignored); above: `TRAILING_COMMENT.12`; below: the field tokens | It outranks `NL` and `CONT`, so a line end that a `+` line joins is a separator; the third alternative matches only when a `+` line follows the skipped lines, so any other line end stays `NL` and ends the statement. Field tokens never start with a blank or a line end. |
-| `TRAILING_COMMENT.12` | `;` to the end of the line; or, right after a line end (a lookbehind), a `*` line or an indented line other than a `+` line | 96 states: in a statement's gaps, and after `.END` | `SEP.10`, `NL`, `LINE_END`, the field tokens | Its `;` alternative: no field token holds `;`. Its other alternatives match only right after a line end, which in a gap only `SEP`'s third alternative leaves, so they are the skipped lines; it outranks `SEP`, so an indented skipped line is one comment rather than `SEP` and a field. A blank skipped line, which it cannot match, is part of a `SEP`. |
+| `BARE_FORMULA.5` | an expression without blanks: no `= , ; ( ) { } ' "` or non-ASCII outside parentheses, `[<>!=]=`, parentheses three deep; its lookahead refuses a word that begins like a number and runs to the end of the field | 54: `.PARAM` and `.GLOBAL_PARAM` values, instance-parameter values (T, Y and U parameters included), E's and G's expression forms, and the gain's place of E, F, G and H (to be refused) | at 5: `NL`; above: `GAIN_KEY.6`, `DIG_WORD.6`, `YDL_WORD.6`, `SEP`, `TRAILING_COMMENT.12`, `INDENTED_TRAILING.12`, `WS`, `CONT`; below: `NUMBER`, `EXPR_NUMBER`, `BRACE_FORMULA`, `QUOTE_FORMULA`, `STRING_VALUE` | `NL` is a line end, which it excludes. The lookahead leaves numbers (and the number forms the readers refuse) to `NUMBER`/`EXPR_NUMBER`. It cannot begin with `{`, `'` or `"`. The .6 words take a one-word value or a `name=` by design. Blanks, `;` and line ends are excluded, and its states follow `=` on the same line, so the gap terminals never compete |
+| `B_BARE_FORMULA.5` | as `BARE_FORMULA`; its parentheses may also hold `"…"` without blanks | 5: B's expression after `V=`/`I=` | at 5: `NL`; above: `SEP`, `TRAILING_COMMENT`, `INDENTED_TRAILING`, `WS`, `CONT`; below: `NUMBER`, `B_BRACE_FORMULA.4`, `QUOTE_FORMULA` | as `BARE_FORMULA`, which is not offered there |
+| `BLANK_TAIL.12` | blanks not followed by a blank, `,`, `;`, a line end, or the next `name=`/`name(…)=`, then the rest of the line | 48: right after a `.PARAM`/`.GLOBAL_PARAM` value | at 12: `TRAILING_COMMENT`, `INDENTED_TRAILING`; below: `CSEP.11`, `SEP.10`, `WS`, `CONT`, `NL` | `INDENTED_TRAILING` matches the same text (`  x`) but only right after a line end. These states follow a value token, and no value token ends at a line end, so the two never meet at one position. `TRAILING_COMMENT`'s `;` alternative starts with `;`. The lookaheads leave `SEP`/`CSEP` every blank before a field, a comma, `;` or a line end |
+| `BLOCK_TEXT.2` | a non-blank, then text to the end of the line (a lone CR is text) | 20: the lines of a `.LIB` definition | above: `BLOCK_DOT_NAME.4`, `ENDL_KW.4`, `LINE_END`, `NL`, `CONT`, `WS` | No competitor at its priority; it is the fallback. No state offers it beside a statement start (`test_no_lexer_state_offers_a_block_line_and_a_statement_start`). `CONT` joins a `+` line to the block line before it, which is harmless in opaque text |
+| `COMMENT_LINE.3` | `*` or `;` to the end of the line | 1175: line starts | at 3: `PLUS_LINE`; above: the designator and dot-keyword terminals (.4), `INDENTED_LINE.10`, `LINE_END`, `WS`, `CONT` | Disjoint by first character: no designator or keyword starts with `*` or `;`, and `INDENTED_LINE` excludes `*` and `;` after its blanks. No line-start state offers `TRAILING_COMMENT`, whose `*` alternative would outrank it |
+| `INDENTED_LINE.10` | blanks, then a character other than a blank, `+`, `*` or `;`, then the rest of the line | 1175: line starts | below only: the line-start terminals, `WS.9`, `CONT` | Nothing at or above its priority. It outranks `WS`, so an indented line is one token; a line of blanks stays `WS` + `LINE_END`. `INDENTED_TRAILING` is never offered at a line start |
+| `INDENTED_TRAILING.12` | right after a line end (lookbehind): blanks, then a character other than a blank, `+`, `*` or `;`, then the rest of the line | 1635: every gap of a statement | at 12: `TRAILING_COMMENT`, `BLANK_TAIL`; below: `CSEP`, `EQ`, `SEP`, `NL`, `CONT`, `WS` and 109 field terminals | Inside a statement only `SEP`'s third alternative ends at a line end, and its lookahead guarantees the next line is a skipped line. The first non-blank separates it from `TRAILING_COMMENT`'s indented `*`/`;` and from a `+` line (`SEP`'s first alternative). `BLANK_TAIL` is offered only after a value, never after a line end. It outranks `SEP`, whose blank alternative also matches its leading blanks, and no field terminal starts with a blank |
+| `PLUS_LINE.3` | `+` to the end of the line | 1163: line starts after the first statement | at 3: `COMMENT_LINE`; above: as `COMMENT_LINE` | Disjoint by first character; `INDENTED_LINE` excludes `+`, and `WS` takes the blanks before an indented `+`. In practice it is reached only after a refused line ending in `REST_TEXT … NL`, since after any read statement `SEP` takes the `+` line |
+| `REST_TEXT.2` | a non-blank, then text to the end of the line | 243: the tails of refused forms | above: `NL`, `CONT`, `WS`, `SEP`, `TRAILING_COMMENT`, `INDENTED_TRAILING`, `EQ.11`, `INST_KEY.3`, `B_QUANTITY_KW`/`B_LT_QUANTITY_KW`/`B_PARAM_KW.4`, `EV_PARAM_KW.4`, `G_PARAM_KW.4` | No competitor at its priority; it is the fallback. Where a `;`, `=` or `name=` could begin it, the higher terminal wins on purpose (a comment, TABLE's `=`, T's `name=`). It never starts with a blank or a line end |
+| `SEP.10` | blanks; or a line end and a `+` line's `+`; or a line end whose lookahead finds blank, comment or indented lines and then a `+` line | 1637: the gaps of statements | above: `CSEP.11`, `EQ.11`, `BLANK_TAIL.12`, `TRAILING_COMMENT.12`, `INDENTED_TRAILING.12`; below: `NL.5`, `CONT.7`, `WS.9`, the field terminals | It outranks `NL` and `CONT`, so a line end that a `+` line joins is a separator; the third alternative needs the `+` line. `CSEP` and `EQ` take blanks around `,` and `=`, and `BLANK_TAIL`'s lookaheads give it back every blank before a field. Fields never start with a blank or a line end. No line-start state offers it |
+| `TITLE_TEXT.2` | any text to the end of the line | 1: line 1 | `LINE_END`, `WS`, `CONT` | No competitor at its priority; xyce has no `TITLE_KW` |
+| `TRAILING_COMMENT.12` | `;` to the end of the line; or, right after a line end, a `*` line or an indented `*`/`;` line | 1637: the gaps of statements, and after `.END` | at 12: `BLANK_TAIL`, `INDENTED_TRAILING`; below: `SEP`, `CSEP`, `EQ`, `NL`, `LINE_END` (the `.END` state only) and 110 field terminals | Of its competitors only `REST_TEXT` can start with `;`, and a `;` there is a comment, as Xyce reads it. The other alternatives match only after `SEP`'s third alternative, on a skipped line. The first non-blank separates it from `INDENTED_TRAILING`, and `BLANK_TAIL` never stands after a line end. It is never offered at a line start, so `COMMENT_LINE` keeps `*` lines there |
+
+### Lookahead terminals Lark checks
+
+These terminals hold only lookaheads that interegular can model, so Lark's strict mode checks them
+for collisions like any other terminal. The rows say why each matches where it does; they have no
+state counts.
+
+| Terminal | Matches | Candidate in | Competitors | Why no collision |
+|---|---|---|---|---|
 | `DOT_NAME.4` | one of the closed list's untyped commands (`.print`, `.four`, `.fft`, `.result`, `.sens`, `.noise`, `.hb`, `.lin`, `.sampling`, `.embeddedsampling`, `.pce`), in any case, when a blank, `;` or a line end follows (a lookahead; X-M2 B4) | line starts | the keywords (`END_KW.4`, `MODEL_KW.4`, `LIB_KW.4`, `PARAM_KW.4`, `PREPROCESS_KW.4`, …) and `XY_SAVE_KW.4` at its priority | Its words are none of the keywords' and no keyword is a prefix of one (`.lin` against `.lib`, `.pce` against `.param`), and the lookahead makes `.prints` or `.linx` no match, so such a word matches no terminal and is refused (XY-DIR-002). Lark now checks it for collisions; it was unchecked before B4, when it matched any dot-name but `.ends` and `.endl`. |
 | `XY_SAVE_KW.4` | `.save` in any case, when a blank, `;` or a line end follows (a lookahead; X-M2 B4) | line starts | as `DOT_NAME` | As `DOT_NAME`, whose list it completes; core.lark's `SAVE_KW` is not imported, so `.save` is never ngspice's `save_stmt`. |
-| `BLOCK_TEXT.2` | a non-blank, then text to the end of the line | the states of a `.LIB` definition's lines | `BLOCK_DOT_NAME.4`, `ENDL_KW.4`, `LINE_END`, `NL` | Reached only after the opening line's own NL (`lib_open_end`) and after a block line, states no statement shares, so no statement terminal competes; `BLOCK_DOT_NAME` outranks it at a line start, and `.endl` is re-typed to `ENDL_KW`. |
 | `INST_KEY.3` | a letter or `_`, then name characters, when a `=` follows (a lookahead) | after an element's fixed fields | `WORD.2`, `NODE_WORD.2`; at its priority `NUMBER.3`, `PARAMS_KW.3`, `XFN_KW.3`, `PAT_KW.3`, `PWL_NAME_KW.3`; above: the parameter keywords below | It outranks the names, so a name before `=` is a parameter; it starts with a letter, so no number, and it holds no `:`, so no `PARAMS:`. On R, C, L and D it is the name outside the letter's list, which the keywords outrank. |
 | `TC_KW.4`, `OFF_VALUE_KW.4` | `tc` or `off`, when a `=` follows | after R, C and L's fields; after D's model | `INST_KEY.3`; at their priority the parameter keywords below | They outrank `INST_KEY`, so `TC=` takes its list and `OFF=` is a flag; the lookahead keeps `tcx=` and `offset=` ordinary parameters. No list holds `tc` or `off`, so they meet no keyword. |
 | `R_PARAM_KW.4`, `C_PARAM_KW.4`, `L_PARAM_KW.4`, `D_PARAM_KW.4` | one name of the letter's closed list, in any case, when a `=` follows (a lookahead) | after R, C and L's fields; after D's model | `INST_KEY.3`, `WORD.2`, `NODE_WORD.2`; at their priority `TC_KW.4` (R, C, L) or `OFF_VALUE_KW.4` (D) | Each is offered only after its own letter's fields, so they never meet each other. They outrank `INST_KEY`, so a listed name is a parameter and any other is `INST_KEY`, refused; the lookahead makes the name end at the `=`, so `l` never takes the start of `lg=` and `m` never the start of `mult=`. |
@@ -500,12 +560,9 @@ parse states. The blocks are a `.LIB` definition (B4) and a `.DATA` table (X-M2 
 | `OPT_KEY.3` | a letter or `_`, then name characters, when a `=` follows (a lookahead; X-M2 B3) | after `.OPTIONS`'s package and items | `WORD.2`, `NUMBER.3`, `BRACE_FORMULA.3`, `QUOTE_FORMULA.3`; above: `OPT_PACKAGE_KW.4` | It outranks `WORD`, so a name before `=` is an item and a bare word is `WORD`, refused; it starts with a letter or `_`, so it meets no number or expression. `OPT_PACKAGE_KW` cannot match before a `=`. |
 | `ALL_KW.4` | `all` in any case, when a `=` follows (a lookahead; X-M2 B3) | at a condition of `.IC`, `.DCVOLT` and `.NODESET` | `NODE_WORD.2`; at its priority `V_OPEN.4`, `IC_CURRENT_OPEN.4` | It outranks `NODE_WORD`, so `all=` is recognised, to be refused; the lookahead leaves a node named `all` (`.IC all 1`) a name. `V(` and `I(` begin with other letters. |
 | `MEAS_MODE_KW.4` | a mode of the closed list, in any case, when a blank, `;` or a line end follows (a lookahead; X-M2 B3) | after `.MEASURE` and `.MEAS` | `WORD.2` | It outranks `WORD`, so a listed mode is read and any other word (`TR`, `HB`, a result name) is `WORD`, refused; the lookahead makes `tran_x` a word, and the `_CONT` forms come first. |
-| `BARE_FORMULA.5` | an expression without blanks: no `= , ; ( ) { } ' "` outside parentheses, `[<>!=]=`, parentheses three deep | a `.PARAM` or `.GLOBAL_PARAM` value; an instance parameter's value; E's and G's expression after `VALUE=`, `VOL=`, `CUR=` and `TABLE`, and the gain's place of E, F, G and H (to be refused; X-M5 B2) | `EXPR_NUMBER.3` or `NUMBER.3`, `BRACE_FORMULA.3`, `QUOTE_FORMULA.3`; above, in the gain's place: `GAIN_KEY.6` | Its lookahead refuses a word that begins like a number and runs to the end of the field, so a number is `EXPR_NUMBER` or `NUMBER`, and a refused number form is not an expression; braces and quotes cannot begin it. It holds no `=`, so `GAIN_KEY` takes a `name=` there. |
-| `BLANK_TAIL.12` | blanks followed by something other than a blank, `,`, `;`, a line end or the next `name=` or `name(...)=`, then the rest of the line | 42 states: after a `.PARAM` or `.GLOBAL_PARAM` value | `SEP.10`, `CSEP.11`, `TRAILING_COMMENT.12`, `NL` | Its lookaheads leave every blank that `SEP` or `CSEP` may take before a field, a comment or a line end; `TRAILING_COMMENT` never starts with a blank there (its indented alternative needs a line end before it). |
 | `GAIN_KEY.6` | a letter or `_`, then letters, digits and `_`, when blanks and a `=` follow (a lookahead; X-M5 B2) | the gain's place of E, F, G and H | `BARE_FORMULA.5`, `NUMBER.3`, `BRACE_FORMULA.3`, `QUOTE_FORMULA.3` | It outranks `BARE_FORMULA`, which would take the name of `gain=` or `VALUE=` and leave the `=`; it starts with a letter or `_`, so no number or expression, and it is offered only there, where every match is refused. |
 | `E_FORM_KW.4`, `G_FORM_KW.4`, `E_FORM_WORD.4`, `G_FORM_WORD.4`, `TABLE_KW.4`, `POLY_WORD.4`, `POLY_KW.5` | `value` or `vol` (E), `value` or `cur` (G), when blanks and a `=`, `{` or `'` follow (`*_FORM_KW`), or when a blank, `;` or a line end follows and no blanks and `=`, `{` or `'` do (`*_FORM_WORD`, X-M5 B6); `table` when a blank, `;`, `{`, `'` or a line end follows; `poly` when a blank, `;` or a line end follows; `poly` and blanks when a `(` follows (lookaheads; X-M5 B2) | the third field of E and G (`POLY_KW` also F's and H's) | `NODE_WORD.2`, `INST_KEY.3`; at their priority each other | They outrank `NODE_WORD`, and their lookaheads leave `table` a net when a node follows it (`tablex` and `values` are nets), while `poly` and the `*_FORM_WORD` words before a node are recognised only to be refused; each `*_FORM_KW` and its `*_FORM_WORD` exclude each other by their lookaheads; `INST_KEY` takes `cur=` on E and `table=`, refused. Their words differ, so they never match the same text; `POLY_KW` outranks `POLY_WORD`, so `poly (` is the keyword. E's and G's keywords are offered on their own letters only. |
 | `EV_PARAM_KW.4`, `G_PARAM_KW.4` | `rcconst` or `smoothbsrc` (E's expression forms), `m` (G), in any case, when blanks and a `=` follow (a lookahead; X-M5 B2) | after E's expression; after G's gain or expression | `INST_KEY.3`, `REST_TEXT.2` | They outrank `INST_KEY`, so a listed name is a parameter and any other is `INST_KEY`, refused; the lookahead makes `m` never take the start of `mult=`. |
-| `B_BARE_FORMULA.5` | `BARE_FORMULA`'s expression, whose parentheses may also hold a `"..."` without blanks (X-M5 B3) | B's expression after `V=` or `I=` | `NUMBER.3`, `B_BRACE_FORMULA.4`, `QUOTE_FORMULA.3` | As `BARE_FORMULA`, which is not offered there: its lookahead leaves a number to `NUMBER`, and braces and quotes cannot begin it. `B_BRACE_FORMULA` (a brace with one level of nested braces, no lookaround) is offered there in place of `BRACE_FORMULA`. |
 | `CONTROL_KW.4` | `control` in any case, when blanks and a `=`, `{` or `'` follow (a lookahead; X-M5 B4) | after an S or W line's two nodes, wherever a name may stand | `NODE_WORD.2`, `INST_KEY.3`, `BRACE_FORMULA.3`, `QUOTE_FORMULA.3` | It outranks `NODE_WORD` and `INST_KEY`, so `CONTROL=` is the keyword, and its lookahead leaves a model named `control` a name; the expressions start with `{` or `'`. On W and the four-node S it is offered only to be refused. |
 | `B_QUANTITY_KW.4`, `B_LT_QUANTITY_KW.4`, `B_PARAM_KW.4` | `v` or `i`; `r` or `p`; `m`, `rcconst`, `smoothbsrc` or `temp`; in any case, when blanks and a `=` follow (lookaheads; X-M5 B3) | after B's nodes (the quantities); after B's expression (`B_QUANTITY_KW`, refused, and `B_PARAM_KW`) | `INST_KEY.3`, `REST_TEXT.2` | They outrank `INST_KEY`, so a quantity or a listed name is read and any other `name=` is `INST_KEY`, refused; their words differ, and the lookahead makes `m` never take the start of `mult=` or `v` that of `value=`. |
 | `T_PARAM_KW.4`, `T_NOEQ_KW.4` | `z0`, `zo`, `td`, `f` or `nl`, in any case, when blanks and a `=` follow (`T_PARAM_KW`), or when a blank, `;` or a line end follows and no blanks and `=` do (`T_NOEQ_KW`, refused) (lookaheads; X-M6 B2) | after a T line's four nodes and each of its parameters | `INST_KEY.3`, `NODE_WORD.2`, `NUMBER.3`, `BRACE_FORMULA.3`, `QUOTE_FORMULA.3`; at their priority each other | They outrank `INST_KEY` and `NODE_WORD`, so a listed name before `=` is a parameter, any other `name=` is `INST_KEY` (refused), and a listed name without `=` is recognised to be refused with its own message; their lookaheads exclude each other and make `f` never take the start of `fx=` or `td` that of `td2`. `NODE_WORD` there is only a field to refuse (`t_positional`), so a word they outrank is never a node. |

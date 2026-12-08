@@ -39,7 +39,7 @@ Kinds: **reuse** (an existing node as it is), **reuse with differences**, **new 
 | E, G | gain; `VALUE={}` (`VOL` and `CUR` synonyms); `TABLE {expr} = …`, with the expression allowed unbraced; `POLY(n)` | ref §2.3.12 p232–233, §2.3.14 p235 | Reuse with differences: the unbraced TABLE expression |
 | F, H | gain, which may be a brace expression; `POLY(n)` | ref §2.3.13 p234, §2.3.15 p237 | Reuse with differences |
 | B | `V=expr` or `I=expr`; also `tablefile("f")` with a quoted string | ref §2.3.16 p238–240 | Reuse with differences |
-| Q | `Q c b e [sub] <model> [area]`, 3 to 5 nodes; a named substrate is written in square brackets; VBIC and HICUM add a thermal node | ref §2.3.17 p241–242 | Reuse with differences: the manual brackets a named substrate, but Xyce 7.10 reads `[s]` as a node literally named `[s]` (X-M0 probe; a discrepancy for X-M4); the manual's VBIC example writes the thermal node unbracketed, which needs a probe |
+| Q | `Q c b e [sub] <model> [area]`, 3 to 5 nodes; a named substrate is written in square brackets; VBIC and HICUM add a thermal node | ref §2.3.17 p241–242 | Reuse with differences: the manual brackets a named substrate, but Xyce 7.10 reads `[s]` as a node literally named `[s]` (X-M0 probe; a `manual-error` row); the thermal and extra nodes are counted by the model's LEVEL (X-M4, [decision 0031](../decisions/0031-xyce-transistors.md); `NODE_COUNT_MISMATCH` and rows) |
 | M | 4 nodes and a model; BSIM-SOI 4 to 7 nodes (a `TNODEOUT` flag changes the last node's meaning); MVS 3 or 5; `IC=` lists | ref §2.3.20 p292–294 | Reuse with differences: the node counts |
 | S | (a) `S s+ s- c+ c- <model> [ON] [OFF]` (VSWITCH); (b) a generic `S s+ s- <model> [ON][OFF] CONTROL={expr}` (SWITCH model) | ref §2.3.22 p762, §2.3.23 p766 | (a) reuse; (b) a new form with two nodes, whose `CONTROL=` is edited with `set_expression` |
 | T | `T a+ a- b+ b- Z0= [TD=] [F= [NL=]]`, `ZO` a synonym | ref §2.3.25 p769 | Reuse with differences |
@@ -52,7 +52,7 @@ Kinds: **reuse** (an existing node as it is), **reuse with differences**, **new 
 | YPDE | TCAD device with its own brace-list sublanguage | ref §2.4 p805 | Exclusion candidate, as ngspice's digital U and LTspice's `.machine` are (decision 0020) |
 | A, N | not xyce letters | ref Table 2-35 | `ParseError` |
 
-Model types for `model-types.json`: R/RES, C/CAP, L/IND, CORE, D, NPN, PNP, NJF, PJF, NMF, PMF, NMOS, PMOS, LTRA, VSWITCH, ISWITCH, SWITCH, DIG, LIN, TRANSLINE, MEMRISTOR, ZOD. `.model` names may contain `.` for binning (`nch.1`), and an instance's `nch` selects among them (ref §2.1.21 p89–90).
+Model types for `model-types.json`: R/RES, C/CAP, L/IND, CORE, D, NPN, PNP, NJF, PJF, NMF, PMF, NMOS, PMOS, LTRA, VSWITCH, ISWITCH, SWITCH, DIG, LIN, TRANSLINE, MEMRISTOR, ZOD (X-M8: ZOD, YPDE's type, is not in `model-types.json`, since X-M7 excluded YPDE). `.model` names may contain `.` for binning (`nch.1`), and an instance's `nch` selects among them (ref §2.1.21 p89–90).
 
 ## 4. Statements
 
@@ -74,7 +74,7 @@ Model types for `model-types.json`: R/RES, C/CAP, L/IND, CORE, D, NPN, PNP, NJF,
 | `.PREPROCESS REPLACEGROUND` | makes `GND`, `GND!` and `GROUND` aliases of 0 | ref §2.1.28 p125 | New node: it changes net identity |
 | `.PREPROCESS REMOVEUNUSED`, `ADDRESISTORS` | change the simulated circuit or write a file | ref §2.1.29–2.1.30 | New node or unknown directive, with a diagnostic |
 | `.SAVE` | saves the operating point, unlike ngspice's `.save` | ref §2.1.34 p152 | **Not** `SaveDirective`: a new node or an unknown directive |
-| `.PRINT`, `.FOUR`, `.FFT`, `.NOISE`, `.HB`, `.LIN`, `.SENS`, `.RESULT`, the sampling analyses | outputs and further analyses | ref §2.1 | Unknown directive in a closed list, typed later where needed |
+| `.PRINT`, `.FOUR`, `.FFT`, `.NOISE`, `.HB`, `.LIN`, `.SENS`, `.RESULT`, the sampling analyses | outputs and further analyses | ref §2.1 | Unknown directive in a closed list, typed later where needed (`.PRINT` is typed since X-M2.1, a `PrintDirective`) |
 | `.END` | must be the last line | ug §4.1.1 p40 | Reuse |
 
 Not in xyce: `.TEMP`, `.TF`, `.PROBE`, `.PZ`, `.DISTO`, `.MC` and `.PLOT` (ref Table 6-1 p847–848, which says `.TEMP` is ignored). `.control`, `.if` and `.title` are not in the manual at all. The plan proposes a closed list of dot-commands, as decision 0009 did for LTspice. X-M0 probed an unknown one: Xyce 7.10 warns and ignores the line, and reads an unknown block's body as ordinary lines (a discrepancy row; the list is decided in X-M2).
@@ -86,7 +86,7 @@ Not in xyce: `.TEMP`, `.TF`, `.PROBE`, `.PZ`, `.DISTO`, `.MC` and `.PLOT` (ref T
 - **Ground and globals:** only `0` is ground (ref §2.3.1.1 p182); `GND` and the rest only with `.PREPROCESS REPLACEGROUND` (ref §2.1.28 p125). Every node beginning `$G` is global (decision X-D3).
 - **Hierarchy:** `:` separates instance paths (`Xmain:Xnot1:A`), or `.` with the `-hspice-ext separator` flag. `X1:node` may stand on a device line (ref §2.3.1.2 p182–183; decision X-D2).
 - **Numbers:** the scale factors T, G, Meg, **X** (1e6), K, mil, m, u, n, p, f (ug Table 4-1 p42). There is **no `a`**: it means amperes unless `-hspice-ext units` is given (ref §3.1 p835). There is no RKM, so `rkm=True` on xyce is a `ValueError` (m21 5.1 item 3).
-- **Scoping:** as on ngspice: a body `.param` is local and masks outer names. A repeated `.param` takes the last definition by default; `-redefined_params` changes that (ref §2.1.26 p120, §3.2 p835).
+- **Scoping:** as on ngspice: a body `.param` is local and masks outer names. The manual says a repeated `.param` takes the last definition (ref §2.1.26 p120); a default Xyce 7.10 run takes the first, as the library does (X-M1; `scoping.md` S3, a `manual-error` row).
 - **Structure:** the first line is the title and `.END` is the last line (ug §4.1.1 p40). So `AFTER_TITLE` and `BEFORE_END` fit, with no exception.
 - **Comments and continuation** (ug §4.1.3.1–4.1.3.2 p43):
   - `*` starts a comment line and `;` an end-of-line comment.
@@ -149,19 +149,20 @@ X-M0 keyed every dialect branch that an xyce load reaches ([decision 0026](../de
   - the index: `document/index.py:557`, `:565` (use before definition) and `:604` (`_context_words`) (done in X-M1 B3);
   - formulas: `grammar/formula.py:24` `_GRAMMARS` and `formula-reserved.json` (done in X-M1 B3);
   - models: `model/model_types.py:38`, which gives xyce no model types of its own without an entry (done in X-M1 B4);
-  - elements: `model/_rules_elements.py:321` (the transistor rule: not reached in X-M1, so it stays for X-M4);
+  - elements: `model/_rules_elements.py:321` (the transistor rule: not reached in X-M1; done in X-M4, below);
   - edits: `edit/_ops_common.py:254`; `edit/_ops_elements.py:147`, `:359` and `:412`, and the model placed after the value (`:397`; xyce writes R, C and L's model first); `edit/_ops_remove.py:75` (done in X-M1 B6: the tables `_JOIN_TRAILING_COMMENTS`, `_LTSPICE_FORMS`, `_RCL_FORMS`, `_POSITIONAL_AREAS` and `_PORT_PARAMS` in `edit/_ops_common.py`).
 - **X-M1 and X-M2 (statements):** `model/_rules_statements.py:180` and `:279` (done in X-M2 B4: the tables `_REFUSED_MODEL_TYPES` and `_LTRA_FLAG_REFUSALS`).
 - **X-M3 (sources):** `model/_rules_sources.py:244`; `edit/_ops_sources.py:171` (done in X-M3 B4: the tables `_PARAM_SOURCES` and `_NEEDS_VALUE`, with `_NAMED_ARGS`).
-- **X-M4 (transistors):** the positional area of Q (`edit/_ops_elements.py:234`).
-- **X-M5 (controlled and behavioural sources):** `model/_rules_controlled.py:70`, `:171` and `:185`; `model/_rules_nonlinear.py:46` and `:206`; `edit/_ops_nonlinear.py:23`, `:98`, `:105` and `:185`; `document/diagnostics.py:325` `_CONTROL_RUNS`.
+- **X-M4 (transistors):** the positional area of Q (`edit/_ops_elements.py:234`) and the transistor rule of X-M1 (done in X-M4: the tables `_POSITIONAL_Q_AREA` and `_MODEL_KEYWORDS` in `model/_rules_elements.py`, and `_POSITIONAL_AREAS`, `_NAMED_AREA_ADDED` and `_NO_AREA` in `edit/_ops_common.py`).
+- **X-M5 (controlled and behavioural sources):** `model/_rules_controlled.py:70`, `:171` and `:185`; `model/_rules_nonlinear.py:46` and `:206`; `edit/_ops_nonlinear.py:23`, `:98`, `:105` and `:185`; `document/diagnostics.py:325` `_CONTROL_RUNS` (done in X-M5: the tables `_GAIN_READS_REFUSED`, `_CONTROL_NUMBER_REFUSED` and `_REPEATS_REFUSED` in `model/_rules_controlled.py`, `_MIN_COEFFICIENTS`, `_COEFFICIENT_NUMBERS_ONLY` and `_TABLE_RULES` in `model/_rules_nonlinear.py`, `_MIN_COEFFICIENTS`, `_NUMBER_COEFFICIENTS` and `_TABLE_VALUES` in `edit/_ops_nonlinear.py`, and `_CONTROL_RUNS`).
 - **X-M6 (lines):** `model/_rules_lines.py:85` and `:135` (done in X-M6 B2: the table `_T_UNLISTED` and the per-dialect length messages, at `:86` and `:136`); `:174`, now `:175` (U's `l=`), is unreachable on xyce and moves to X-M7 (decision 0033 item 15).
 - **X-M7 (U):** `model/_rules_lines.py:175` (U's `l=`; from X-M6), now in `rc_line` at `:270–274`: not reached, since `xyce.lark` has no `rc_line` or `u_word` rule (decision 0034 item 7).
 
 ### 8.2 Held until X-M8
 
 While the dialect is hidden, the user documentation does not describe it, and no new public name
-is given to it (xm1-tasks 5.1 point 31). X-M8 restores what is held here and decides the names.
+is given to it (xm1-tasks 5.1 point 31). X-M8 restores what is held here; [decision 0035](../decisions/0035-xyce-public-dialect.md)
+items 2 to 5 decide the names (the maintainer at X-M8 G1).
 
 **The X-M8 release notes.** The best-effort additions that X-M0 to X-M7 make to the public API
 (decision 0024 item 11), each harmless on ngspice and LTspice, which X-M8 lists in the release
@@ -176,15 +177,24 @@ notes:
 - [ ] the `DiagnosticCode` members `INDENTED_LINE_IGNORED` (X-M1 B2), `LIB_EXTRA_ENTRIES` and
   `NUMERIC_MODEL_NAME` (X-M1 R1), which `docs/usage/errors.md` lists only as reserved;
 - [ ] the growth of the `BodyItem` and `TopLevelItem` unions by `IndentedLine`,
-  `PreprocessDirective`, `FuncStatement` and `GlobalParamStatement` (X-M1 B2 and B3), and
-  `LibCall`, an `OpaqueStatement` subclass (X-M1 B4): nodes that only an xyce parse produces;
-- [ ] the internal names X-M8 makes public, or keeps internal: `Scope._functions` and
-  `Scope._replace_ground` (X-M1 B3 and B2; point 31), with their read-only accessors
-  `document.index.scope_functions` and `scope_replaces_ground` (X-M2.1 C4), and the parse's
-  record of indented lines inside continued statements (`model.nodes.indented_comments`, X-M1
-  R1).
+  `PreprocessDirective` and `FuncStatement` (X-M1 B2 and B3), of `TopLevelItem` by
+  `GlobalParamStatement` (X-M1 B3; `BodyItem` holds it as a `ParamStatement` subclass), and of
+  both by `LibCall`, an `OpaqueStatement` subclass (X-M1 B4): nodes that only an xyce parse
+  produces;
+- [ ] the exports, at C1, of the nine classes that are members of the public unions, or a public
+  field's type, and that no public import reaches: `PortSource`, `DataTable`, `LibCall`,
+  `GlobalParamStatement`, `FuncStatement`, `PrintDirective`, `IndentedLine`,
+  `PreprocessDirective` and `FunctionDefinition`, from `netlistmod` and `netlistmod.model`
+  (decision 0035 item 3);
+- [ ] the X-M1 internal names (X-M1 B2 and B3; point 31), decided by decision 0035 items 2 and 5:
+  `Scope._functions` becomes the public read-only property `Scope.functions` (empty on ngspice and
+  LTspice), and its accessor `document.index.scope_functions` goes; `Scope._replace_ground` and
+  its accessor `scope_replaces_ground` (X-M2.1 C4) stay internal; the parse's record of indented
+  lines inside continued statements becomes the defaulted public field
+  `ParseResult.indented_comments` (empty on ngspice and LTspice; X-M1 R1), in place of the
+  internal subclass `_IndentedParseResult` and the reader `model.nodes.indented_comments`.
 - [ ] the X-M2 fields (decision 0028 item 10; xm2-tasks 5.1 point 28), each `None` or empty on
-  ngspice and LTspice: `TranDirective.noop` and `.schedule`, `AcDirective.data`,
+  ngspice and LTspice, but `NodeCondition.form`, which is `"v"` there: `TranDirective.noop` and `.schedule`, `AcDirective.data`,
   `DcDirective.data`, `StepDirective.parameter` and `.data` (X-M2 B2), `OptionsDirective.package`,
   `OptionItem.values` and `.pairs`, `NodeCondition.form` (X-M2 B3);
 - [ ] the X-M2 `Literal` values: the `StepDirective.kind` values `"name"`, `"qualified"` and
@@ -201,7 +211,7 @@ notes:
   in `netlistmod.model.nodes`) and the growth of the `TopLevelItem` union by it, and the
   `DiagnosticCode` member `PRINT_TYPE_MISMATCH`, which `docs/usage/errors.md` lists only as
   reserved;
-- [ ] the X-M2 internal names X-M8 makes public, or keeps internal: `Scope._data` (the `.DATA`
+- [ ] the X-M2 internal names, which stay internal (decision 0035 item 2): `Scope._data` (the `.DATA`
   tables, with its accessor `document.index.scope_data`, X-M2.1 C4), `Index.sweep_targets` with
   `SweepTarget`, `Index.condition_nodes` (the nodes that initial conditions set; X-M2 R1), and
   `document.index.step_quantity` (the folded `.STEP` quantity that `directives.set` also keys
@@ -213,9 +223,10 @@ notes:
   only an xyce parse holds an `Identifier` there).
 - [ ] the X-M4 additions (decision 0031 item 11), each harmless on ngspice and LTspice: the
   `DiagnosticCode` member `NODE_COUNT_MISMATCH` (X-M4 B4), which `docs/usage/errors.md` lists only
-  as reserved; the data file `model/xyce-levels.json` with its loader `model.xyce_levels`
-  (`level_nodes`, `default_level`, `LevelNodes`); and the internal names X-M8 makes public, or
-  keeps internal: `Index.model_bins` (an M line's model reference that resolves to a set of bins,
+  as reserved; and the internal names, which stay internal (decision 0035 item 2): the data
+  file `model/xyce-levels.json` with its loader `model.xyce_levels` (`level_nodes`,
+  `default_level`, `LevelNodes`), an internal submodule (decision 0024 item 1) that leaves the
+  release notes, and `Index.model_bins` (an M line's model reference that resolves to a set of bins,
   mapped to every bin; X-M4 B4), with `document.index.model_set` (the bins a name refers to) and
   `document.index.model_binning` (whether `.OPTIONS PARSER MODEL_BINNING` leaves binning on).
   Also the reading of `Transistor.area`, which on xyce holds a Q's positional area as well (X-M4
@@ -244,9 +255,10 @@ notes:
   `"ideal delay"`, `"linear device"`, `"accelerated mass"` and `"memristor"` (X-M6 B4); the
   designator form `Y<type>!<name>` (`"YDELAY!d1"`, one span over the type and the name as
   written; the `Component` docstring) for the usage docs, with a lookup or edit that passes a
-  designator with a blank being a `KeyError` or `EditError` that names the `!` form (X-M6 B3); the
+  designator with a blank being a `KeyError` or `EditError` that names the `!` form (X-M6 B3). The
   data file `model/xyce-values.json` with its loader `model.xyce_values` (`model_values`,
-  `device_values`), whose internal `Kind` gained `"path"` (X-M6 B2 and B4). No `Literal` value of
+  `device_values`), whose internal `Kind` gained `"path"` (X-M6 B2 and B4), is an internal
+  submodule (decision 0024 item 1; decision 0035 item 2) and leaves the release notes. No `Literal` value of
   the public API and no `DiagnosticCode` member is added in X-M6 (checked at B6). What changes on
   xyce only: T's length messages (Xyce stops), the `_T_UNLISTED` message and the `.MODEL`
   bare-word message (`_LTRA_FLAG_REFUSALS`), `MODEL_TYPE_MISMATCH` on O and on YTRANSLINE, YLIN
