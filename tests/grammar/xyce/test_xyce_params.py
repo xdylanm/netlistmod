@@ -224,6 +224,13 @@ def test_a_bare_expression_three_parentheses_deep_reads(line: str) -> None:
     [
         (".param a = 1 + 2", "a blank inside a bare `.PARAM` value"),
         (".param p=a*(1+(2*(3+(4)", ""),
+        # No bare expression is read in these slots (numbers.md, "Expressions"; X-M8 R1.3): a
+        # directive field, a `PARAMS:` default, after a source function, after a braced value.
+        (".ic v(n)=((((1))))", ""),
+        (".options device temp=((((27))))", ""),
+        (".subckt s p params: w=((((1))))", ""),
+        ("V2 a 0 SIN(0 1 1k)(((((x)))))", ""),
+        ("R2 a 0 R={1}((((1))))", ""),
     ],
 )
 def test_the_depth_hint_leaves_other_refusals_alone(line: str, reason: str) -> None:
@@ -231,6 +238,28 @@ def test_the_depth_hint_leaves_other_refusals_alone(line: str, reason: str) -> N
         _parse(f"t\n.param a=1\n{line}\n.END\n")
     assert captured.value.reason.startswith(reason)
     assert "parentheses deep" not in captured.value.reason
+    if not reason:
+        # The normal message: no reason of its own, and its Expected list.
+        assert captured.value.reason == ""
+        assert captured.value.expected
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        ".param p=((((1))))",
+        "R1 n 0 r=((((1))))",
+        "D1 a 0 dm area=((((2))))",
+        "X1 n s params: w=((((1))))",
+        "B1 n 0 V=((((1))))",
+        "S1 n 0 sm CONTROL=((((1))))",
+        ".param p=1+((((1))))",
+    ],
+)
+def test_the_depth_hint_stands_where_a_bare_expression_begins_or_continues(line: str) -> None:
+    with pytest.raises(ParseError) as captured:
+        _parse(f"t\n.param a=1\n{line}\n.END\n")
+    assert "parentheses deep" in captured.value.reason
 
 
 @pytest.mark.parametrize("name", ["a", "A_1", "_x", "a.b", "a.b.c", "x1"])

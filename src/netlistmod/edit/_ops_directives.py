@@ -31,7 +31,6 @@ from netlistmod.model.nodes import (
     ParamStatement,
     StepDirective,
     TopLevelItem,
-    indented_comments,
 )
 from netlistmod.model.transform import parse
 from netlistmod.source import SourceText, Span
@@ -75,7 +74,7 @@ def classify_text(netlist: Netlist, lines: tuple[str, ...], what: str) -> TopLev
             f"{what}: {_show(lines)} does not parse as a netlist line: {error}"
         ) from error
     items = result.items
-    if indented_comments(result) or any(isinstance(item, IndentedLine) for item in items):
+    if result.indented_comments or any(isinstance(item, IndentedLine) for item in items):
         # Xyce reads a line that begins with blanks as a comment (decision 0027 item 1): the
         # statement would be ignored, or the line would join it as a comment. The grammar tells
         # such a line from an indented `*`, `;` or `+` line, which may stand in inserted text.

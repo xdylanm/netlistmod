@@ -110,12 +110,49 @@ def test_an_ngspice_habit_gets_a_hint_on_xyce(line: str, column: int, hint: str)
 
 @pytest.mark.parametrize(
     "line",
-    ["R1 n 0 1k//c", "R1 n 0 $c", "R1 n 0 1k foo", "R1 nµ 0 1k", ".param a=1 + 2"],
+    [
+        "R1 n 0 1k//c",
+        "R1 n 0 $c",
+        "R1 n 0 1k foo",
+        "R1 nµ 0 1k",
+        ".param a=1 + 2",
+        # A `µ` inside a name, not after a number (X-M8 R1.4).
+        "R1 n1µ 0 1k",
+        ".param p1µ=1",
+        "X1 a b sub1µ",
+    ],
 )
 def test_other_xyce_refusals_get_no_hint(line: str) -> None:
     error = _reject(f"t\n{line}\n.end\n")
     assert "on Xyce; use `;`" not in error.reason
     assert "write `u`" not in error.reason
+
+
+@pytest.mark.parametrize(
+    ("line", "column", "hint"),
+    [
+        ("R1 n 0 1k $ c", 11, _DOLLAR),
+        ("R1 n 0 1k // c", 11, _SLASHES),
+        (".model dm D $ comment", 13, _DOLLAR),
+        (".param a=1 $ comment", 11, _DOLLAR),
+    ],
+)
+def test_a_comment_marker_hint_replaces_the_reason(line: str, column: int, hint: str) -> None:
+    # The refusal's own reason reads the marker as a field of the line (a model after the value,
+    # a bare word, a blank in a value), which contradicts the hint, so only the hint is given
+    # (X-M8 R1.5).
+    error = _reject(f"t\n{line}\n.end\n")
+    assert (error.line, error.column) == (2, column)
+    assert error.reason == hint
+    caret = " " * (column - 1) + "^"
+    assert str(error) == f"Parse error at line 2, column {column}: {hint}\n{line}\n{caret}"
+
+
+@pytest.mark.parametrize("line", ["R1 n 0 1k $ c", "R1 n 0 1µ"])
+def test_a_hinted_error_is_not_hinted_twice(line: str) -> None:
+    text = SourceText(f"t\n{line}\n.end\n")
+    error = _reject(text.text)
+    assert with_dialect_hint(text, _XYCE, error) is error
 
 
 @pytest.mark.parametrize("dialect", _BOTH)
