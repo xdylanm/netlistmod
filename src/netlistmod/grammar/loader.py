@@ -618,7 +618,7 @@ def parse_tree(source: SourceText, dialect: Dialect) -> Tree[Token]:
     """Parse source into a positioned Lark tree using an explicit dialect.
 
     Raises ``ParseError`` (or ``UnsupportedConstruct`` for a known but unsupported element
-    letter: a ``planned`` letter of the matrix, of which v1 has none, or on xyce an
+    letter: a ``planned`` letter of the matrix, of which no dialect has one, or on xyce an
     ``excluded`` type). Positions come only from ``SourceText``.
     """
     parser = build_parser(dialect)

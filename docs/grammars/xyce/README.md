@@ -18,23 +18,20 @@ solver evidence is generated at test time and never committed (xm0-tasks decisio
 `core_rules` in an entry names the shared rules of `core.lark` it relies on; `grammar` names the
 rules of `xyce.lark`.
 
-## A hidden dialect
+## The dialect
 
-Until the X-M8 review the dialect is not a member of `Dialect`: it is the internal
-`netlistmod.dialects._XYCE`, a `Dialect` instance that iteration, `Dialect("xyce")`,
-`Dialect["XYCE"]` and `Dialect.from_name` do not find, and that no public `__all__` binds
-(`tests/architecture/test_hidden_dialects.py`). It is passed wherever a dialect is, for example
-`Netlist.from_text(text, dialect=_XYCE)`. It cannot be pickled. X-M8 makes it the member
-`Dialect.XYCE`.
+The dialect is the member `Dialect.XYCE` (`Dialect("xyce")`, `Dialect.from_name("xyce")`),
+passed wherever a dialect is, for example `Netlist.from_text(text, dialect=Dialect.XYCE)`. It was
+built hidden, as an internal `Dialect` instance, from X-M0 to X-M7 (decision 0026), and became a
+member after the X-M8 review ([decision 0035](../../decisions/0035-xyce-public-dialect.md)
+item 1). The internal name `netlistmod.dialects._XYCE` stays as an alias of the member, which the
+package's own code uses.
 
-Nine classes that only an xyce parse produces are members of the public unions, or a public
-field's type, that no public import reaches: `PortSource`, `DataTable`, `LibCall`,
-`GlobalParamStatement`, `FuncStatement`, `PrintDirective`, `IndentedLine` and
-`PreprocessDirective` in `netlistmod.model.nodes`, and the value `FunctionDefinition` in
-`netlistmod.model.values`. They are exported from `netlistmod` and `netlistmod.model` with the
-member ([decision 0035](../../decisions/0035-xyce-public-dialect.md) item 3). The other xyce-only
-node classes, `ExpressionSwitch`, `LumpedLine`, `IdealDelay`, `LinearDevice`, `AcceleratedMass`,
-`Memristor` and `DigitalDevice`, are exported already (decisions 0032 to 0034).
+The node classes that only an xyce parse produces are exported from `netlistmod` and
+`netlistmod.model`: `ExpressionSwitch`, `LumpedLine`, `IdealDelay`, `LinearDevice`,
+`AcceleratedMass`, `Memristor` and `DigitalDevice` (decisions 0032 to 0034), and, with the member,
+`PortSource`, `DataTable`, `LibCall`, `GlobalParamStatement`, `FuncStatement`, `PrintDirective`,
+`IndentedLine`, `PreprocessDirective` and the value `FunctionDefinition` (decision 0035 item 3).
 
 ## What the dialect reads
 
@@ -515,8 +512,8 @@ with a lookaround it cannot read, and `UNCHECKED_TERMINALS` in
 `tests/architecture/test_contracts.py` lists them. The xyce grammar has twelve, each reviewed by
 hand (Lark 1.3.1; X-M0 to X-M7, and again at X-M8 against the grammar of this commit, A1 and B5).
 `.N` is a terminal's priority. The counts in "Candidate in" are parse states, from
-`build_parser(_XYCE).parser.lexer.lexers` (3233 states); a same-priority overlap was checked by
-matching each competitor's pattern on the contested text. The blocks are a `.LIB` definition and a
+`build_parser(Dialect.XYCE).parser.lexer.lexers` (3233 states); a same-priority overlap was checked
+by matching each competitor's pattern on the contested text. The blocks are a `.LIB` definition and a
 `.DATA` table.
 
 | Terminal | Matches | Candidate in | Competitors | Why no collision |

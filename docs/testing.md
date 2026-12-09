@@ -321,7 +321,7 @@ version is the number in the line `Xyce -v` prints (`XyceNF Release 7.10.0`), th
 entries record in `validated_on`.
 
 - `run(solver, folder, source, *, mode="run", name="probe.cir")` writes `source` (text, bytes or a
-  path; no `Netlist` while the dialect is hidden) to `folder/probe.cir` and runs Xyce there. The
+  path) to `folder/probe.cir` and runs Xyce there. The
   modes: `run` (`-r probe.cir.raw -a`, an ASCII raw file), `print` (no switch, so `.print` lines
   write `probe.cir.prn`; `-r` writes none), `syntax` (`-syntax`), `norun` (`-norun`) and
   `namesfile` (`-namesfile probe.cir.names`, which lists the solution variables without
@@ -384,7 +384,7 @@ preserved when an atomic write replaces a file.
 The element letters added after phase 1 are tested per family in `tests/grammar/ngspice/`,
 `tests/grammar/ltspice/` and `tests/edits/`, and across families by three files:
 
-- `tests/grammar/test_device_oracle.py` is an independent generator oracle (T5) on both dialects.
+- `tests/grammar/test_device_oracle.py` is an independent generator oracle (T5) on ngspice and LTspice (not on xyce, decision 0035 item 9).
   It writes each element line field by field and computes the expected spans, structure and
   signature entries from what it wrote, never from the parser. It also checks the round trip, and
   that changing one topology token changes the signature while changing a value does not.

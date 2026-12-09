@@ -1,6 +1,6 @@
 # Parsing element lines
 
-This guide describes ngspice; [LTspice](#ltspice) differs as noted at the end. The parser turns
+This guide describes ngspice; [LTspice](#ltspice) and [Xyce](#xyce) differ as noted at the end. The parser turns
 element lines into typed nodes, all subclasses of `Component`: `Resistor`, `Capacitor`,
 `Inductor`, `MutualCoupling`, `VoltageSource`, `CurrentSource`, `Diode` and `SubcktInstance`, and
 the families of the sections below: `Transistor`, `ControlledSource`, `Switch`,
@@ -177,14 +177,15 @@ hold blanks and continuations. A capacitor's charge form `q=` is in `charge`.
 - **What an expression reads** is not topology: `Netlist.expression_reads` lists it, and a
   node no element connects to gives `UNRESOLVED_NODE`.
 
-Every element letter of both dialects is supported. An ngspice U line that is not a URC line is
-the digital U, which raises `UnsupportedConstruct` (out of scope for v1). A malformed element line
+Every element letter of ngspice and LTspice is supported. An ngspice U line that is not a URC line
+is the digital U, which raises `UnsupportedConstruct`; so do the excluded Xyce Y types
+([below](#xyce)). A malformed element line
 raises `ParseError` with its line, column, excerpt and expected tokens.
 
 ## Transmission lines
 
-T (lossless), O (lossy, LTRA) and U (uniform RC) load on both dialects, and Y (TXL) and P (CPL)
-on ngspice ([decision 0019](../decisions/0019-transmission-lines.md)). Each is a
+T (lossless), O (lossy, LTRA) and U (uniform RC) load on ngspice and LTspice, and Y (TXL) and P
+(CPL) on ngspice ([decision 0019](../decisions/0019-transmission-lines.md)). Each is a
 `TransmissionLine`; every node is topology, and the named parameters are in `params`.
 
 ```python
@@ -208,12 +209,12 @@ on ngspice ([decision 0019](../decisions/0019-transmission-lines.md)). Each is a
 
 ```
 
-- **T** takes `Z0=` (or `Zo=`, the same parameter on both dialects), then `TD=`, or `F=` with an
+- **T** takes `Z0=` (or `Zo=`, the same parameter on ngspice and LTspice), then `TD=`, or `F=` with an
   optional `NL=`, and on ngspice `IC=`, four comma-separated values. `Z0=` and exactly one length
   form must be given. LTspice T takes only `Zo=` (or `Z0=`) and `Td=`.
 - **O** takes four nodes and an LTRA model, and nothing after it.
 - **U** is a URC line: three nodes, a URC model, `l=` (required) and `n=`. Any other ngspice U
-  line is the digital U, which raises `UnsupportedConstruct`: it is out of scope for v1.
+  line is the digital U, which raises `UnsupportedConstruct`: the library does not read it.
 - **Y** and **P** take an optional `len=`. Their reference nodes (Y's second and fourth, and
   each P port's last) must be ground, since ngspice ignores them. P holds one to eight lines:
   2X+2 nodes, then the model.
@@ -367,3 +368,56 @@ The nodes are the same. These forms differ ([decision 0009](../decisions/0009-lt
 2
 
 ```
+
+## Xyce
+
+The nodes are those above, with a few of xyce's own: `PortSource` (P), `ExpressionSwitch` (an S
+with `CONTROL=`), `LumpedLine` (YTRANSLINE), `IdealDelay` (YDELAY), `LinearDevice` (YLIN),
+`AcceleratedMass` (YACC), `Memristor` (YMEMRISTOR) and `DigitalDevice` (U). The rules are in
+decisions [0027](../decisions/0027-xyce-structure-names-and-values.md) and
+[0030](../decisions/0030-xyce-stimulus-and-port.md) to
+[0034](../decisions/0034-xyce-digital-devices-and-exclusions.md); the letters, with the types
+the library does not read, are in the [device matrix](../grammars/xyce/devices.md).
+
+```python
+>>> text = (
+...     "t\nR1 a 0 rmod 1k\nP1 a 0 port=1 Z0=50\nYDELAY d1 b 0 a 0 TD=1n\n"
+...     "U1 AND(2) vdd 0 a b c dm IC1=TRUE\nV1 vdd 0 3\nR2 b 0 1\nR3 c 0 1\n"
+...     ".model rmod R (R=1)\n.model dm DIG\n.end\n"
+... )
+>>> netlist = Netlist.from_text(text, dialect=Dialect.XYCE)
+>>> [(e.designator, type(e).__name__) for e in netlist.elements()][:4]
+[('R1', 'Resistor'), ('P1', 'PortSource'), ('YDELAY!d1', 'IdealDelay'), ('UAND!1!2', 'DigitalDevice')]
+>>> r1 = netlist.element("R1")
+>>> r1.model.model_name, r1.value.text
+('rmod', '1k')
+>>> u1 = netlist.element("UAND!1!2")
+>>> u1.gate.name, [n.name for n in u1.inputs], [n.name for n in u1.outputs], u1.power.name
+('AND', ['a', 'b'], ['c'], 'vdd')
+
+```
+
+- **R, C and L** write the model right after the nodes, then the value (positional, or `R=`,
+  `C=`, `L=`); the ngspice order, value then model, is a `ParseError` that says so. A C may give
+  its charge as `Q=`. K may name a `CORE` model.
+- **V and I** take DC and AC parts and the functions PULSE, SIN, EXP, SFFM, PAT and PWL (with
+  `FILE`, `TD=` and `R=`). A bare `AC` is refused with the hint to write `AC 0`.
+- **P** is a port: a source with `port=` and an optional `Z0=` in `params`.
+- **Q, M, J and Z** take the node counts of Xyce's model levels; a Q may write a positional area
+  (`Transistor.area`). An M may name a set of binned models (`nch` for `nch.1` and `nch.2`).
+- **E, F, G and H** take a gain, `VALUE=`, `VOL=` or `CUR=`, `TABLE` or `POLY`; **B** takes
+  `V=` or `I=`. **S** is a `VoltageSwitch`, or an `ExpressionSwitch` with `CONTROL=`; **W** a
+  `CurrentSwitch`.
+- **T** is a `LosslessLine` (`Z0=` or `ZO=`, then `TD=`, or `F=` with an optional `NL=`); **O** a
+  `LossyLine` with an LTRA model.
+- **Y** lines write the type and the name as two fields (`YDELAY d1 …`), and the designator joins
+  them with `!`: `"YDELAY!d1"`. The types read are YTRANSLINE, YDELAY, YLIN, YACC and YMEMRISTOR;
+  the other Y types raise `UnsupportedConstruct` ("out of scope on Xyce").
+- **U** is a `DigitalDevice` (`gate`, `input_count`, `model`, `power`, `ground`, `inputs`,
+  `outputs`), whose designator is `U<type>!<name>`, with `!<N>` for a gate of N inputs:
+  `"UINV!1"`, `"UAND!1!2"`. A lookup of `"U1"` is a `KeyError` that names that form. Its `IC1=`,
+  `IC2=` and `IC=` take `TRUE` or `FALSE`, so a value, or each value of a `ValueList`, may be an
+  `Identifier`.
+- A node may name a node inside an instance (`X1:m`); the library keeps it as a net of its own
+  and reports `NODE_INTO_INSTANCE`. An instance's `name=` value may be a bare expression without
+  blanks (`area=p*2`).

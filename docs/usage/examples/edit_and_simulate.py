@@ -8,6 +8,7 @@ Run from the repository root. Without a netlist it sets ``R2`` of a built-in vol
 
     uv run --env-file .env python docs/usage/examples/edit_and_simulate.py --dialect ngspice
     uv run --env-file .env python docs/usage/examples/edit_and_simulate.py --dialect ltspice
+    uv run --env-file .env python docs/usage/examples/edit_and_simulate.py --dialect xyce
 
 To use a netlist, add its path and a probe; the edit is optional::
 
@@ -21,8 +22,9 @@ does not read included files. ``--probe`` names a top-level net.
 ngspice reads that value as 2k, so the voltages are wrong; the script prints a line for each value.
 
 The input file is not changed. The run files go beside it, so that relative includes resolve, and
-are removed afterwards. The solver is ``NGSPICE_EXE`` or ``LTSPICE_EXE``; ngspice is also looked up
-on ``PATH``.
+are removed afterwards. The solver is ``NGSPICE_EXE``, ``LTSPICE_EXE`` or ``XYCE_EXE``; ngspice
+and Xyce are also looked up on ``PATH``. Each runs in batch mode with its own command line and
+writes an ASCII raw file, which the script reads.
 """
 
 from __future__ import annotations
@@ -32,6 +34,8 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
@@ -55,7 +59,11 @@ TEXT = "divider\nV1 in 0 DC 3\nR1 in out 1k\nR2 out 0 1k\n.op\n.end\n"
 DEFAULT_EDIT = ("R2", "3k")
 DEFAULT_PROBE = "out"
 # Analyses the library keeps as untyped text, so they are recognised by name.
-UNTYPED_ANALYSES = {".disto", ".four", ".net", ".noise", ".pss", ".pz", ".sens", ".sp", ".tf"}
+UNTYPED_ANALYSES = {
+    *(".disto", ".four", ".net", ".noise", ".pss", ".pz", ".sens", ".sp", ".tf"),
+    # Xyce's (decision 0028): ``.fft`` needs ``.tran``, and the others are analyses of their own.
+    *(".embeddedsampling", ".fft", ".hb", ".lin", ".pce", ".sampling"),
+}
 # Info that can change the voltages: the solver may not read this syntax as the library does.
 SHOWN_INFO = {DiagnosticCode.DIALECT_GATED_SYNTAX}
 SOLVER_TIMEOUT = 60
@@ -64,6 +72,37 @@ LOG_LINES = 15
 
 class DemoError(Exception):
     """A problem this script reports itself, outside the library's own errors."""
+
+
+@dataclass(frozen=True)
+class SolverCommand:
+    """How one dialect's solver is found and run in batch mode."""
+
+    variable: str
+    """The environment variable that names the solver's path."""
+    on_path: str | None
+    """The name looked up on ``PATH`` when the variable is not set, or ``None``."""
+    switches: Callable[[Path, Path], list[str]]
+    """The switches before the netlist, given the raw file and the log the run writes."""
+    environment: dict[str, str] = field(default_factory=dict)
+    """Variables added to the environment of the run."""
+
+
+# ngspice writes an ASCII raw file only when SPICE_ASCIIRAWFILE is set. LTspice writes
+# <netlist>.raw and <netlist>.log beside the netlist. Xyce writes its log to stdout unless -l
+# names a file.
+SOLVERS = {
+    Dialect.NGSPICE: SolverCommand(
+        "NGSPICE_EXE",
+        "ngspice",
+        lambda raw, log: ["-b", "-r", str(raw), "-o", str(log)],
+        {"SPICE_ASCIIRAWFILE": "1"},
+    ),
+    Dialect.LTSPICE: SolverCommand("LTSPICE_EXE", None, lambda raw, log: ["-b", "-ascii"]),
+    Dialect.XYCE: SolverCommand(
+        "XYCE_EXE", "Xyce", lambda raw, log: ["-r", str(raw), "-a", "-l", str(log)]
+    ),
+}
 
 
 def with_op(netlist: Netlist) -> Netlist:
@@ -109,29 +148,26 @@ def find_net(netlist: Netlist, probe: str) -> Net:
 
 
 def find_solver(dialect: Dialect) -> str | None:
-    """The solver's path from the environment, or ``None``."""
-    if dialect is Dialect.NGSPICE:
-        return os.environ.get("NGSPICE_EXE") or shutil.which("ngspice")
-    return os.environ.get("LTSPICE_EXE")
+    """The solver's path from the environment or ``PATH``, or ``None``."""
+    solver = SOLVERS[dialect]
+    found = os.environ.get(solver.variable)
+    if not found and solver.on_path is not None:
+        found = shutil.which(solver.on_path)
+    return found or None
 
 
 def simulate(solver: str, dialect: Dialect, netlist: Path) -> Path:
     """Run ``netlist`` in batch mode and return its ASCII raw file."""
     raw = netlist.with_suffix(".raw")
     log = netlist.with_suffix(".log")
-    if dialect is Dialect.NGSPICE:
-        command = [solver, "-b", "-r", str(raw), "-o", str(log), str(netlist)]
-        environment = {**os.environ, "SPICE_ASCIIRAWFILE": "1"}
-    else:
-        command = [solver, "-b", "-ascii", str(netlist)]
-        environment = None
+    command = SOLVERS[dialect]
     try:
         result = subprocess.run(
-            command,
+            [solver, *command.switches(raw, log), str(netlist)],
             check=False,
             capture_output=True,
             cwd=netlist.parent,
-            env=environment,
+            env={**os.environ, **command.environment},
             timeout=SOLVER_TIMEOUT,
         )
     except subprocess.TimeoutExpired as error:
@@ -152,7 +188,9 @@ def _log_tail(log: Path) -> str:
 def net_voltage(raw: Path, net: Net) -> float:
     """The voltage of ``net`` from an ASCII raw file with one point.
 
-    ngspice may name the variable just ``out`` rather than ``v(out)``. Ground has no variable.
+    ngspice may name the variable just ``out`` rather than ``v(out)``, and Xyce names it ``OUT``
+    after a first variable ``sweep`` (it writes ``.op`` as a one-point DC sweep). Ground has no
+    variable.
     """
     if net.name == "0":
         return 0.0
@@ -219,7 +257,7 @@ def main(
         runs = versions(netlist, edit)
         solver = find_solver(dialect)
         if solver is None:
-            raise DemoError(f"{dialect.value}: no solver found; set NGSPICE_EXE or LTSPICE_EXE")
+            raise DemoError(f"{dialect.value}: no solver found; set {SOLVERS[dialect].variable}")
         if path is not None:
             run(solver, dialect, runs, net, probe, path.resolve().parent)
         else:

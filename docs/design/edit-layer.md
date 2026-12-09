@@ -266,11 +266,11 @@ The conventions, verification and placement are the same (decision 0009 item 17)
 - `set_stimulus` puts a new function before `Rser` and `Cpar`, after the DC and AC parts. Those parameters and the trigger parameters are the line's, so they stay when the function changes. A `set_stimulus_arg` name finds them too.
 - `directives.add` and `set` parse their text with the LTspice grammar, so the blocks `.control` and `.if` are refused. A whole `.lib` block is accepted on both dialects (decision 0012).
 
-`tests/edits` runs on both dialects, with `tests/support/dialects.py` marking the cases only one dialect reads.
+`tests/edits` runs on ngspice and LTspice, with `tests/support/dialects.py` marking the cases only one dialect reads; its `test_xyce_*` modules run on xyce, and `tests/support/dialect_runs.py` names each dialect once.
 
-## 8. Xyce (hidden)
+## 8. Xyce
 
-The hidden dialect (`netlistmod.dialects._XYCE`, decision 0026) has the same API, conventions,
+The xyce dialect (`Dialect.XYCE`, decision 0035 item 1) has the same API, conventions,
 verification and placement. The dialect branches of the operations are tables keyed by dialect
 (`_RCL_FORMS`, `_POSITIONAL_AREAS`, `_PORT_PARAMS`, `_LTSPICE_FORMS` and
 `_JOIN_TRAILING_COMMENTS` in `edit/_ops_common.py`, and the index's `_FIRST_PARAM_WINS`, which

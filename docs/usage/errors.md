@@ -1,6 +1,6 @@
 # Errors and diagnostics
 
-The library reports problems in two ways. An **exception** means the requested parse or edit did not happen, and nothing was written. A **diagnostic** is a finding about a netlist that did load; it is data and is never raised. This page covers both dialects, and the examples are executed by the test suite. The rules are in [architecture §17](../architecture.md#17-errors-and-diagnostics).
+The library reports problems in two ways. An **exception** means the requested parse or edit did not happen, and nothing was written. A **diagnostic** is a finding about a netlist that did load; it is data and is never raised. This page covers the three dialects, and the examples are executed by the test suite. The rules are in [architecture §17](../architecture.md#17-errors-and-diagnostics).
 
 ```python
 >>> from pathlib import Path
@@ -72,11 +72,27 @@ the netlist ends at `.end`: only blank lines may follow it
 
 ```
 
+On xyce the dot-commands are a closed list, and some habits of the other dialects are refused with a hint: `$` and `//` do not begin a comment there.
+
+```python
+>>> try:
+...     parse(SourceText("title\n.tf v(a) V1\n.end\n"), Dialect.XYCE)
+... except ParseError as error:
+...     print(error.line, error.column, error.reason)
+2 1 `.tf` is not an Xyce dot-command, or is not allowed here
+>>> try:
+...     parse(SourceText("title\nR1 a 0 1k $ note\n.end\n"), Dialect.XYCE)
+... except ParseError as error:
+...     print(error.line, error.column, error.reason)
+2 11 `$` does not begin a comment on Xyce; use `;`
+
+```
+
 **What to do:** correct the line, or check that the right dialect is selected. If a solver accepts the line, the dialect's `discrepancies.md` under `docs/grammars/` may list it as a deliberate difference.
 
 ### `UnsupportedConstruct`
 
-The dialect has this construct, but the library does not support it. It is separate from `ParseError` so that a caller can tell "not supported" from "wrong". Every device letter is supported, and two constructs are named exclusions of v1 ([decision 0020](../decisions/0020-special-and-mixed-signal-devices.md) items 1 and 11): the ngspice digital U and LTspice's `.machine`.
+The dialect has this construct, but the library does not support it. It is separate from `ParseError` so that a caller can tell "not supported" from "wrong". Every device letter is supported. Three groups are named exclusions: the ngspice digital U and LTspice's `.machine` ([decision 0020](../decisions/0020-special-and-mixed-signal-devices.md) items 1 and 11), and the 58 Y types that Xyce has and the library does not read ([decision 0034](../decisions/0034-xyce-digital-devices-and-exclusions.md) item 9; the list is in `docs/grammars/xyce/devices.md`).
 
 ```python
 >>> from netlistmod import UnsupportedConstruct
@@ -90,10 +106,15 @@ The dialect has this construct, but the library does not support it. It is separ
 ... except UnsupportedConstruct as error:
 ...     print(error.construct)
 LTspice .machine state machine, out of scope for v1
+>>> try:
+...     parse(SourceText("title\nYPDE d1 a b\n.end\n"), Dialect.XYCE)
+... except UnsupportedConstruct as error:
+...     print(error.line, error.column, error.construct)
+2 1 YPDE device, out of scope on Xyce
 
 ```
 
-**What to do:** the library supports every device letter of both dialects: R, C, L, K, V, I, D, X, the transistors Q, M, J and Z, the dependent sources and switches E, F, G, H, S and W, B, the transmission lines T, O and U (and on ngspice Y and P), ngspice's code models (A) and OSDI devices (N), and LTspice's special functions (A), frequency response analyzer (`@`) and probe (`&`). An ngspice U line that is not a URC line is the digital U: its libraries are written for PSpice compatibility mode, where `$` is a name character, so v1 does not read it. Rewrite it with XSPICE code models (A lines), or keep it in a file the netlist includes, which the library does not read; do the same with a `.machine` block. ngspice's `LAPLACE` is a `ParseError`, because ngspice does not offer it. There is no way to skip the line.
+**What to do:** the library supports every device letter of ngspice and LTspice: R, C, L, K, V, I, D, X, the transistors Q, M, J and Z, the dependent sources and switches E, F, G, H, S and W, B, the transmission lines T, O and U (and on ngspice Y and P), ngspice's code models (A) and OSDI devices (N), and LTspice's special functions (A), frequency response analyzer (`@`) and probe (`&`). On xyce it supports every letter of the Xyce Reference Guide, the port P, the digital U and the Y devices YTRANSLINE, YDELAY, YLIN, YACC and YMEMRISTOR; the other Y types are refused with a hint where one helps (a mutual inductance written as a Y line is a `ParseError` that says to write a K line). An ngspice U line that is not a URC line is the digital U: its libraries are written for PSpice compatibility mode, where `$` is a name character, so the library does not read it. Rewrite it with XSPICE code models (A lines), or keep it in a file the netlist includes, which the library does not read; do the same with a `.machine` block or an excluded Xyce Y device. ngspice's `LAPLACE` is a `ParseError`, because ngspice does not offer it. There is no way to skip the line.
 
 ### `EditError`
 
@@ -189,7 +210,7 @@ A wrong call, as opposed to a problem with the netlist, gets a standard Python e
 
 | Exception | When |
 |---|---|
-| `ValueError` | An unknown dialect; `rkm=True` with `Dialect.LTSPICE`; a `Reference` from another netlist passed to `resolve`; a line that is not in the sequence passed to `Lines.index_of`, `point_before` or `point_after`; a `Placement` built with an unknown kind, `"before"` or `"after"` without a `Line`, or a constant's kind with one (use the constants and `Placement.before(line)`/`after(line)`); a `Span` with negative or reversed offsets, and a line, column or offset outside the text passed to a `SourceText` method |
+| `ValueError` | An unknown dialect; `rkm=True` with any dialect but ngspice; a `Reference` from another netlist passed to `resolve`; a line that is not in the sequence passed to `Lines.index_of`, `point_before` or `point_after`; a `Placement` built with an unknown kind, `"before"` or `"after"` without a `Line`, or a constant's kind with one (use the constants and `Placement.before(line)`/`after(line)`); a `Span` with negative or reversed offsets, and a line, column or offset outside the text passed to a `SourceText` method |
 | `TypeError` | A `str` passed as `scope=` or to `Netlist.scope` (write a one-name tuple, `("amp",)`); a `Scope` object passed there (pass `Scope.path`); `parse` given something other than a `SourceText` |
 | `KeyError` | `element`, `scope`, `net`, `connections`, `expression_reads` or `ports` of a name that does not exist (a read, where an edit would give `EditError`) |
 | `AttributeError` | Assigning an attribute of a `Scope` or of another read-only object (a frozen dataclass raises `dataclasses.FrozenInstanceError`, a subclass) |
@@ -220,6 +241,14 @@ A model name that no visible `.model` defines. A warning, or `info` when a searc
 
 ```
 
+On xyce, when an R, C or L's model name is a visible parameter, the message adds that Xyce reads the word as the value. An M line whose model name no model matches exactly, while models `<name>.<suffix>` are visible (binned models, `nch.1`, `nch.2`), resolves to that set and is not reported, unless `.OPTIONS PARSER MODEL_BINNING=false` (or `0`) turns binning off.
+
+```python
+>>> report("t\n.param rm=1k\nR1 a 0 rm 1k\n.end\n", Dialect.XYCE)
+3 8 UNRESOLVED_MODEL warning
+
+```
+
 **What to do:** add the `.model` or the `.include`. An `.if` block is not read either, so a model defined only there gets this warning.
 
 ### `UNRESOLVED_SUBCKT`
@@ -244,6 +273,16 @@ A name in a formula that no visible `.param` or default defines. Severity as for
 
 ```
 
+On xyce a call to a function that no visible `.FUNC` (or `.PARAM` function) defines is reported the same way, with a message that names a function. A `.DC` or `.STEP` target that names nothing is reported as a parameter (a plain name: "parameter or element") or, for `head:param`, as an `UNRESOLVED_ELEMENT` ("element or model"). A device accessor in an expression (`R1:R`) is a warning that says Xyce reads accessors only on `.PRINT` and `.MEASURE` lines and stops on one elsewhere.
+
+```python
+>>> report("t\nR1 a 0 {g(1)}\n.end\n", Dialect.XYCE)
+2 9 UNRESOLVED_PARAM warning
+>>> report("t\nV1 a 0 1\nR1 a 0 1k\n.DC zz 0 1 1\n.end\n", Dialect.XYCE)
+4 5 UNRESOLVED_PARAM warning
+
+```
+
 **What to do:** define the parameter, or correct the name.
 
 ### `UNRESOLVED_ELEMENT`
@@ -256,11 +295,13 @@ A `K` inductor, a `.dc` source, a `.save i(...)`, or an `i(...)` in a behavioura
 
 ```
 
+On xyce an F, H or W controlling source that is not defined, or an `I()` of a source that is not in scope, adds that Xyce stops on it; see also `UNRESOLVED_PARAM` for `.DC` and `.STEP` targets.
+
 **What to do:** correct the designator. An element is looked up in its own scope only.
 
 ### `DUPLICATE_DEFINITION`
 
-A name defined twice in one scope. For `.param` it is `info` in ngspice, which uses the last one, and a warning in LTspice, which stops. For `.model` and `.subckt` it is a warning in both.
+A name defined twice in one scope. For `.param` it is `info` in ngspice, which uses the last one, and a warning in LTspice, which stops. For `.model` and `.subckt` it is a warning in both. On xyce a repeated `.param` is a warning, since Xyce uses the first definition; it also reports a repeated `.OPTIONS` item (Xyce uses the first value; not the OUTPUT package, whose lines all apply), a repeated node in `.IC` and `.DCVOLT` or in `.NODESET`, a repeated `.MEAS` result and a repeated `.DATA` name (Xyce uses the last), and two `.STEP` lines of one quantity (`R2` and `R2:R`), which Xyce nests.
 
 ```python
 >>> report("t\n.param x=1\n.param x=2\n.end\n")
@@ -318,6 +359,18 @@ An element's model resolves to a `.model` whose type the element cannot use.
 
 ```
 
+On xyce the types are Xyce's, and the message adds that Xyce 7.10 stops:
+
+- the transistors take Q `NPN`/`PNP`, M `NMOS`/`PMOS`, J `NJF`/`PJF` and Z `NMF`/`PMF`; on an M the message adds that a VDMOS is an `NMOS` or `PMOS` model with `LEVEL=18`, and for an M that names a set of binned models each bin of another type is reported;
+- every S and W form takes a `VSWITCH`, `ISWITCH` or `SWITCH` model, so ngspice's `SW` and `CSW` are reported;
+- an O line takes an `LTRA` model, a YTRANSLINE a `TRANSLINE`, a YLIN a `LIN`, a YMEMRISTOR a `MEMRISTOR` and a U a `DIG` model.
+
+```python
+>>> report("t\n.model dm D\nU1 INV vdd 0 a b dm\nR1 a 0 1\nR2 b 0 1\nV1 vdd 0 1\n.end\n", Dialect.XYCE)
+3 18 MODEL_TYPE_MISMATCH warning
+
+```
+
 **What to do:** correct the model name or the type.
 
 ### `ENDS_NAME_MISMATCH`
@@ -371,11 +424,13 @@ A dot-command the library does not type. It may well be a documented command, su
 
 ### `NODE_INTO_INSTANCE`
 
-LTspice only. A node named `<instance>:<node>` connects to that node inside the instance, which the library does not model: it treats the name as a net of its own. A warning, or `info` when the definition is in an include.
+LTspice and xyce. A node named `<instance>:<node>` connects to that node inside the instance, which the library does not model: it treats the name as a net of its own. On xyce only an internal node of the definition is joined (not a port or a global), and `X1:X2:m` reaches through both instances; an expression's `V(X1:m)` and an `.IC`, `.DCVOLT` or `.NODESET` condition's node `X1:m` are reported too. A warning, or `info` when the definition is in an include.
 
 ```python
 >>> report("t\nX1 a s\n.subckt s p\nR1 p n 1k\n.ends\nR2 x1:n 0 1k\n.end\n", Dialect.LTSPICE)
 6 4 NODE_INTO_INSTANCE warning
+>>> report("t\nX1 a s\n.subckt s p\nR1 p n 1k\n.ends\nB1 b 0 V={V(X1:n)}\nR2 b 0 1\n.end\n", Dialect.XYCE)
+6 13 NODE_INTO_INSTANCE warning
 
 ```
 
@@ -391,6 +446,8 @@ An F, H or W line names a controlling source that exists but is not a voltage so
 
 ```
 
+On xyce one table says whose current Xyce reads, for F, H and W and for an `I()` in an expression: a V, E, H or L, or a B with `V=`. On an E, H, L or such a B the message adds that Xyce 7.10 runs it, with the current through that element; on any other element, that Xyce stops on it. An `I()` of such an element in an expression is reported with its own message (Xyce reports an illegal use of a lead current).
+
 **What to do:** sense the current with a 0 V voltage source in series with the element, and name that source.
 
 ### `UNRESOLVED_NODE`
@@ -402,6 +459,8 @@ A behavioural expression reads a node, as `v(a)` or `v(a,b)`, that no element of
 3 14 UNRESOLVED_NODE warning
 
 ```
+
+On xyce a node of an `.IC`, `.DCVOLT` or `.NODESET` condition that nothing connects is reported too, and a device expression's `V()` of such a node adds that Xyce stops on it; a `$G…` node resolves only when an element or `.global` connects it. A read through an instance is classified as an `.IC` condition's node is: an internal node is a `NODE_INTO_INSTANCE`, and a port, a missing node or a missing instance an `UNRESOLVED_NODE` warning. A `.FUNC` body's `V()` and `I()` give no reads: Xyce resolves them at each call.
 
 **What to do:** correct the node name. Inside a subcircuit, a top-level net is not visible: pass it in as a port, or make it `.global`. `Netlist.expression_reads` lists what an expression reads.
 
@@ -432,52 +491,156 @@ LTspice only. An `@` without `fstart=` or `fend=`, in a netlist with a `.fra` co
 
 ### `INDENTED_LINE_IGNORED`
 
-Reserved for a dialect still being built, which `Dialect` does not list yet; ngspice and LTspice netlists never report it.
+Xyce only. A line that begins with blanks and is not a `*`, `;` or `+` line: Xyce reads it as a comment and ignores it, even an element line or a dot-command, so the library reads it as a comment too (an `IndentedLine`); also such a line between a statement and its `+` line, which the library keeps among the statement's comments (`ParseResult.indented_comments`). A warning, on the line.
+
+```python
+>>> report("t\nR1 a 0 1k\n  R2 a 0 1k\n.end\n", Dialect.XYCE)
+3 1 INDENTED_LINE_IGNORED warning
+
+```
+
+**What to do:** remove the indentation if the line is meant as a statement; to keep it as a comment, begin it with `*`.
 
 ### `LIB_EXTRA_ENTRIES`
 
-Reserved for a dialect still being built, which `Dialect` does not list yet; ngspice and LTspice netlists never report it.
+Xyce only. A `.LIB` call that names more than one entry, of which Xyce loads only the first, ignoring the rest with a warning. Info, on the entries after the first.
+
+```python
+>>> report("t\n.LIB models.lib fast slow\nR1 a 0 1k\n.end\n", Dialect.XYCE)
+2 22 LIB_EXTRA_ENTRIES info
+
+```
+
+**What to do:** write one `.LIB` call per entry.
 
 ### `NUMERIC_MODEL_NAME`
 
-Reserved for a dialect still being built, which `Dialect` does not list yet; ngspice and LTspice netlists never report it.
+Xyce only. A `.model` whose name reads as a number (`.model 2k R`): the library reads `2k` on an element line as a value, while Xyce takes it as that model. A warning, on the model name.
+
+```python
+>>> report("t\n.model 2k R\nR1 a 0 2k\n.end\n", Dialect.XYCE)
+2 8 NUMERIC_MODEL_NAME warning
+
+```
+
+**What to do:** rename the model so it begins with a letter.
 
 ### `UNRESOLVED_DATA`
 
-Reserved for a dialect still being built, which `Dialect` does not list yet; ngspice and LTspice netlists never report it.
+Xyce only. A `DATA=` field on `.AC`, `.DC` or `.STEP` that names no top-level `.DATA` table; Xyce stops. A warning, `info` if an `.include` or `.lib` may define it, on the name.
+
+```python
+>>> report("t\nV1 a 0 1\nR1 a 0 1k\n.DC DATA=tbl\n.end\n", Dialect.XYCE)
+4 10 UNRESOLVED_DATA warning
+
+```
+
+**What to do:** define the table, or correct the name.
 
 ### `ANALYSIS_IGNORED`
 
-Reserved for a dialect still being built, which `Dialect` does not list yet; ngspice and LTspice netlists never report it.
+Xyce only. An analysis Xyce does not run: of `.TRAN`, `.AC`, `.DC`, `.NOISE` and `.HB` only the last line's analysis runs, and `.OP` gives way to any of them; every `.DC` line after the first joins it into one nested sweep (with its own message). A warning, on the keyword.
+
+```python
+>>> report("t\nV1 a 0 1\nR1 a 0 1k\n.TRAN 1n 1u\n.AC DEC 10 1 1k\n.end\n", Dialect.XYCE)
+4 1 ANALYSIS_IGNORED warning
+
+```
+
+**What to do:** keep one analysis line, or one `.DC` line with all its sweeps.
 
 ### `STEPPED_ANALYSIS_FIELD`
 
-Reserved for a dialect still being built, which `Dialect` does not list yet; ngspice and LTspice netlists never report it.
+Xyce only. A field of `.TRAN`, `.AC` or `.DC` reads a parameter that a `.STEP` sweeps. Xyce reads a `.TRAN` field once, so the sweep does not change it, and stops on an `.AC` or `.DC` field. A warning, on the parameter.
+
+```python
+>>> report("t\n.param p=1u\nV1 a 0 1\nR1 a 0 1k\n.TRAN 1n {p}\n.STEP p 1u 2u 1u\n.end\n", Dialect.XYCE)
+5 11 STEPPED_ANALYSIS_FIELD warning
+
+```
+
+**What to do:** write the field as a number.
 
 ### `STEP_IGNORED`
 
-Reserved for a dialect still being built, which `Dialect` does not list yet; ngspice and LTspice netlists never report it.
+Xyce only. A `.STEP` line beside a `.STEP DATA=` line, which makes Xyce drop every other `.STEP` line. A warning, on the keyword.
+
+```python
+>>> report("t\n.param p=1 q=1\nV1 a 0 1\nR1 a 0 {p}\nR2 a 0 {q}\n.DC V1 0 1 1\n.STEP DATA=tbl\n.STEP q 1 2 1\n.DATA tbl p\n+ 1\n.ENDDATA\n.end\n", Dialect.XYCE)
+8 1 STEP_IGNORED warning
+
+```
+
+**What to do:** put the swept quantity in the table's columns.
 
 ### `STEPS_WITH_OP`
 
-Reserved for a dialect still being built, which `Dialect` does not list yet; ngspice and LTspice netlists never report it.
+Xyce only. Two or more `.STEP` lines when `.OP` is the analysis that runs; Xyce 7.10 aborts. A warning, on `.OP`.
+
+```python
+>>> report("t\n.param p=1 q=1\nV1 a 0 1\nR1 a 0 {p}\nR2 a 0 {q}\n.OP\n.STEP p 1 2 1\n.STEP q 1 2 1\n.end\n", Dialect.XYCE)
+6 1 STEPS_WITH_OP warning
+
+```
+
+**What to do:** keep one `.STEP` line, or use `.DC`.
 
 ### `IC_WITH_NODESET`
 
-Reserved for a dialect still being built, which `Dialect` does not list yet; ngspice and LTspice netlists never report it.
+Xyce only. `.IC` or `.DCVOLT` and `.NODESET` in one netlist, on which Xyce aborts. A warning, on each `.NODESET`.
+
+```python
+>>> report("t\nV1 a 0 1\nR1 a 0 1k\n.IC V(a)=1\n.NODESET V(a)=1\n.op\n.end\n", Dialect.XYCE)
+5 1 IC_WITH_NODESET warning
+
+```
+
+**What to do:** keep one of the two.
 
 ### `MEASURE_MODE_MISMATCH`
 
-Reserved for a dialect still being built, which `Dialect` does not list yet; ngspice and LTspice netlists never report it.
+Xyce only. A `.MEAS` mode whose analysis Xyce does not run (TRAN needs `.TRAN` to be the analysis that runs, AC `.AC`, DC `.DC` and NOISE `.NOISE`, with their `_CONT` forms, and FFT `.TRAN` as well as a `.FFT` line; no mode is `.HB`'s), or FFT without a `.FFT` line when `.TRAN` runs. Xyce stops, except that DC under `.OP` reports the measurement as failed. A warning, on the mode.
+
+```python
+>>> report("t\nV1 a 0 1\nR1 a 0 1k\n.op\n.MEAS TRAN m MAX V(a)\n.end\n", Dialect.XYCE)
+5 7 MEASURE_MODE_MISMATCH warning
+
+```
+
+**What to do:** match the mode to the analysis, and give FFT a `.FFT` line.
 
 ### `CONDITION_IGNORED`
 
-Reserved for a dialect still being built, which `Dialect` does not list yet; ngspice and LTspice netlists never report it.
+Xyce only. An `.IC`, `.DCVOLT` or `.NODESET` condition in a subcircuit body on a global node (`$G…` or a `.GLOBAL` node), which Xyce ignores with a warning. A warning, on the node.
+
+```python
+>>> report("t\n.subckt s p\nR1 p $G1 1k\n.IC V($G1)=1\n.ends\nX1 a s\nR2 a 0 1\nV1 $G1 0 1\n.op\n.end\n", Dialect.XYCE)
+4 7 CONDITION_IGNORED warning
+
+```
+
+**What to do:** move the condition to the top level.
 
 ### `PRINT_TYPE_MISMATCH`
 
-Reserved for a dialect still being built, which `Dialect` does not list yet; ngspice and LTspice netlists never report it.
+Xyce only. A `.PRINT` type that does not agree with the first analysis line other than `.OP` (`.OP` when it is the only one), against which Xyce checks every type and stops; or an analysis's type whose analysis is not the one that runs (the last line's, `.HB` taking part), for which Xyce writes nothing. A warning, on the print type.
+
+```python
+>>> report("t\nV1 a 0 1\nR1 a 0 1k\n.TRAN 1n 1u\n.PRINT AC V(a)\n.end\n", Dialect.XYCE)
+5 8 PRINT_TYPE_MISMATCH warning
+
+```
+
+**What to do:** use the print type of the analysis that runs, and keep one analysis line.
 
 ### `NODE_COUNT_MISMATCH`
 
-Reserved for a dialect still being built, which `Dialect` does not list yet; ngspice and LTspice netlists never report it.
+Xyce only. A Q, M, J or Z line whose model resolves to a visible `.model` with a known LEVEL (its last `level=`, a plain integer; level 1 if it writes none) and whose node count that level does not take (with `TNODEOUT=` on the line, the count the level takes then); for a set of binned models, each bin with a known level, named. The message says what Xyce does: it stops on too few nodes, and on too many it stops, drops the extra nodes silently, or joins them to internal nodes of the device, by level. Also a node after the third that names a visible model whose level takes the count of the nodes before it: Xyce takes that node as the model and stops. Silent when the model is unresolved or its level unknown; the topology stays the nodes written. A warning, on the model name, the extra nodes, or the node.
+
+```python
+>>> report("t\n.model mm NMOS level=1\nM1 d g s mm\nR1 d 0 1\nR2 g 0 1\nR3 s 0 1\n.end\n", Dialect.XYCE)
+3 10 NODE_COUNT_MISMATCH warning
+
+```
+
+**What to do:** write the node count the model's level takes, or a model whose level takes the nodes written; rename a node that is also a model's name.

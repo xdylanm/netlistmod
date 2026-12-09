@@ -7,8 +7,8 @@ the circuit from the operating point (``op``) or from ``-namesfile`` (``nodes``)
 ignores shows as a node or a current that is missing. The citations are to the manuals by printed
 page; the manuals are paraphrased, never quoted at length (P10, architecture §11.3).
 
-What the library reads for these lines is checked by the grammar tests of the hidden xyce
-dialect, not here: X-M0's xyce reads only a title, comment lines, blank lines and ``.END``.
+What the library reads for these lines is checked by the grammar tests of the xyce
+dialect (``tests/grammar/xyce``), not here.
 """
 
 from __future__ import annotations

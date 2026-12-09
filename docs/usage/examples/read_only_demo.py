@@ -4,14 +4,16 @@ Run it from the root of a clone, or give it a netlist::
 
     uv run --env-file .env python docs/usage/examples/read_only_demo.py
     uv run --env-file .env python docs/usage/examples/read_only_demo.py my.net --dialect ltspice
+    uv run --env-file .env python docs/usage/examples/read_only_demo.py --dialect xyce
 
-Without a netlist it loads the clone's KiCad export
-``tests/corpus/ngspice/kicad_basic/dc_basic_r_divider.cir``. Its values use RKM notation
-(``1k0``), so on ngspice it is loaded with ``rkm=True``.
+Without a netlist it loads a file of the clone. On ngspice and LTspice that is the KiCad export
+``tests/corpus/ngspice/kicad_basic/dc_basic_r_divider.cir``, whose values use RKM notation
+(``1k0``), so on ngspice it is loaded with ``rkm=True``. On xyce it is
+``tests/corpus/xyce/elements_basic/elements.cir``.
 
 ``--rkm`` accepts ngspice values such as ``2k7`` in your own netlist. LTspice reads them without
-an option, so ``--rkm`` is refused with ``--dialect ltspice``. A netlist the library refuses
-prints the error, and the script exits with status 1.
+an option and Xyce does not read them, so ``--rkm`` is refused with the other dialects. A
+netlist the library refuses prints the error, and the script exits with status 1.
 """
 
 from __future__ import annotations
@@ -22,8 +24,14 @@ from pathlib import Path
 
 from netlistmod import Dialect, Netlist, SpiceNetlistError
 
-CORPUS = Path(__file__).parents[3] / "tests" / "corpus" / "ngspice"
-DEFAULT = CORPUS / "kicad_basic" / "dc_basic_r_divider.cir"
+CORPUS = Path(__file__).parents[3] / "tests" / "corpus"
+KICAD = CORPUS / "ngspice" / "kicad_basic" / "dc_basic_r_divider.cir"
+# The netlist loaded when none is given, by dialect.
+DEFAULTS = {
+    Dialect.NGSPICE: KICAD,
+    Dialect.LTSPICE: KICAD,
+    Dialect.XYCE: CORPUS / "xyce" / "elements_basic" / "elements.cir",
+}
 
 
 def main(path: Path, dialect: Dialect = Dialect.NGSPICE, *, rkm: bool = False) -> None:
@@ -67,7 +75,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("netlist", nargs="?", type=Path, help="default: the clone's KiCad export")
+    parser.add_argument("netlist", nargs="?", type=Path, help="default: a netlist of the clone")
     parser.add_argument(
         "--dialect", choices=[d.value for d in Dialect], default=Dialect.NGSPICE.value
     )
@@ -75,13 +83,15 @@ if __name__ == "__main__":
     args = parser.parse_args()
     dialect = Dialect(args.dialect)
     if args.rkm and dialect is not Dialect.NGSPICE:
-        parser.error("--rkm applies only to ngspice: LTspice reads RKM values without it")
+        parser.error(
+            "--rkm applies only to ngspice: LTspice reads RKM values without it, and Xyce has none"
+        )
     path = args.netlist
     rkm = args.rkm
     if path is None:
-        if not DEFAULT.exists():
-            parser.error(f"{DEFAULT} is not here: run from a clone, or give a netlist")
-        path = DEFAULT
+        path = DEFAULTS[dialect]
+        if not path.exists():
+            parser.error(f"{path} is not here: run from a clone, or give a netlist")
         rkm = dialect is Dialect.NGSPICE
     try:
         main(path, dialect, rkm=rkm)

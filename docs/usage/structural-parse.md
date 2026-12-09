@@ -52,9 +52,10 @@ Dot-commands that are not typed are preserved without interpretation. `.control`
 conditional blocks, `.include`, and `.lib` are opaque; the parser does not
 read referenced files. A one-field `.lib name` followed by `.endl` is an opaque
 definition block. Element lines are described in [the element guide](./elements.md).
-The ngspice digital U and LTspice's `.machine` raise `UnsupportedConstruct` (out of
-scope for v1); malformed structural input raises `ParseError` with a source position
-and excerpt. The LTspice dialect is described in [its grammar documents](../grammars/ltspice/README.md).
+The ngspice digital U, LTspice's `.machine` and the excluded Xyce Y types raise
+`UnsupportedConstruct`; malformed structural input raises `ParseError` with a source position
+and excerpt. The LTspice and xyce dialects are described below and in their grammar documents
+([LTspice](../grammars/ltspice/README.md), [xyce](../grammars/xyce/README.md)).
 
 The parser intentionally follows the manual's strict structure rather than
 ngspice's lenient behavior. For example, it rejects missing `.end`, content
@@ -87,5 +88,27 @@ The rules differ in these ways; see [decision 0009](../decisions/0009-ltspice-di
 ... except ParseError as error:
 ...     print(error.line, error.column)
 2 1
+
+```
+
+## Xyce
+
+The rules differ in these ways; see [decision 0027](../decisions/0027-xyce-structure-names-and-values.md), [decision 0028](../decisions/0028-xyce-directives.md) and the [xyce grammar documents](../grammars/xyce/README.md).
+
+- The first line is the title, whatever it holds, even when it is blank. `.END` is required.
+- `*` and `;` start a comment line, and `;` an end-of-line comment. `$` and `//` are not comments; the error says to use `;`.
+- A line that begins with blanks is a comment to Xyce, even an element line or a dot-command, so it is an `IndentedLine` with an `INDENTED_LINE_IGNORED` warning. Inside a continued statement, such a line is one of the statement's trailing comments, and its span is in `ParseResult.indented_comments`.
+- A `+` line continues the statement across blank, comment and indented lines; a `+` line right after the title is a `ParseError`. There is no `\\` continuation.
+- Dot-commands are a closed list: the reference's untyped commands are an `UnknownDirective`, and any other, `.control` and `.if` among them, is a `ParseError`. In a subcircuit body, of the directives only `.IC`, `.DCVOLT`, `.NODESET` and `.PREPROCESS` may stand.
+- `.INC`/`.INCLUDE` and `.LIB` calls are opaque, and a one-field `.LIB name` opens a definition block that `.ENDL name` closes.
+- There is no RKM notation: `rkm=True` is a `ValueError`.
+
+```python
+>>> result = parse(SourceText("Amplifier\n.op ; bias\n  R1 a 0 1k\n.END\n"), Dialect.XYCE)
+>>> [type(item).__name__ for item in result.items]
+['Title', 'OpDirective', 'IndentedLine', 'End']
+>>> result = parse(SourceText("t\nR1 a 0\n  indented\n+ 1k\n.end\n"), Dialect.XYCE)
+>>> [type(item).__name__ for item in result.items], len(result.indented_comments)
+(['Title', 'Resistor', 'End'], 1)
 
 ```

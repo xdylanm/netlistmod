@@ -298,7 +298,7 @@ class Transistor(Component):
     """Fields shared by Q, M, J and Z (decision 0014).
 
     ``nodes`` are the nodes as written: a 3-node Q's substrate is not added, although ngspice
-    grounds it (§7.8). ``area`` is a positional area (J and Z, and an LTspice Q); a named
+    grounds it (§7.8). ``area`` is a positional area (J and Z, and an LTspice or xyce Q); a named
     ``area=`` is a parameter. ``flags`` holds ``off`` and, on an ngspice VDMOS, ``thermal``.
     """
 

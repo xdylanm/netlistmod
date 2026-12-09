@@ -118,12 +118,12 @@ The rules are in [decision 0009](../decisions/0009-ltspice-dialect.md) items 4, 
 - **`.ic`** has `i(L1)=value`; **`.meas`** may omit the analysis, and has `noise` and `op`; **`.save`** has device currents and wildcards.
 - **`.step`** is a typed node, with no limit on nesting. A parameter swept by `.step param` counts as defined.
 
-## 6. Xyce (hidden)
+## 6. Xyce
 
 The rules are in [decision 0027](../decisions/0027-xyce-structure-names-and-values.md) and the
 syntax facts in [docs/grammars/xyce/](../grammars/xyce/README.md). The xyce-only nodes live in
-`netlistmod.model.nodes` and are not exported while the dialect is hidden (decision 0026). What
-differs:
+`netlistmod.model.nodes` and are exported from `netlistmod` and `netlistmod.model` (decision
+0035 item 3). What differs:
 
 - **Spec IDs:** `XY-STR-001`, `XY-TTL-001`, `XY-COM-001`, `XY-CNT-001`, `XY-IND-001`, `XY-END-001`,
   `XY-NAM-001`, `XY-GLB-001`, `XY-PRE-001`, `XY-NUM-001`, `XY-NUM-002`, `XY-UNS-001`.
