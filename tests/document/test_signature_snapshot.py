@@ -1,8 +1,9 @@
 """The phase 2 compatibility rule: a netlist that parses keeps its topology signature and digest.
 
 ``signature_snapshot.json`` was generated at the start of M11, before any phase 2 grammar. It holds
-the digest of every corpus netlist that parsed then, so saved digests stay valid. A new corpus file
-needs no entry. Changing an entry is a deliberate act that needs a decision record:
+the digest of every corpus netlist that parsed then, so saved digests stay valid; the xyce digests
+were added when the dialect became public (decision 0035 item 9). A new corpus file needs no
+entry. Changing an entry is a deliberate act that needs a decision record:
 ``python -m tests.document.test_signature_snapshot``.
 """
 
@@ -18,8 +19,13 @@ from netlistmod import Dialect, Netlist, ParseError, UnsupportedConstruct
 CORPUS = Path(__file__).parents[1] / "corpus"
 SNAPSHOT = Path(__file__).with_name("signature_snapshot.json")
 NETLIST_SUFFIXES = {".cir", ".net", ".sp"}
-# ngspice has the RKM option; LTspice reads RKM values without one and refuses the option.
-_MODES = {Dialect.NGSPICE: (False, True), Dialect.LTSPICE: (False,)}
+# ngspice has the RKM option; LTspice reads RKM values without one and refuses the option; xyce
+# reads no RKM value and refuses the option (numbers.md).
+_MODES = {
+    Dialect.NGSPICE: (False, True),
+    Dialect.LTSPICE: (False,),
+    Dialect.XYCE: (False,),
+}
 
 
 def _digest(path: Path, dialect: Dialect, *, rkm: bool) -> str | None:

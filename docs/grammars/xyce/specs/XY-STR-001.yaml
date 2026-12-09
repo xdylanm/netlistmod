@@ -20,7 +20,7 @@ tests:
 - tests/grammar/xyce/test_xyce_structure.py::test_title_comments_blank_lines_and_end_tile_the_source
 - tests/grammar/xyce/test_xyce_structure.py::test_crlf_and_a_missing_final_newline
 - tests/grammar/xyce/test_xyce_names_numbers.py::test_structure_items_tile_with_the_new_statements
-- tests/architecture/test_hidden_dialects.py::test_the_public_loaders_read_a_structure_only_netlist
+- tests/test_xyce_dialect.py::test_the_public_loaders_read_a_structure_only_netlist
 - tests/grammar/xyce/test_xyce_corpus.py::test_accept_files_round_trip_and_tile
 - tests/grammar/xyce/test_xyce_corpus.py::test_every_sub_span_lies_in_its_item_and_slices_back
 - tests/grammar/xyce/test_xyce_corpus.py::test_queries_run_on_every_accept_file

@@ -1,8 +1,8 @@
-"""Which dialects a parametrised test runs on, before and after xyce becomes a member (X-M8 B4).
+"""Which dialects a parametrised test runs on (X-M8 B4).
 
-The xyce dialect is reached through ``netlistmod.dialects._XYCE`` until decision 0035 item 1 makes
-it ``Dialect.XYCE``; then ``list(Dialect)`` holds it too. These lists name each dialect once
-either way, so no test runs twice on xyce or silently gains it.
+The xyce dialect is the member ``Dialect.XYCE`` (decision 0035 item 1), and the internal alias
+``netlistmod.dialects._XYCE`` is the same object. These lists name each dialect once, so no test
+runs twice on xyce or silently gains it.
 """
 
 from __future__ import annotations
@@ -27,19 +27,19 @@ def _deduplicated(dialects: list[Dialect]) -> tuple[Dialect, ...]:
     return tuple(found)
 
 
-# Every dialect, xyce included once whether it is a member yet or not.
+# Every dialect once: `_XYCE` and the member `Dialect.XYCE` are one object, listed once.
 ALL_DIALECTS: tuple[Dialect, ...] = _deduplicated([*NGSPICE_AND_LTSPICE, _XYCE, *Dialect])
 
 
 def is_xyce(dialect: Dialect) -> bool:
-    """Whether ``dialect`` is xyce (``_XYCE`` now, ``Dialect.XYCE`` after decision 0035)."""
+    """Whether ``dialect`` is xyce, ``Dialect.XYCE`` (its alias ``_XYCE``)."""
     return dialect is _XYCE
 
 
 def runs_on_one_dialect(module_name: str) -> bool:
     """Whether a module of tests/edits or tests/document tests one dialect's own behaviour.
 
-    Its tests write xyce text and parse it with ``_XYCE`` themselves, so the ``[ngspice]`` and
+    Its tests write xyce text and parse it with xyce themselves, so the ``[ngspice]`` and
     ``[ltspice]`` runs of the folder fixture would repeat each test unchanged (A2.4.2).
     """
     return module_name.rpartition(".")[2].startswith("test_xyce_")

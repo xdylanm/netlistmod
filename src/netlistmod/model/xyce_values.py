@@ -8,7 +8,7 @@ name, or a number, a braced or a quoted expression; ``path`` takes a file's path
 blanks or in double quotes, kept as text and never read. Every other parameter takes a number, a
 braced or a quoted expression (on an instance line also a bare one, decision X-D5). The parser reads
 a word or a string as a ``.MODEL`` value by it (XY-MOD-002), and the logical values of a Y device
-(XY-YDL-001) and of a U (XY-DIG-001). Internal to the package until X-M8 (xyce-plan.md section 8.2).
+(XY-YDL-001) and of a U (XY-DIG-001). Internal to the package (decision 0035 item 2).
 """
 
 from __future__ import annotations

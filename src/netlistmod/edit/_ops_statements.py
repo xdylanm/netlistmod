@@ -11,7 +11,6 @@ from netlistmod.document.index import (
     _FIRST_PARAM_WINS,
     model_binning,
     model_set,
-    scope_functions,
 )
 from netlistmod.edit import conventions
 from netlistmod.edit._ops_common import (
@@ -65,7 +64,7 @@ def set_param_statement(
     found = resolve_scope(netlist, scope, in_definition)
     reason = f"params.set {name}"
     key = found.fold(name)
-    function = next((where for where in found.chain() if key in scope_functions(where)), None)
+    function = next((where for where in found.chain() if key in where.functions), None)
     if function is not None:
         raise EditError(
             f"params.set: `{name}` is a function defined in {function.describe()}, not a "

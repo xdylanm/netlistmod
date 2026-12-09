@@ -24,7 +24,6 @@ from netlistmod.document.index import (
     model_binning,
     model_set,
     scope_data,
-    scope_functions,
     scope_replaces_ground,
     step_quantity,
     walk_nodes,
@@ -1058,7 +1057,7 @@ def _duplicate_findings(scope: Scope) -> list[tuple[DiagnosticCode, Severity, st
         (scope.params, "parameter"),
         (scope.models, "model"),
         (scope.subckts, "subcircuit"),
-        (scope_functions(scope), "function"),
+        (scope.functions, "function"),
     )
     defaults = {id(p) for p in (scope.definition.params if scope.definition is not None else ())}
     global_params = {

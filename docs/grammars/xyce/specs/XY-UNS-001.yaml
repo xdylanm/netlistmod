@@ -29,7 +29,7 @@ tests:
 - tests/grammar/xyce/test_xyce_structure.py::test_a_continuation_line_is_refused_by_its_own_rule
 - tests/grammar/xyce/test_xyce_structure.py::test_a_continuation_with_only_the_title_before_it_is_rejected
 - tests/grammar/xyce/test_xyce_structure.py::test_a_letter_xyce_does_not_have_is_rejected
-- tests/architecture/test_hidden_dialects.py::test_the_public_loaders_refuse_an_element_line
+- tests/test_xyce_dialect.py::test_the_public_loaders_refuse_an_element_line
 - tests/grammar/xyce/test_xyce_corpus.py::test_reject_files_fail_where_the_manifest_says
 - tests/solver/test_xyce_exclusion_probes.py::test_a_y_digital_type_is_excluded_and_equals_its_u_line
 - tests/solver/test_xyce_exclusion_probes.py::test_a_power_grid_type_is_excluded_and_runs_under_both_spellings

@@ -74,10 +74,9 @@ def test_wheel_contains_and_loads_grammar_resources(tmp_path: Path) -> None:
                 "assert Path(netlistmod.__file__).resolve().is_relative_to(Path(sys.prefix)); "
                 "assert any(type(item).__name__ == 'End' for item in "
                 "parse(SourceText('title\\n.end\\n'), Dialect.NGSPICE).items); "
-                # The hidden xyce dialect loads from an installed copy (xm0-tasks G1 point 3).
-                "from netlistmod.dialects import _XYCE; "
+                # The xyce dialect loads from an installed copy (xm0-tasks G1 point 3).
                 "assert any(type(item).__name__ == 'End' for item in "
-                "parse(SourceText('title\\n.END\\n'), _XYCE).items)"
+                "parse(SourceText('title\\n.END\\n'), Dialect.XYCE).items)"
             ),
         ],
         cwd=tmp_path,

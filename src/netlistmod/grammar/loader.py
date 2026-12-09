@@ -19,7 +19,6 @@ from netlistmod.source import SourceText
 GRAMMARS: Final[dict[Dialect, tuple[str, ...]]] = {
     Dialect.NGSPICE: ("core.lark", "ngspice.lark"),
     Dialect.LTSPICE: ("core.lark", "ltspice.lark"),
-    # Hidden until X-M8 (decision 0026): reachable only through the internal name.
     _XYCE: ("core.lark", "xyce.lark"),
 }
 _PENDING_DIALECTS: Final[frozenset[Dialect]] = frozenset()
@@ -619,8 +618,8 @@ def parse_tree(source: SourceText, dialect: Dialect) -> Tree[Token]:
     """Parse source into a positioned Lark tree using an explicit dialect.
 
     Raises ``ParseError`` (or ``UnsupportedConstruct`` for a known but unsupported element
-    letter: a ``planned`` letter of the matrix, of which v1 has none, or on the hidden xyce
-    dialect an ``excluded`` type). Positions come only from ``SourceText``.
+    letter: a ``planned`` letter of the matrix, of which v1 has none, or on xyce an
+    ``excluded`` type). Positions come only from ``SourceText``.
     """
     parser = build_parser(dialect)
     try:

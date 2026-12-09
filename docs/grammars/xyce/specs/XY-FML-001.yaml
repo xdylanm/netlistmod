@@ -47,7 +47,7 @@ tests:
 - tests/grammar/xyce/test_xyce_params.py::test_the_formula_grammar_reads_xyce_operators
 - tests/grammar/xyce/test_xyce_params.py::test_the_formula_grammar_reads_names_numbers_calls_and_accessors
 - tests/grammar/xyce/test_xyce_params.py::test_the_formula_grammar_refuses_what_xyce_refuses
-- tests/architecture/test_hidden_dialects.py::test_xyce_has_its_own_formula_grammar
+- tests/test_xyce_dialect.py::test_xyce_has_its_own_formula_grammar
 - tests/document/test_xyce_scoping.py::test_function_calls_are_function_references
 - tests/document/test_xyce_scoping.py::test_reserved_words_are_never_references
 - tests/solver/test_xyce_param_probes.py::test_expression_operators
