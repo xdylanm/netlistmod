@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased
+
+The xyce dialect: X-M0 to X-M8 ([xyce-plan.md](docs/design/xyce-plan.md), [decision 0026](docs/decisions/0026-the-xyce-dialect.md) to [decision 0035](docs/decisions/0035-xyce-public-dialect.md)). Every change to the public API is a minor addition or best-effort under [decision 0024](docs/decisions/0024-the-1-0-public-api.md) items 2 and 11. ngspice and LTspice read every netlist as in 1.0.0: their grammars are unchanged, and the signature snapshot and the compatibility test pass with their 1.0.0 entries.
+
+Added:
+
+- **`Dialect.XYCE`**, the third member, for netlists of Xyce: `Netlist.load(path, dialect=Dialect.XYCE)`, `Dialect.from_name("xyce")`. Validated on XyceNF 7.10.0 on Windows; the references are the Xyce Reference Guide and Users' Guide 7.10. Code that treats "not ngspice" as LTspice now misroutes xyce, and a `match` on `Dialect` should keep a default case.
+- **What it reads:** 29 device keys of `xyce-devices.json` are `supported`. The 58 Y types marked `excluded` (the deprecated digital devices, the power-grid devices, YPDE, YEXT and the undocumented ones) raise `UnsupportedConstruct` with "out of scope on Xyce" and a hint. The grammar follows the manuals, and where Xyce differs, [discrepancies.md](docs/grammars/xyce/discrepancies.md) records each difference with a category saying which side the library follows ([decision 0029](docs/decisions/0029-xyce-discrepancy-categories.md)): 195 rows. `rkm=True` is refused on xyce, and only `0` is ground unless `.PREPROCESS REPLACEGROUND TRUE` is present.
+- **Designators** `Y<type>!<name>` (`"YDELAY!d1"`) and `U<type>!<name>[!<N>]` (`"UINV!1"`, `"UAND!1!2"`), as written. A designator with a blank, or `"U1"` for a U line, is a `KeyError` or `EditError` naming the form.
+- **Node classes** (best-effort), in `netlistmod` and `netlistmod.model`. Seven were already exported in 1.0.0 without a note: `ExpressionSwitch` (xyce's generic S), `LumpedLine` (YTRANSLINE), `IdealDelay` (YDELAY), `LinearDevice` (YLIN), `AcceleratedMass` (YACC), `Memristor` (YMEMRISTOR) and `DigitalDevice` (U). Nine are new exports: `PortSource` (the P port), `DataTable`, `LibCall`, `GlobalParamStatement`, `FuncStatement`, `PrintDirective`, `IndentedLine`, `PreprocessDirective` and `FunctionDefinition`. Only an xyce parse produces them.
+- **Union members:** `BodyItem` and `TopLevelItem` grow by the eight device classes above, `FuncStatement`, `IndentedLine` and `PreprocessDirective`, and `TopLevelItem` also by `GlobalParamStatement` and `PrintDirective`. `LibCall` and `DataTable` arrive as subclasses of `OpaqueStatement` and `OpaqueBlock`. On xyce, `IcDirective` and `NodesetDirective` may stand in a `BodyItem`.
+- **Fields** (best-effort), each empty, `None` or unchanged on ngspice and LTspice:
+  - `Scope.functions`, the user-defined functions by folded name in source order (`.FUNC`, and functions on `.PARAM` lines);
+  - `ParseResult.indented_comments`, the spans of indented lines inside a continued statement, which Xyce reads as comments;
+  - `ParamStatement.functions`, `MutualCoupling.model`, and `value_keyword_span` on `Resistor`, `Capacitor` and `Inductor`;
+  - `TranDirective.noop` and `.schedule`, `AcDirective.data`, `DcDirective.data`, `StepDirective.parameter` and `.data`, `OptionsDirective.package`, `OptionItem.values` and `.pairs`, and `NodeCondition.form` (`"v"` on ngspice and LTspice);
+  - `Transistor.area` also holds an xyce Q's positional area.
+- **Widened types:** `SourceSpec.args` and `ValueList.values` may hold an `Identifier` (xyce only: PAT's bit string, U's `IC=` list).
+- **`Literal` values:** `ReferenceKind` `"function"` and `"data"`; `StepDirective.kind` `"name"`, `"qualified"` and `"data"`; `OpaqueBlock.kind` `"data"`; `NodeCondition.form` `"v"` and `"pair"`.
+- **`DiagnosticCode` members**, raised on xyce only: `INDENTED_LINE_IGNORED`, `LIB_EXTRA_ENTRIES`, `NUMERIC_MODEL_NAME`, `UNRESOLVED_DATA`, `ANALYSIS_IGNORED`, `STEPPED_ANALYSIS_FIELD`, `STEP_IGNORED`, `STEPS_WITH_OP`, `IC_WITH_NODESET`, `MEASURE_MODE_MISMATCH`, `CONDITION_IGNORED`, `PRINT_TYPE_MISMATCH` and `NODE_COUNT_MISMATCH` ([errors.md](docs/usage/errors.md)).
+- **The device-matrix status `excluded`** (architecture §6.7).
+
+Changed:
+
+- **`UnsupportedConstruct`** is raised for three groups: the ngspice digital U, LTspice `.machine` and the excluded xyce Y types. The docs no longer say "two constructs of v1".
+- **Messages on xyce only:** `UNRESOLVED_NODE`, `UNRESOLVED_ELEMENT`, `UNRESOLVED_PARAM`, `NODE_INTO_INSTANCE`, `CONTROL_SOURCE_MISMATCH` and `MODEL_TYPE_MISMATCH` say what Xyce does, and a refused xyce line gives a hint where one helps (`$`, `//`, `µ`, a bare expression in braces).
+
+Documentation:
+
+- **The usage guides** each have an Xyce section; [errors.md](docs/usage/errors.md) describes every xyce diagnostic; the [xyce grammar docs](docs/grammars/xyce/README.md) hold the specs, the discrepancies and the validation status.
+- **The usage examples:** `read_only_demo.py` offers `--dialect xyce`, and `edit_and_simulate.py` runs Xyce (`XYCE_EXE`, or `Xyce` on `PATH`).
+- **The architecture** takes the amendments of decisions 0026 to 0035 (§4, §6, §7.8, §9, §10.3, §17, §19); [provenance.md](docs/provenance.md) and `CONTRIBUTING.md` state the Xyce clean-room rules.
+
 ## 1.0.0 — 2026-11-15
 
 The first stable release. From 1.0.0 the project follows SemVer under the contract of [decision 0024](docs/decisions/0024-the-1-0-public-api.md) (architecture §18). The API is that of 0.10.0; this release changes documentation only.
