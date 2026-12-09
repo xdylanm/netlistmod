@@ -1,6 +1,6 @@
 # X-M8 task list — xyce completeness audit and review
 
-> **Status:** DRAFT (2026-12-07)
+> **Status:** READY FOR REVIEW (2026-12-08)
 > **Follows:** [X-M7](./archive/xyce/xm7-tasks.md) (merged as #41) and decisions [0026](../decisions/0026-the-xyce-dialect.md) to [0034](../decisions/0034-xyce-digital-devices-and-exclusions.md). Plan: [xyce-plan.md](./xyce-plan.md) sections 8 and 8.2. Modelled on [M18](./archive/phase-2/m18-tasks.md) (the audit) and [M19](./archive/phase-2/m19-tasks.md) (the review package). Governed by [architecture.md](../architecture.md) (§2, §6.4, §6.7, §9.2, §9.3, §10, §11, §12, §17, §18) and the 1.0 contract of [decision 0024](../decisions/0024-the-1-0-public-api.md).
 
 ## 1. Scope
@@ -109,7 +109,7 @@ Every task that changes a file ends with the checks green, run as `uv run --env-
 - [x] **C1 — `Dialect.XYCE`:** the member, `_XYCE` its alias, the guard tests removed, `from_name` and the examples, the signature snapshot (decision 0026 item 4).
 - [x] **C2 — Documents:** the hidden-phase wording of architecture §4, §6.5 and §9.1 to §9.3 (decision 0035 item 8; R1.2); the usage guides, the held `errors.md` paragraphs, the `edit/api.py` docstrings, the README, the grammar README's hidden-phase text, the "v1" wording (A3.4, A4.1).
 - [x] **C3 — The CHANGELOG:** an `Unreleased` section with the xyce dialect and the additions of section 8.2 as release notes; no version change (the release is the maintainer's).
-- [ ] **C4 — Final run** with the three solvers; the plan's section 8.2 ticked; the pull request, READY FOR REVIEW.
+- [x] **C4 — Final run** with the three solvers; the plan's section 8.2 ticked; the pull request, READY FOR REVIEW.
 
 ### 4.1 Starting point (2026-12-07, `11f911e`, `main`)
 
@@ -197,3 +197,4 @@ Subject to the answers above; grammar and rule changes one after another, the re
 - 2026-12-08: C1 done: `Dialect.XYCE` the third member, `_XYCE` its alias, `_hidden_member` and `test_hidden_dialects.py` removed (its behaviour tests moved to `tests/test_xyce_dialect.py`), `Scope.functions` in place of `scope_functions`, the nine classes exported, 41 xyce digests in the signature snapshot (ngspice and LTspice entries unchanged); the spec citations of the moved tests updated. Full run with the solvers: 18458 passed, 2 skipped, 99.30%. For C2: the usage examples now offer `--dialect xyce` but would run LTspice for it (decision 0035 item 10); the remaining hidden-phase texts listed by the developer.
 - 2026-12-08: C2 done: the architecture changes 18 to 27 (§4, §6.1, §6.5, §6.7, §9.1 heading and xyce row, §9.2, §9.3 step 1, §17), approved by the maintainer; the grammar README, scoping.md S8 and the design notes lose the hidden-phase text; the README, the usage guides (an Xyce section each) and `errors.md` (the held paragraphs, the 13 xyce codes) cover xyce; the `edit/api.py` and `Transistor.area` docstrings; `edit_and_simulate.py` runs Xyce from a per-dialect table and `read_only_demo.py` offers xyce. Full run 18468 passed, 2 skipped, 99.30%; the example tests with the three solvers 12 passed.
 - 2026-12-08: C3 done: the CHANGELOG's `Unreleased` section (the xyce dialect, every best-effort addition of plan section 8.2 and decision 0035 items 2 to 5, the seven node classes exported since 1.0.0; the shared grammars unchanged since `v1.0.0`). With it, architecture changes 28 (§7.8) and 29 (§11.3 rule 2), the two "hidden xyce" phrases C2 missed, approved by the maintainer.
+- 2026-12-08: C4 done: the final run with ngspice, LTspice and Xyce required: the solver tests 5287 passed; the others 13181 passed, 2 skipped, coverage 99.30%; mypy (and `--strict` on the named tests and the examples), ruff, lint-imports and pre-commit clean. The plan's section 8.2 ticked. X-M8 READY FOR REVIEW.
