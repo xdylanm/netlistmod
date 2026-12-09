@@ -160,6 +160,8 @@ X-M0 keyed every dialect branch that an xyce load reaches ([decision 0026](../de
 
 ### 8.2 Held until X-M8
 
+> **Done at X-M8** (2026-12-08): the names as decision 0035 items 2 to 5 decide, the exports at C1, the documents and `errors.md` paragraphs at C2, and the release notes in the CHANGELOG's `Unreleased` section at C3. Each item below is ticked.
+
 While the dialect is hidden, the user documentation does not describe it, and no new public name
 is given to it (xm1-tasks 5.1 point 31). X-M8 restores what is held here; [decision 0035](../decisions/0035-xyce-public-dialect.md)
 items 2 to 5 decide the names (the maintainer at X-M8 G1).
@@ -168,60 +170,60 @@ items 2 to 5 decide the names (the maintainer at X-M8 G1).
 (decision 0024 item 11), each harmless on ngspice and LTspice, which X-M8 lists in the release
 notes:
 
-- [ ] `ParamStatement.functions` (empty on ngspice and LTspice), with `FunctionDefinition` in
+- [x] `ParamStatement.functions` (empty on ngspice and LTspice), with `FunctionDefinition` in
   `netlistmod.model.values` (X-M1 B3);
-- [ ] `MutualCoupling.model` (`None` on ngspice and LTspice; X-M1 B5);
-- [ ] `Resistor`, `Capacitor` and `Inductor` `.value_keyword_span` (`None` on ngspice and
+- [x] `MutualCoupling.model` (`None` on ngspice and LTspice; X-M1 B5);
+- [x] `Resistor`, `Capacitor` and `Inductor` `.value_keyword_span` (`None` on ngspice and
   LTspice; X-M1 R1);
-- [ ] the `ReferenceKind` `"function"` (X-M1 B6);
-- [ ] the `DiagnosticCode` members `INDENTED_LINE_IGNORED` (X-M1 B2), `LIB_EXTRA_ENTRIES` and
+- [x] the `ReferenceKind` `"function"` (X-M1 B6);
+- [x] the `DiagnosticCode` members `INDENTED_LINE_IGNORED` (X-M1 B2), `LIB_EXTRA_ENTRIES` and
   `NUMERIC_MODEL_NAME` (X-M1 R1), which `docs/usage/errors.md` lists only as reserved;
-- [ ] the growth of the `BodyItem` and `TopLevelItem` unions by `IndentedLine`,
+- [x] the growth of the `BodyItem` and `TopLevelItem` unions by `IndentedLine`,
   `PreprocessDirective` and `FuncStatement` (X-M1 B2 and B3), of `TopLevelItem` by
   `GlobalParamStatement` (X-M1 B3; `BodyItem` holds it as a `ParamStatement` subclass), and of
   both by `LibCall`, an `OpaqueStatement` subclass (X-M1 B4): nodes that only an xyce parse
   produces;
-- [ ] the exports, at C1, of the nine classes that are members of the public unions, or a public
+- [x] the exports, at C1, of the nine classes that are members of the public unions, or a public
   field's type, and that no public import reaches: `PortSource`, `DataTable`, `LibCall`,
   `GlobalParamStatement`, `FuncStatement`, `PrintDirective`, `IndentedLine`,
   `PreprocessDirective` and `FunctionDefinition`, from `netlistmod` and `netlistmod.model`
   (decision 0035 item 3);
-- [ ] the X-M1 internal names (X-M1 B2 and B3; point 31), decided by decision 0035 items 2 and 5:
+- [x] the X-M1 internal names (X-M1 B2 and B3; point 31), decided by decision 0035 items 2 and 5:
   `Scope._functions` becomes the public read-only property `Scope.functions` (empty on ngspice and
   LTspice), and its accessor `document.index.scope_functions` goes; `Scope._replace_ground` and
   its accessor `scope_replaces_ground` (X-M2.1 C4) stay internal; the parse's record of indented
   lines inside continued statements becomes the defaulted public field
   `ParseResult.indented_comments` (empty on ngspice and LTspice; X-M1 R1), in place of the
   internal subclass `_IndentedParseResult` and the reader `model.nodes.indented_comments`.
-- [ ] the X-M2 fields (decision 0028 item 10; xm2-tasks 5.1 point 28), each `None` or empty on
+- [x] the X-M2 fields (decision 0028 item 10; xm2-tasks 5.1 point 28), each `None` or empty on
   ngspice and LTspice, but `NodeCondition.form`, which is `"v"` there: `TranDirective.noop` and `.schedule`, `AcDirective.data`,
   `DcDirective.data`, `StepDirective.parameter` and `.data` (X-M2 B2), `OptionsDirective.package`,
   `OptionItem.values` and `.pairs`, `NodeCondition.form` (X-M2 B3);
-- [ ] the X-M2 `Literal` values: the `StepDirective.kind` values `"name"`, `"qualified"` and
+- [x] the X-M2 `Literal` values: the `StepDirective.kind` values `"name"`, `"qualified"` and
   `"data"` (X-M2 B2), the `OpaqueBlock.kind` `"data"` with its subclass `DataTable` for the
   `.DATA … .ENDDATA` table (X-M2 B3), the `NodeCondition.form` values `"v"` and `"pair"` (X-M2
   B3), and the `ReferenceKind` `"data"` (X-M2 B5);
-- [ ] the growth of the `BodyItem` union by `IcDirective` and `NodesetDirective`, which stand in
+- [x] the growth of the `BodyItem` union by `IcDirective` and `NodesetDirective`, which stand in
   a body on xyce only (X-M2 B3);
-- [ ] the X-M2 `DiagnosticCode` members `UNRESOLVED_DATA`, `ANALYSIS_IGNORED`,
+- [x] the X-M2 `DiagnosticCode` members `UNRESOLVED_DATA`, `ANALYSIS_IGNORED`,
   `STEPPED_ANALYSIS_FIELD`, `STEP_IGNORED`, `STEPS_WITH_OP`, `IC_WITH_NODESET`,
   `MEASURE_MODE_MISMATCH` and `CONDITION_IGNORED` (X-M2 B5), which `docs/usage/errors.md` lists
   only as reserved;
-- [ ] the X-M2.1 additions (decision 0029 item 5): the node `PrintDirective` (xyce's `.PRINT`,
+- [x] the X-M2.1 additions (decision 0029 item 5): the node `PrintDirective` (xyce's `.PRINT`,
   in `netlistmod.model.nodes`) and the growth of the `TopLevelItem` union by it, and the
   `DiagnosticCode` member `PRINT_TYPE_MISMATCH`, which `docs/usage/errors.md` lists only as
   reserved;
-- [ ] the X-M2 internal names, which stay internal (decision 0035 item 2): `Scope._data` (the `.DATA`
+- [x] the X-M2 internal names, which stay internal (decision 0035 item 2): `Scope._data` (the `.DATA`
   tables, with its accessor `document.index.scope_data`, X-M2.1 C4), `Index.sweep_targets` with
   `SweepTarget`, `Index.condition_nodes` (the nodes that initial conditions set; X-M2 R1), and
   `document.index.step_quantity` (the folded `.STEP` quantity that `directives.set` also keys
   by; X-M2 B5).
-- [ ] the X-M3 additions (decision 0030 item 9): the node `PortSource` (xyce's P port, in
+- [x] the X-M3 additions (decision 0030 item 9): the node `PortSource` (xyce's P port, in
   `netlistmod.model.nodes`, a sibling of `VoltageSource` and `CurrentSource`) and the growth of
   the `BodyItem` and `TopLevelItem` unions by it, with its `ELEMENT_NAMES` entry `"port"` (X-M3
   B3); and `SourceSpec.args` widened to `Value | Identifier`, for PAT's DATA bit string (X-M3 B2;
   only an xyce parse holds an `Identifier` there).
-- [ ] the X-M4 additions (decision 0031 item 11), each harmless on ngspice and LTspice: the
+- [x] the X-M4 additions (decision 0031 item 11), each harmless on ngspice and LTspice: the
   `DiagnosticCode` member `NODE_COUNT_MISMATCH` (X-M4 B4), which `docs/usage/errors.md` lists only
   as reserved; and the internal names, which stay internal (decision 0035 item 2): the data
   file `model/xyce-levels.json` with its loader `model.xyce_levels` (`level_nodes`,
@@ -233,7 +235,7 @@ notes:
   B2; its docstring names J, Z and an LTspice Q), and the internal
   `document.models.model_type_outcome` (what a `MODEL_TYPE_MISMATCH` message adds on xyce). No
   `Literal` value and no `BodyItem` or `TopLevelItem` union grows in X-M4 (checked at B5).
-- [ ] the X-M5 additions (decision 0032 item 12): the node `ExpressionSwitch` (xyce's generic S,
+- [x] the X-M5 additions (decision 0032 item 12): the node `ExpressionSwitch` (xyce's generic S,
   a `Switch` subclass in `netlistmod.model.nodes`) with its export from `netlistmod` and
   `netlistmod.model`, the growth of the `BodyItem` and `TopLevelItem` unions by it, and its
   `ELEMENT_NAMES` entry `"expression-controlled switch"` (X-M5 B4). No `Literal` value and no
@@ -246,7 +248,7 @@ notes:
   the internal docstring of `set_model` per dialect (B5). The public docstrings in `edit/api.py`
   still describe ngspice and LTspice: X-M8 adds xyce's `set_expression` on S's `CONTROL=`,
   `set_poly_coefficients` down to one numeric coefficient, and `set_table` on E's and G's TABLE.
-- [ ] the X-M6 additions (decision 0033 item 14): the nodes `LumpedLine` (a `TransmissionLine`
+- [x] the X-M6 additions (decision 0033 item 14): the nodes `LumpedLine` (a `TransmissionLine`
   subclass, YTRANSLINE), `IdealDelay` (YDELAY; `output_nodes`, `control_nodes`), `LinearDevice`
   (YLIN; `model`, `port_pairs`), `AcceleratedMass` (YACC; `acceleration`, `velocity`,
   `position`) and `Memristor` (YMEMRISTOR; `model`), in `netlistmod.model.nodes`, with their
@@ -273,7 +275,7 @@ notes:
   `set_model` on O and the Y devices (refused on YDELAY and YACC), `set_value` refused on T, O and
   the Y devices, `set_param` on YLIN naming `set_model_param`, and `set_model_param` with a path or
   a logical word (a path with a blank passed in double quotes).
-- [ ] the X-M7 additions (decision 0034 item 15): the node `DigitalDevice` (U; `gate`,
+- [x] the X-M7 additions (decision 0034 item 15): the node `DigitalDevice` (U; `gate`,
   `input_count`, `model`, and the properties `power`, `ground`, `inputs` and `outputs`), with its
   exports from `netlistmod` and `netlistmod.model`, the growth of the `BodyItem` and
   `TopLevelItem` unions by it, and its `ELEMENT_NAMES` entry `"digital device"` (X-M7 B2);
