@@ -1,6 +1,6 @@
 # Reading a netlist: lines, references, nets and diagnostics
 
-This guide describes ngspice; [LTspice](#ltspice) differs as noted at the end. `Netlist` is the read-only document layer. It parses a netlist with an explicit dialect
+This guide describes ngspice; [LTspice](#ltspice) and [Xyce](#xyce) differ as noted at the end. `Netlist` is the read-only document layer. It parses a netlist with an explicit dialect
 and answers queries about its lines, symbol tables, references, topology and diagnostics.
 Editing and `save()` are described in [editing.md](./editing.md). The rules behind the answers are in
 [names.md](../grammars/ngspice/names.md) and [scoping.md](../grammars/ngspice/scoping.md);
@@ -179,4 +179,33 @@ The API is the same. Names compare by Unicode case folding, `0` and `GND` are gr
 
 ```
 
-The diagnostics that report RKM values are not used, and `NODE_INTO_INSTANCE` is LTspice's own; see the [error reference](./errors.md).
+The diagnostics that report RKM values are not used, and `NODE_INTO_INSTANCE` is reported on LTspice and Xyce only; see the [error reference](./errors.md).
+
+## Xyce
+
+The API is the same ([xyce names](../grammars/xyce/names.md), [xyce scoping](../grammars/xyce/scoping.md)). Names compare by ASCII lower case. Only `0` is ground, unless the netlist holds `.PREPROCESS REPLACEGROUND TRUE`, which makes `GND`, `GND!` and `GROUND` ground too. A node whose name begins `$G` is global, as is a `.GLOBAL` name. A repeated `.PARAM` resolves to its first definition, with a `DUPLICATE_DEFINITION` warning, and line order does not matter, so `PARAM_USED_BEFORE_DEFINITION` is not used. A call to a `.FUNC` (or a `.PARAM` function) is a `function` reference; `Scope.functions` holds the scope's functions, which are scoped like models. A `DATA=` field refers to a `.DATA` table (a `data` reference).
+
+```python
+>>> xy = Netlist.from_text(
+...     "t\nR1 $G_vdd GND 1k\nR2 a 0 1k\n.FUNC f(v) {v*2}\n.PARAM p=1 p=2\nR3 a 0 {f(p)}\n.end\n",
+...     dialect=Dialect.XYCE,
+... )
+>>> [net.name for net in xy.nets()]
+['$g_vdd', 'gnd', 'a', '0']
+>>> [(d.line, d.code.value) for d in xy.diagnostics]
+[(5, 'DUPLICATE_DEFINITION')]
+>>> list(xy.scope(()).functions)
+['f']
+>>> [(r.kind, r.name, type(r.target).__name__) for r in xy.references]
+[('function', 'f', 'FunctionDefinition'), ('param', 'p', 'ParamAssignment')]
+>>> next(r for r in xy.references if r.kind == "param").target.value.text
+'1'
+
+```
+
+A Y or U device is looked up by its `!` designator (`"YDELAY!d1"`, `"UINV!1"`), and a lookup of
+another spelling is a `KeyError` that names the form. A node that reaches into an instance
+(`X1:m`), in an element line or an expression, is a net of its own, with `NODE_INTO_INSTANCE`.
+The library reads a netlist as Xyce does without command-line flags, and does not model
+`.PREPROCESS REMOVEUNUSED` ([architecture §7.8](../architecture.md#78-known-limits-documented-not-solved)).
+The diagnostics only xyce reports are listed in the [error reference](./errors.md).

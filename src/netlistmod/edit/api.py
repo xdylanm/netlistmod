@@ -62,6 +62,10 @@ class _Operations(Generic[_R]):
         ``EditError``: a source without a DC value (use :meth:`set_dc`), and an E, F, G or H
         line written without a gain, whose message names :meth:`set_expression`,
         :meth:`set_poly_coefficients` or :meth:`set_table`.
+
+        On xyce an R, C or L line with only a model takes the value after the model
+        (``R1 a b rmod`` → ``R1 a b rmod 2k``); a P (port) line is a source, whose DC value is
+        replaced (:meth:`set_dc` adds one); and T, O, U and the Y devices have no value slot.
         """
         return self._submit(
             operations.set_value(
@@ -113,6 +117,14 @@ class _Operations(Generic[_R]):
         ``Laplace`` on an E or G line is its form, not a parameter: ``EditError`` (use
         :meth:`set_expression` for its transfer function). A repeated parameter is an
         ``EditError``; an X line takes :meth:`set_instance_param`.
+
+        On xyce a missing area of Q, J or Z is added as ``area=v`` at the end (a written
+        positional area is replaced in place), D's goes in the positional slot, and M takes none.
+        The linear E, F and H, and S and W, take no parameter; G takes ``m=``. A T line takes
+        only ``Z0=`` (or ``ZO=``), ``TD=``, ``F=`` and ``NL=``: to switch between ``TD=`` and
+        ``F=``, set one and remove the other in one :meth:`Netlist.batch`. A P line takes ``port``
+        and ``z0``. A YLIN takes no parameter (use :meth:`set_model_param`). A U's ``IC1``,
+        ``IC2`` or ``IC`` is replaced, or removed by :meth:`remove_param`, as a whole.
         """
         return self._submit(
             operations.set_param(
@@ -142,6 +154,13 @@ class _Operations(Generic[_R]):
         is in a searched scope (decision 0007 item 3). A value written ``r=1k`` takes no model.
         ngspice uses a given value over the model's geometry; see :meth:`remove_value`. LTspice
         has no R, C or L model, so there an R, C or L line is an ``EditError``.
+
+        On xyce an added model goes right after the nodes, before the value (``R1 a b 1k`` →
+        ``R1 a b rmod 1k``), and the types are Xyce's: R → ``R`` or ``RES``, C → ``C`` or ``CAP``,
+        L → ``L`` or ``IND``, M → ``NMOS`` or ``PMOS`` (a VDMOS is ``LEVEL=18``), S and W →
+        ``VSWITCH``, ``ISWITCH`` or ``SWITCH``, O → ``LTRA``, U → ``DIG``, YTRANSLINE →
+        ``TRANSLINE``, YLIN → ``LIN`` and YMEMRISTOR → ``MEMRISTOR``. An M may name a set of
+        binned models (``nch`` for ``nch.1``, ``nch.2``). YDELAY and YACC have no model.
         """
         return self._submit(
             operations.set_model(
@@ -167,9 +186,10 @@ class _Operations(Generic[_R]):
 
         It covers a B line, the expression forms of E, F, G and H (``vol=``, ``cur=``,
         ``value``), a C line's charge (``q=``, LTspice ``Q=``), an LTspice L line's ``Flux=``,
-        and an R, C or L value written as a formula. The quantity (``V=``) and the form are not
-        changed; trailing parameters use :meth:`set_param`. ``EditError`` for a line with no
-        expression (a gain: use :meth:`set_value`; a number: use :meth:`set_formula`).
+        an xyce S's ``CONTROL=``, and an R, C or L value written as a formula. The quantity
+        (``V=``) and the form are not changed; trailing parameters use :meth:`set_param`.
+        ``EditError`` for a line with no expression (a gain: use :meth:`set_value`; a number: use
+        :meth:`set_formula`).
         """
         return self._submit(
             operations.set_expression(
@@ -186,8 +206,8 @@ class _Operations(Generic[_R]):
         scope: ScopePath = (),
         in_definition: bool = False,
     ) -> _R:
-        """Replace the points of an ngspice ``TABLE``, ``FREQ`` or gate line, or of an LTspice
-        ``table=`` (decision 0017 item 6).
+        """Replace the points of an ngspice ``TABLE``, ``FREQ`` or gate line, of an LTspice
+        ``table=``, or of an xyce E or G ``TABLE`` (decision 0017 item 6).
 
         ``points`` holds one sequence of value texts for each point: two values, or three for
         FREQ (frequency, magnitude, phase). The points are written in the layout the line has,
@@ -219,8 +239,8 @@ class _Operations(Generic[_R]):
         the last (decision 0017 item 6).
 
         The count may change, down to the fewest the dialect takes (two on ngspice, one on
-        LTspice); ``m=`` stays as it is. The dimension, the control nodes and the controlling
-        sources are topology and are not editable (``TopologyViolation``).
+        LTspice and xyce); ``m=`` stays as it is. The dimension, the control nodes and the
+        controlling sources are topology and are not editable (``TopologyViolation``).
         """
         return self._submit(
             operations.set_poly_coefficients(
@@ -320,7 +340,8 @@ class _Operations(Generic[_R]):
     def set_dc(
         self, designator: str, value: str, *, scope: ScopePath = (), in_definition: bool = False
     ) -> _R:
-        """Replace the DC value of a V or I line, or add ``DC value`` after its nodes."""
+        """Replace the DC value of a V or I line (on xyce also a P port), or add ``DC value`` after
+        its nodes."""
         return self._submit(
             operations.set_dc(
                 self._target(), designator, value, scope=scope, in_definition=in_definition
@@ -337,7 +358,7 @@ class _Operations(Generic[_R]):
         scope: ScopePath = (),
         in_definition: bool = False,
     ) -> _R:
-        """Set the AC magnitude (and phase, if given) of a V or I line.
+        """Set the AC magnitude (and phase, if given) of a V or I line (on xyce also a P port).
 
         Without an AC part, ``AC magnitude [phase]`` is added after the DC part (or the
         nodes); with one, the magnitude is replaced and the phase replaced or added.
@@ -357,9 +378,10 @@ class _Operations(Generic[_R]):
     def set_stimulus(
         self, designator: str, text: str, *, scope: ScopePath = (), in_definition: bool = False
     ) -> _R:
-        """Replace the function of a V or I line, such as ``"PULSE(0 1 1u)"``, or add one after
-        its DC and AC parts. ``set_dc`` and ``set_ac`` edit those parts; this leaves them as they
-        are. ``DISTOF1`` or ``DISTOF2`` text sets that distortion input instead."""
+        """Replace the function of a V or I line (on xyce also a P port), such as
+        ``"PULSE(0 1 1u)"``, or add one after its DC and AC parts. ``set_dc`` and ``set_ac`` edit
+        those parts; this leaves them as they are. ``DISTOF1`` or ``DISTOF2`` text sets that
+        distortion input instead."""
         return self._submit(
             operations.set_stimulus(
                 self._target(), designator, text, scope=scope, in_definition=in_definition
@@ -377,10 +399,12 @@ class _Operations(Generic[_R]):
         scope: ScopePath = (),
         in_definition: bool = False,
     ) -> _R:
-        """Set one argument of a V or I line's function, by 0-based position or written name
-        (``td``, ``Trigger``, ``chan``).
+        """Set one argument of a V or I line's function (on xyce also a P port), by 0-based
+        position or written name (``td``, ``Trigger``, ``chan``).
 
-        A position one past the end appends; a further one is an ``EditError``. ``function``
+        A position one past the end appends; a further one is an ``EditError``. On xyce a name
+        that is not written is added only where the function takes it by name (PWL's ``TD=`` and
+        ``R=``, PAT's ``R=``); the others take their arguments by position. ``function``
         names a distortion input (``"DISTOF1"``) instead of the source function.
         """
         return self._submit(
@@ -406,8 +430,8 @@ class _Operations(Generic[_R]):
         scope: ScopePath = (),
         in_definition: bool = False,
     ) -> _R:
-        """Remove the function of a V or I line, or the distortion input ``function`` names. Its
-        DC and AC parts stay."""
+        """Remove the function of a V or I line (on xyce also a P port), or the distortion input
+        ``function`` names. Its DC and AC parts stay."""
         return self._submit(
             operations.remove_stimulus(
                 self._target(),
@@ -461,6 +485,10 @@ class _Operations(Generic[_R]):
         A CPL matrix is replaced as a whole list (``"50n 10n 50n"``). When a comment lies inside
         it (over ``+`` lines), a list of as many values replaces each value in place, so the
         comment stays, and another count is an ``EditError``.
+
+        On xyce a parameter that takes a file's path (LIN's ``TSTONEFILE``) or a logical word
+        (``TRUE`` or ``FALSE``) takes it as written; a path with a blank is passed in double quotes
+        (``'"my dir/x.s2p"'``), otherwise ``EditError``.
         """
         return self._submit(
             operations.set_model_param(
@@ -526,7 +554,8 @@ class ParamTable(Mapping[str, tuple[ParamAssignment, ...]], Generic[_R]):
         (after the title, or at the start of a definition's body, when there is none). The
         default is ``None`` rather than a ``Placement`` because it depends on ``scope``, which no
         fixed ``Placement`` can express.
-        ``value`` is written as given; a bare expression does not parse (write ``{…}``).
+        ``value`` is written as given; on ngspice a bare expression does not parse (write
+        ``{…}``); LTspice reads one, and xyce one without blanks (``2*p``).
         """
         return self._operations._submit(
             operations.set_param_statement(
@@ -548,10 +577,10 @@ class DirectiveEditor(Generic[_R]):
     ``text`` is one physical line, or a sequence of physical lines for a continued statement
     or a block (``[".tran 1u 10m", "+ 0 1u"]``); the lines are joined with the line ending of
     the insertion point. It must parse as exactly one typed directive, unknown dot-command,
-    whole ``.control``, ``.if`` or ``.lib`` block, or ``.lib`` statement. An element, ``.subckt`` or
-    ``.global`` is a ``TopologyError``; an ``.include`` is added with ``add_include``; anything
-    else is an ``EditError``. The contents of an opaque item are never edited: it is added,
-    replaced or removed whole.
+    whole ``.control``, ``.if`` or ``.lib`` block, or ``.lib`` statement. An element, ``.subckt``,
+    ``.global`` or xyce ``.PREPROCESS`` is a ``TopologyError``; an ``.include`` is added with
+    ``add_include``; anything else is an ``EditError``. The contents of an opaque item are never
+    edited: it is added, replaced or removed whole.
     """
 
     __slots__ = ("_operations",)
@@ -584,8 +613,9 @@ class DirectiveEditor(Generic[_R]):
 
     def set(self, text: DirectiveText) -> _R:
         """Upsert a singleton directive (``.tran``, ``.ac``, ``.dc``, ``.op``, ``.temp``):
-        replace the one line of its kind or add one before ``.end``. An LTspice ``.step`` is
-        upserted by the quantity it sweeps, so ``.step`` lines of different quantities coexist.
+        replace the one line of its kind or add one before ``.end``. An LTspice or xyce
+        ``.step`` is upserted by the quantity it sweeps, so ``.step`` lines of different quantities
+        coexist (on xyce ``R2`` and ``R2:R`` are one quantity).
 
         ``EditError`` with two or more lines of the kind (or of the quantity), or for a
         repeatable kind.

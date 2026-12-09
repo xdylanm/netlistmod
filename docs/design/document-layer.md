@@ -224,10 +224,11 @@ The formula scan (section 5) reads, inside an expression, `{...}` within a bare 
 parameters there: LTspice's `time` in B and `value=`, `x` in `Q=` and `Flux=`, and `s` in `Laplace=` and B's `laplace=`. LTspice's
 `time` elsewhere is still a name.
 
-## 9. Xyce (hidden)
+## 9. Xyce
 
-The dialect is the internal `netlistmod.dialects._XYCE` until X-M8 (decision 0026); its nodes
-`IndentedLine`, `PreprocessDirective`, `GlobalParamStatement`, `FuncStatement` and `PrintDirective` live in `netlistmod.model.nodes` and are not exported. The
+The dialect is `Dialect.XYCE` (decision 0035 item 1; `netlistmod.dialects._XYCE` is an internal
+alias); its nodes `IndentedLine`, `PreprocessDirective`, `GlobalParamStatement`, `FuncStatement`
+and `PrintDirective` live in `netlistmod.model.nodes` and are exported (decision 0035 item 3). The
 API and the signature encoding are the same. What differs ([names.md](../grammars/xyce/names.md),
 decision 0027 items 1 and 3):
 
@@ -245,7 +246,7 @@ decision 0027 items 1 and 3):
   `PARAM_USED_BEFORE_DEFINITION`; a `.GLOBAL_PARAM` is a top-level parameter listed after the
   `.PARAM` assignments, so a `.PARAM` of the same name wins; a body `.PARAM` that repeats a
   `PARAMS:` name is reported as shadowed; reserved words are never references.
-- **Functions:** the scope's table `Scope.functions` (public at X-M8, decision 0035 item 2;
+- **Functions:** the scope's table `Scope.functions` (decision 0035 item 2;
   empty on ngspice and LTspice) holds `.FUNC` lines and `.PARAM` function assignments, looked up like models; a call that is not a built-in (`builtin_functions`, from
   `formula-reserved.json`) is a `function` reference, and a function's arguments are not
   parameter references in its body. A repeated function is a `DUPLICATE_DEFINITION` warning
@@ -352,7 +353,7 @@ decision 0027 items 1 and 3):
   folded; `index.model_set`), unless the first `MODEL_BINNING` of a top-level `.OPTIONS PARSER`
   is a literal `false` or `0` (`index.model_binning`); never for a `head:param` target. The
   reference targets the first bin (scope chain, then source order); `Index.model_bins`
-  (internal, X-M8 checklist) maps it to the whole set. `UNRESOLVED_MODEL` is silent for a set;
+  (internal; decision 0035 item 2) maps it to the whole set. `UNRESOLVED_MODEL` is silent for a set;
   `MODEL_TYPE_MISMATCH` names each bin of another type. The library does not select a bin.
   **`NODE_COUNT_MISMATCH`** (warning; `_NODE_COUNT_CHECKS`, a per-dialect table): from
   `model/xyce-levels.json` (`model.xyce_levels`), a model's LEVEL is its last `level` parameter

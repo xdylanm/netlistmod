@@ -170,7 +170,7 @@ repo/
     py.typed
     errors.py
     source.py                # SourceText, Span
-    dialects.py              # Dialect enum, the hidden _XYCE (decision 0026), name rules
+    dialects.py              # Dialect enum, name rules
     grammar/
       core.lark
       ngspice.lark
@@ -284,7 +284,7 @@ A `Line` is one **logical** item: a statement with all its continuation lines an
 
 - `core.lark`: terminals and rules for what the supported dialects share (comments, title, `.end`, R/C/L/V/I/D and other letters with common form, `.param`, `.model`, `.subckt`, common directives). It compiles on its own. Where a terminal differs per dialect (names, comments, text), it holds the common subset and each overlay overrides it ([decision 0009](decisions/0009-ltspice-dialect.md)).
 - `<dialect>.lark`: dialect overlay adding or overriding constructs (device letters with dialect-specific meaning, dialect-only directives, numeric-notation differences).
-- `grammar/loader.py` owns the dialect-to-grammar registry; `dialects.py` defines the `Dialect` enum and the name rules both the model and the document layers use. While a dialect is being built it is hidden: `dialects.py` holds it as an unregistered `Dialect` instance (`_XYCE`) that no public name binds, and the registry and the per-dialect tables key it like a member ([decision 0026](decisions/0026-the-xyce-dialect.md)).
+- `grammar/loader.py` owns the dialect-to-grammar registry; `dialects.py` defines the `Dialect` enum and the name rules both the model and the document layers use. While a dialect is being built it is hidden: `dialects.py` holds it as an unregistered `Dialect` instance that no public name binds, and the registry and the per-dialect tables key it like a member ([decision 0026](decisions/0026-the-xyce-dialect.md)). xyce was built so and is now the member `Dialect.XYCE`; its internal name `_XYCE` stays as an alias ([decision 0035](decisions/0035-xyce-public-dialect.md) item 1).
 - Each dialect grammar is composed from core + overlay with Lark relative `%import` and MUST compile independently under `strict=True`.
 
 ### 6.2 Parser configuration
@@ -323,10 +323,10 @@ A `Line` is one **logical** item: a statement with all its continuation lines an
 
 ### 6.5 Directives
 
-- Known directives get typed nodes (`.tran`, `.ac`, `.dc`, `.op`, `.options`/`.option`, `.temp`, `.ic`, `.nodeset`, `.save`, `.meas`/`.measure`; `.step` for LTspice). `.probe` stays an `UnknownDirective` in v1: it has its own sublanguage (decision 0005). These directives are top-level only; inside a `.subckt` body they are a `ParseError` (on the hidden xyce dialect `.ic`, `.dcvolt` and `.nodeset` are allowed in a body, [decision 0028](decisions/0028-xyce-directives.md) item 2).
+- Known directives get typed nodes (`.tran`, `.ac`, `.dc`, `.op`, `.options`/`.option`, `.temp`, `.ic`, `.nodeset`, `.save`, `.meas`/`.measure`; `.step` for LTspice). `.probe` stays an `UnknownDirective` in v1: it has its own sublanguage (decision 0005). These directives are top-level only; inside a `.subckt` body they are a `ParseError` (on xyce `.ic`, `.dcvolt` and `.nodeset` are allowed in a body, [decision 0028](decisions/0028-xyce-directives.md) item 2).
 - `.include` and `.lib` statements are **opaque**: preserved verbatim, not resolved, not read, not indexed. The library may add an `.include` (Section 7.9) but never interprets one.
 - The first physical line is always the `Title` (implicit unless it is a `.title` statement; the node records which). `.title` may also occur later and replaces the displayed title; both source nodes are retained. `.end` is required (Section 6.3, rule 2). See [decision 0002](decisions/0002-grammar-structure-policy.md).
-- An **unknown dot-command** is preserved as `UnknownDirective(raw)` in ngspice: it is not topology, so preserving it is safe. LTspice stops at one and has a documented set, so its overlay has a **closed list**: the reference's untyped commands are `UnknownDirective`, anything else is a `ParseError`, and `.machine` is an `UnsupportedConstruct` ([decision 0009](decisions/0009-ltspice-dialect.md)). The hidden xyce dialect has a closed list too ([decision 0028](decisions/0028-xyce-directives.md) item 1).
+- An **unknown dot-command** is preserved as `UnknownDirective(raw)` in ngspice: it is not topology, so preserving it is safe. LTspice stops at one and has a documented set, so its overlay has a **closed list**: the reference's untyped commands are `UnknownDirective`, anything else is a `ParseError`, and `.machine` is an `UnsupportedConstruct` ([decision 0009](decisions/0009-ltspice-dialect.md)). The xyce dialect has a closed list too ([decision 0028](decisions/0028-xyce-directives.md) item 1).
 - An **unknown element letter** is an error (P5): an unparsed element would be a blind spot in the topology guarantee.
 
 ### 6.6 Opaque regions
@@ -341,7 +341,7 @@ Opaque blocks are matched by grammar rules (nesting by recursion for `.if`), not
 
 A per-dialect matrix at `docs/grammars/<dialect>/devices.md` lists every device letter with its status: `supported`, `planned`, `error`, or `excluded` (a type the dialect has and the library will not read, refused with `UnsupportedConstruct`; [decision 0034](decisions/0034-xyce-digital-devices-and-exclusions.md) item 12). The same letter can mean different devices across dialects (e.g. `P`, `U`, `Y`), which is why a union grammar is not possible. Letters unique to a dialect (ngspice `N`; LTspice `@` and `&`; qspice's non-ASCII letters) live only in that dialect's overlay.
 
-**Phasing.** Both phases are part of v1 (device letters per Section 19). Phase 1 is a gate: phase 2 starts only after the maintainer has confirmed the phase 1 result following a hands-on review. v1 is complete when every element type in the dialect's device matrix is **supported** and the full range of value specifications is covered (Section 6.4): by the end of phase 2, all ngspice and LTspice elements MUST be supported. While a letter was `planned`, a netlist containing it failed with `UnsupportedConstruct` (P5). Since M17 no letter is `planned`; in v1, `UnsupportedConstruct` is raised only for the two constructs out of scope for v1, the ngspice digital U and LTspice `.machine` ([decision 0021](decisions/0021-completeness-audit.md) item 11).
+**Phasing.** Both phases are part of v1 (device letters per Section 19). Phase 1 is a gate: phase 2 starts only after the maintainer has confirmed the phase 1 result following a hands-on review. v1 is complete when every element type in the dialect's device matrix is **supported** and the full range of value specifications is covered (Section 6.4): by the end of phase 2, all ngspice and LTspice elements MUST be supported. While a letter was `planned`, a netlist containing it failed with `UnsupportedConstruct` (P5). Since M17 no letter is `planned`. `UnsupportedConstruct` is raised for three groups: the ngspice digital U and LTspice `.machine` ([decision 0020](decisions/0020-special-and-mixed-signal-devices.md) items 1 and 11), and the 58 Y types that `xyce-devices.json` marks `excluded` ([decision 0034](decisions/0034-xyce-digital-devices-and-exclusions.md) item 9). No key of any dialect is `planned`; the status and its loader path stay for a later dialect ([decision 0021](decisions/0021-completeness-audit.md) item 11, as amended by [decision 0035](decisions/0035-xyce-public-dialect.md) item 8).
 
 ---
 
@@ -440,22 +440,23 @@ Out of scope: expression evaluation, unit arithmetic, hierarchy flattening, mode
 
 ## 9. Dialect support
 
-### 9.1 v1 targets
+### 9.1 Targets
 
 | Dialect | Input | Notes |
 |---|---|---|
 | **ngspice** | `.cir`, `.sp`, `.net`, KiCad-exported netlists | Primary target. Reference: ngspice manual, SPICE3 manual. |
 | **LTspice** | `.net` / `.cir` netlists | Netlists **only**. `.asc` schematics are converted by an external LTspice netlist-export step; the library never reads `.asc`. Reference: `analogdevicesinc/ltspice-reference`. |
+| **xyce** | `.cir` netlists for Xyce | Added after 1.0 ([decision 0026](decisions/0026-the-xyce-dialect.md), [decision 0035](decisions/0035-xyce-public-dialect.md)). References: the Xyce Reference Guide and Users' Guide 7.10 (`[xyce-ref]`, `[xyce-ug]`). Solver: XyceNF 7.10, validated on Windows. |
 
 LTspice generates a netlist from the command line with `-netlist`, verified on Windows (LTspice 26.1.1) and documented in `docs/usage/ltspice-export.md`; a local test re-exports each fixture ([decision 0009](decisions/0009-ltspice-dialect.md)). Linux and macOS are not verified. Edits made to the exported netlist do not flow back to the `.asc`.
 
 ### 9.2 Planned
 
-**qspice** and **xyce**, matching spicelib's dialect list. Both have device letters that collide with other dialects; each is a separate overlay. Their plans are [xyce-plan.md](design/xyce-plan.md) (ACTIVE; the dialect is built hidden, [decision 0026](decisions/0026-the-xyce-dialect.md)) and [qspice-plan.md](design/qspice-plan.md) (DRAFT).
+**qspice**, from spicelib's dialect list. Its device letters collide with other dialects, so it is a separate overlay, as xyce is. Its plan is [qspice-plan.md](design/qspice-plan.md) (DRAFT); xyce's was [xyce-plan.md](design/xyce-plan.md).
 
 ### 9.3 Adding a dialect (checklist)
 
-1. Add a registry entry and, while the dialect is built, a hidden `Dialect` instance in `dialects.py`, reachable only by an internal name and guarded by `tests/architecture/test_hidden_dialects.py`; every per-dialect table that a load of the dialect reaches gets an entry, so a missing one fails loudly. The public enum member is added after the dialect's completeness review ([decision 0026](decisions/0026-the-xyce-dialect.md); xyce: `_XYCE` until X-M8).
+1. Add a registry entry and, while the dialect is built, a hidden `Dialect` instance in `dialects.py`, reachable only by an internal name and guarded by an architecture test; every per-dialect table that a load of the dialect reaches gets an entry, so a missing one fails loudly. The public enum member is added after the dialect's completeness review, and the internal name stays as its alias ([decision 0026](decisions/0026-the-xyce-dialect.md) item 4; xyce: [decision 0035](decisions/0035-xyce-public-dialect.md) item 1).
 2. Create `grammar/<dialect>.lark` (overlay on `core.lark`); build under `strict=True`.
 3. Create `docs/grammars/<dialect>/` with `devices.md`, `names.md`, `scoping.md`, `numbers.md`, and one spec entry per construct.
 4. Add dialect-specific nodes only where semantics differ; reuse common nodes otherwise.
@@ -635,7 +636,7 @@ The public API is specified in [docs/design/edit-layer.md](design/edit-layer.md)
 ```
 SpiceNetlistError
 ├── ParseError            (line, column, source excerpt with caret)
-├── UnsupportedConstruct  (known to exist in the dialect, not read: in v1 the ngspice digital U and LTspice .machine)
+├── UnsupportedConstruct  (known to exist in the dialect, not read: the ngspice digital U, LTspice .machine and the excluded xyce Y types)
 ├── EditError             (invalid edit: wrong value kind, unresolved model, ambiguous scope)
 ├── TopologyError         (operation not permitted)
 ├── TopologyViolation     (write-time check failed; nothing written)

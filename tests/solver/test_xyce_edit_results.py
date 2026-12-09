@@ -5,7 +5,7 @@ described beside their tests).
 
 Each circuit is a 1 V source ``V1`` across the element under test, so the current through ``V1``
 is the closed form. The library edits the netlist; the ``.op`` line is added to the edited text
-only for the run, since the hidden dialect reads ``.op`` from X-M2. Each test asserts the
+only for the run (the dialect read no ``.op`` before X-M2). Each test asserts the
 unedited result as well, so it cannot pass because the edit was ignored. Nothing Xyce writes is
 committed.
 """

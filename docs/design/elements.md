@@ -157,7 +157,7 @@ The rules are in [decision 0009](../decisions/0009-ltspice-dialect.md) items 3, 
 - **Numbers:** the embedded decimal is native (`notation == "rkm"`), and there is no `rkm` option.
 - **Separators:** no comma separator and no `\\` continuation; see the comment rules in decision 0009 item 9.
 
-## 6. Xyce (hidden)
+## 6. Xyce
 
 The rules are in [decision 0027](../decisions/0027-xyce-structure-names-and-values.md) items 5
 and 6 (point 10 as amended by the maintainer: an R without a value is refused unless it is the

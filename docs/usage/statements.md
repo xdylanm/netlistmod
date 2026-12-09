@@ -1,6 +1,6 @@
 # Parsing statements and directives
 
-This guide describes ngspice; [LTspice](#ltspice) differs as noted at the end. The parser types `.param`, `.model`, `.subckt` … `.ends` and the
+This guide describes ngspice; [LTspice](#ltspice) and [Xyce](#xyce) differ as noted at the end. The parser types `.param`, `.model`, `.subckt` … `.ends` and the
 analysis, option and output directives. Every node keeps the text of each value and a span
 for each field; the library never evaluates a value. Other dot-commands (`.print`, `.probe`,
 `.opt`, `.func`, …) stay `UnknownDirective`, preserved verbatim.
@@ -144,3 +144,46 @@ A bare `.param` expression, which ngspice refuses, is accepted: `.param x=2*pi*1
 ```
 
 Dot-commands outside LTspice's closed list are a `ParseError`, and `.control` and `.if` are among them.
+
+## Xyce
+
+The nodes are the same, with xyce's own statements: `FuncStatement` (`.FUNC`, whose `function`
+is a `FunctionDefinition`), `GlobalParamStatement` (`.GLOBAL_PARAM`), `PrintDirective`
+(`.PRINT`), `DataTable` (a `.DATA` … `.ENDDATA` table, an `OpaqueBlock` whose `kind` is
+`"data"`), `LibCall` (a `.LIB` call), `PreprocessDirective` (`.PREPROCESS`) and a typed `.STEP`.
+The rules are in decisions [0027](../decisions/0027-xyce-structure-names-and-values.md) and
+[0028](../decisions/0028-xyce-directives.md).
+
+```python
+>>> source = SourceText(
+...     "t\n.PARAM a=1k, b=2*a\n.FUNC f(x) {x*2}\n.OPTIONS DEVICE GMIN=1e-12\n"
+...     ".STEP a 1k 2k 1k\n.PRINT TRAN V(n)\n.DATA tbl a\n+ 1k\n.ENDDATA\n"
+...     "R1 n 0 {f(a)}\n.TRAN 1n 1u\n.end\n"
+... )
+>>> _, param, func, options, step, print_, data, *_ = parse(source, Dialect.XYCE).items
+>>> [(a.name, a.value.text) for a in param.assignments]
+[('a', '1k'), ('b', '2*a')]
+>>> func.function.name, [arg.name for arg in func.function.args], func.function.body.text
+('f', ['x'], 'x*2')
+>>> options.package.name, options.options[0].name
+('DEVICE', 'GMIN')
+>>> step.kind, step.name, print_.print_type, data.kind, data.name.name
+('name', 'a', 'TRAN', 'data', 'tbl')
+
+```
+
+- **`.PARAM`** takes commas between assignments, a bare expression without blanks (`b=2*a`), and
+  functions (`f(x)=…`, in `ParamStatement.functions`). A repeated parameter resolves to its
+  first definition, as Xyce 7.10 uses it.
+- **`.SUBCKT`** needs a port, and `PARAMS:` takes no comma.
+- **`.MODEL`** takes Xyce's types, its parameters in parentheses or not, `TRUE` and `FALSE` where
+  the manual gives a logical value, and a file's path where it gives one; a bare word elsewhere
+  is refused.
+- **`.STEP`** sweeps a parameter or an element (`R2`, `R2:R`, a path such as `X1:R5:R`), or the
+  rows of a `.DATA` table (`DATA=`); `.AC` and `.DC` take `DATA=` too. `.TRAN` records `NOOP` and
+  a `{schedule(...)}` step. `.OPTIONS` names its package. `.IC`, `.DCVOLT` and `.NODESET` take `V(n)=v` or
+  `n v` (`NodeCondition.form`), and may stand in a subcircuit body.
+- **`.MEAS`** and **`.PRINT`** keep their bodies as text; the document layer checks the mode and
+  the print type against the analysis that runs.
+- The reference's other commands (`.FOUR`, `.FFT`, `.NOISE`, `.HB`, `.SENS` and the others of
+  the closed list) are an `UnknownDirective`; any other dot-command is a `ParseError`.

@@ -1,6 +1,6 @@
 # Editing a netlist
 
-This guide's examples use ngspice; [LTspice](#ltspice) differs as noted at the end. `netlistmod.Netlist` edits values, parameters and directives in place and writes the netlist
+This guide's examples use ngspice; [LTspice](#ltspice) and [Xyce](#xyce) differ as noted at the end. `netlistmod.Netlist` edits values, parameters and directives in place and writes the netlist
 back with a minimal diff, without changing its topology ([decision 0007](../decisions/0007-edit-lifecycle-and-edit-semantics.md)). Every edit method
 returns a **new** netlist that has been re-parsed and verified; the original is unchanged. The
 operations, the slots they edit and their errors are listed in
@@ -609,3 +609,55 @@ netlistmod.errors.EditError: `R1` takes no model: LTspice has no R, C or L model
 ```
 
 `directives.set` upserts a `.step` by its swept quantity, so a nested `.step` of another quantity adds a line.
+
+## Xyce
+
+Conventions, verification and `save()` are the same. The forms are Xyce's, so some operations
+write differently or are refused (decisions [0027](../decisions/0027-xyce-structure-names-and-values.md)
+item 9 and [0030](../decisions/0030-xyce-stimulus-and-port.md) to
+[0034](../decisions/0034-xyce-digital-devices-and-exclusions.md)):
+
+```python
+>>> xy = Netlist.from_text(
+...     "t\n.model rm R (R=1)\n.model qm NPN\nR1 a 0 1k\nQ1 c b 0 qm\nR2 c 0 1\nR3 b 0 1\n"
+...     ".STEP R1 1k 2k 1k\n.op\n.end\n",
+...     dialect=Dialect.XYCE,
+... )
+>>> xy = xy.set_model("R1", "rm").set_param("Q1", "area", "2")
+>>> xy = xy.directives.set(".STEP R1:R 1k 3k 1k")
+>>> print(xy.text, end="")
+t
+.model rm R (R=1)
+.model qm NPN
+R1 a 0 rm 1k
+Q1 c b 0 qm area=2
+R2 c 0 1
+R3 b 0 1
+.STEP R1:R 1k 3k 1k
+.op
+.end
+
+```
+
+- **`set_model`** puts an added model right after the nodes, before the value, and checks
+  Xyce's types (O `LTRA`, U `DIG`, YTRANSLINE `TRANSLINE`, YLIN `LIN`, YMEMRISTOR `MEMRISTOR`, S
+  and W `VSWITCH`, `ISWITCH` or `SWITCH`); YDELAY and YACC have no model. An M may name a set of
+  binned models.
+- **`set_value`** on a P (port) line replaces its DC value; T, O, U and the Y devices have no
+  value slot.
+- **`set_param`** adds a missing area of Q, J or Z as `area=` (a written positional area is
+  replaced), and D's in the positional slot; M has no area. The linear E, F and H, S and W take
+  no parameter. A T takes only `Z0=`, `TD=`, `F=` and `NL=`: switch between `TD=` and `F=` in one
+  `batch()`. A U's `IC1=`, `IC2=` and `IC=` are replaced or removed whole. A Y device or a U is
+  named by its `!` designator.
+- **`set_stimulus_arg`** adds a missing named argument only to PWL (`TD=`, `R=`) and PAT (`R=`);
+  the other functions take theirs by position. A P line takes the source methods too.
+- **`set_expression`** also edits an S's `CONTROL=`; a bare expression there takes no blank.
+  `set_table` edits an E or G `TABLE`, and `set_poly_coefficients` keeps at least one
+  coefficient.
+- **`set_model_param`** takes a file's path or `TRUE`/`FALSE` where the model has one; pass a path
+  with a blank in double quotes.
+- **`params.set`** writes a bare expression without blanks as given, and replaces the first
+  definition of a repeated parameter, the one Xyce uses.
+- **`directives.set`** upserts a `.STEP` by its swept quantity (`R1` and `R1:R` are one), at the
+  top level. A `.PREPROCESS` line is topology and cannot be added, replaced or removed.
