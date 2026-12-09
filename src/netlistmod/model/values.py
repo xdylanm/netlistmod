@@ -107,8 +107,7 @@ class FunctionDefinition:
     line ([xyce-ref] §2.1.10 p42; decision 0027 item 9).
 
     ``name`` and ``name_span`` are the name without its ``(``; ``args`` the argument names, which
-    are local to ``body``; ``span`` runs from the name to the end of the body. xyce only; internal
-    while the dialect is hidden (decision 0026).
+    are local to ``body``; ``span`` runs from the name to the end of the body. xyce only.
     """
 
     name: str

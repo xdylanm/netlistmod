@@ -1,4 +1,4 @@
-// xyce overlay on core.lark (decision 0026; X-M1, decision 0027). The dialect is hidden until X-M8.
+// xyce overlay on core.lark (decision 0026; X-M1, decision 0027; public since decision 0035).
 // It reads the structure of a netlist ([xyce-ug] §4.1.1 p40, §4.1.3.1 p42–43): the title line,
 // comment lines (`*`, or `;`, which may also end any line), blank lines, indented lines (a comment
 // to Xyce, decision X-D1), `+` continuation across those lines (§4.1.3.2 p43), the final `.END`;

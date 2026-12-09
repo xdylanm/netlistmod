@@ -20,6 +20,7 @@ class Dialect(StrEnum):
 
     NGSPICE = "ngspice"
     LTSPICE = "ltspice"
+    XYCE = "xyce"
 
     @property
     def display_name(self) -> str:
@@ -37,24 +38,9 @@ class Dialect(StrEnum):
         raise ValueError(f"Unknown dialect {name!r}; valid names are: {valid_names}")
 
 
-def _hidden_member(value: str, name: str) -> Dialect:
-    """A ``Dialect`` instance that is not a member: iteration, ``__members__``, ``Dialect(value)``,
-    ``Dialect[name]`` and ``from_name`` do not know it, and ``isinstance`` accepts it.
-
-    The xyce dialect stays hidden this way until its milestones are done (decision 0026). It
-    sets the attributes ``Enum`` gives a member, which are undocumented internals, so
-    ``tests/architecture/test_hidden_dialects.py`` checks it on every supported Python. It cannot
-    be pickled, since unpickling looks the value up.
-    """
-    member = str.__new__(Dialect, value)
-    # `_sort_order_` is the members' count, one past the last member's order. A public member
-    # added before X-M8 must keep the two distinct: define it in the class body, not later.
-    member.__dict__.update(_name_=name, _value_=value, _sort_order_=len(Dialect.__members__))
-    return member
-
-
-_XYCE: Final[Dialect] = _hidden_member("xyce", "XYCE")
-"""The xyce dialect while it is hidden (decision 0026). Never bound in a public ``__all__``."""
+_XYCE: Final[Dialect] = Dialect.XYCE
+"""The internal alias of ``Dialect.XYCE``, kept for the package's per-dialect tables (decision
+0035 item 1); new code writes ``Dialect.XYCE``."""
 
 _DISPLAY_NAMES: Final[dict[Dialect, str]] = {
     Dialect.NGSPICE: "ngspice",
@@ -72,8 +58,8 @@ def _unicode_fold(name: str) -> str:
 
 
 # ASCII lower case on ngspice, Unicode case folding after NFC normalisation on LTspice (decision
-# 0009). Xyce ignores case ([xyce-ug] §4.1.3 p41); ASCII lower case is provisional until its
-# names.md is written in X-M1.
+# 0009). Xyce ignores case ([xyce-ug] §4.1.3 p41), and compares by ASCII lower case
+# (docs/grammars/xyce/names.md N5).
 _FOLDS: Final[dict[Dialect, Callable[[str], str]]] = {
     Dialect.NGSPICE: _ascii_fold,
     Dialect.LTSPICE: _unicode_fold,
@@ -89,12 +75,12 @@ _GROUNDS: Final[dict[Dialect, frozenset[str]]] = {
 
 
 def fold_name(name: str, dialect: Dialect) -> str:
-    """``name`` in the form the dialect compares names in: ASCII lower case on ngspice, Unicode
-    case folding after NFC normalisation on LTspice (decision 0009)."""
+    """``name`` in the form the dialect compares names in: ASCII lower case on ngspice and
+    xyce, Unicode case folding after NFC normalisation on LTspice (decision 0009)."""
     return _FOLDS[dialect](name)
 
 
 def is_ground_name(name: str, dialect: Dialect) -> bool:
     """Whether a node name is the ground net: ``0`` or ``gnd`` in any case on ngspice and
-    LTspice, never ``00``."""
+    LTspice, only ``0`` on xyce, never ``00``."""
     return fold_name(name, dialect) in _GROUNDS[dialect]

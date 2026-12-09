@@ -236,17 +236,17 @@ class Scope:
     """The top level or one subcircuit definition, with its lines and symbol tables.
 
     The tables map a folded name to every definition in this scope, in source order:
-    ``params`` (defaults first, then ``.param`` assignments), ``models``, ``subckts`` and
-    ``elements`` (the components of this scope, not of nested definitions).
+    ``params`` (defaults first, then ``.param`` assignments), ``models``, ``subckts``,
+    ``functions`` (the user-defined functions: an xyce ``.FUNC`` line, or a function on a
+    ``.PARAM`` line; empty on ngspice and LTspice) and ``elements`` (the components of this
+    scope, not of nested definitions).
 
-    Two xyce attributes are internal until X-M8 names them (decision 0026; xm1-tasks 5.1 point
-    31): ``_functions``, the user-defined functions by folded name in source order (an xyce
-    ``.FUNC`` line, or a function on a ``.PARAM`` line; empty on the other dialects), and
-    ``_replace_ground``, whether ``GND``, ``GND!`` and ``GROUND`` are the ground net (an xyce
-    netlist with ``.PREPROCESS REPLACEGROUND TRUE`` anywhere in it; the same in every scope).
-    A third, ``_data``, holds the xyce ``.DATA`` tables by folded name in source order (X-M2;
-    only the top level has any, since a table in a body is refused). Other modules read the three
-    through this module's ``scope_functions``, ``scope_replaces_ground`` and ``scope_data``.
+    Two xyce attributes are internal (decision 0035 item 2): ``_replace_ground``, whether
+    ``GND``, ``GND!`` and ``GROUND`` are the ground net (an xyce netlist with ``.PREPROCESS
+    REPLACEGROUND TRUE`` anywhere in it; the same in every scope), and ``_data``, the xyce
+    ``.DATA`` tables by folded name in source order (X-M2; only the top level has any, since a
+    table in a body is refused). Other modules read the two through this module's
+    ``scope_replaces_ground`` and ``scope_data``.
     """
 
     __slots__ = (
@@ -380,6 +380,12 @@ class Scope:
         return self._subckts
 
     @property
+    def functions(self) -> Mapping[str, tuple[FunctionDefinition, ...]]:
+        """User-defined functions by folded name, in source order: xyce ``.FUNC`` lines and the
+        functions of ``.PARAM`` lines; empty on ngspice and LTspice (decision 0035 item 2)."""
+        return self._functions
+
+    @property
     def elements(self) -> Mapping[str, tuple[Component, ...]]:
         """The components of this scope (not of nested definitions) by folded designator."""
         return self._elements
@@ -456,17 +462,10 @@ def _frozen(table: dict[str, list[_T]]) -> Mapping[str, tuple[_T, ...]]:
     return MappingProxyType({key: tuple(values) for key, values in table.items()})
 
 
-# Read-only accessors for the xyce tables of a scope (X-M2.1 C4; X-M2 review R1 N6). The tables
-# stay private attributes of `Scope`, a public class, so that its public surface does not grow
-# while the dialect is hidden (decision 0026 item 4; xm1-tasks 5.1 point 31); the other modules
-# of the package read them through these functions, as they do `step_quantity`. X-M8 decides
-# whether they become properties of `Scope` (xyce-plan.md section 8.2).
-
-
-def scope_functions(scope: Scope) -> Mapping[str, tuple[FunctionDefinition, ...]]:
-    """The user-defined functions of ``scope`` by folded name, in source order: xyce ``.FUNC``
-    lines and the functions of ``.PARAM`` lines; empty on the other dialects."""
-    return scope._functions
+# Read-only accessors for the internal xyce tables of a scope (X-M2.1 C4; X-M2 review R1 N6).
+# The tables stay private attributes of `Scope`, a public class, since no user reading or editing
+# an xyce netlist needs them (decision 0035 item 2); the other modules of the package read them
+# through these functions, as they do `step_quantity`.
 
 
 def scope_data(scope: Scope) -> Mapping[str, tuple[DataTable, ...]]:
@@ -522,7 +521,7 @@ class Index:
         self.condition_nodes = frozenset(conditions)
         # The xyce M lines' model references that resolve to a set of bins, each with every bin
         # in order (scope chain, then source order); the reference targets the first (decision
-        # 0031 item 8). Read-only; X-M8 decides its name (xyce-plan.md section 8.2).
+        # 0031 item 8). Read-only and internal, as `Index` is (decision 0035 item 2).
         self.model_bins: Mapping[Reference, tuple[ModelStatement, ...]] = MappingProxyType(bins)
 
     def scope(self, path: ScopePath = ()) -> Scope:

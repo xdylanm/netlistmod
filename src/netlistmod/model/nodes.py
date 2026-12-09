@@ -92,8 +92,7 @@ class DataTable(OpaqueBlock):
     name; ``columns`` its column names in order; ``rows`` the number of rows (the values divided by
     the columns). ``body_text`` is the source slice of ``body_span``, which runs from the first
     column to the last value, across ``+``, comment and blank lines; ``end_span`` covers the
-    ``.ENDDATA`` keyword. The values are not typed. xyce only; internal while the dialect is hidden
-    (decision 0026).
+    ``.ENDDATA`` keyword. The values are not typed. xyce only.
     """
 
     keyword: str
@@ -277,9 +276,8 @@ class CurrentSource(_IndependentSource):
 class PortSource(_IndependentSource):
     """An xyce ``P`` line, a port ([xyce-ref] §2.3.11 p231; decision 0030 item 6): a V source in
     series with ``Z0`` outside ``.LIN``. Its ``dc``, ``ac`` and ``stimulus`` are V's; ``port=``
-    and ``Z0=`` are in ``params``, as written. xyce only; internal while the dialect is hidden
-    (decision 0026). It is not a :class:`VoltageSource`, so an F or H that names it does not
-    name a voltage source.
+    and ``Z0=`` are in ``params``, as written. xyce only. It is not a :class:`VoltageSource`, so
+    an F or H that names it does not name a voltage source.
     """
 
 
@@ -842,7 +840,7 @@ class ParamStatement(_DotCommand):
 class GlobalParamStatement(ParamStatement):
     """An xyce ``.GLOBAL_PARAM`` line ([xyce-ref] §2.1.12 p45): a top-level ``.PARAM`` of its own
     keyword, without functions. A ``.PARAM`` of the same name wins over it (``scoping.md``). xyce
-    only; internal while the dialect is hidden (decision 0026).
+    only.
 
     It subclasses :class:`ParamStatement` so that every reader of parameters (the scope tables,
     the formula scan, ``params.set``) takes it as one without a branch of its own; the places
@@ -853,8 +851,7 @@ class GlobalParamStatement(ParamStatement):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class FuncStatement(_DotCommand):
-    """An xyce ``.FUNC`` line ([xyce-ref] §2.1.10 p42): one user-defined function. xyce only;
-    internal while the dialect is hidden (decision 0026)."""
+    """An xyce ``.FUNC`` line ([xyce-ref] §2.1.10 p42): one user-defined function. xyce only."""
 
     function: FunctionDefinition
 
@@ -1129,7 +1126,7 @@ class PrintDirective(Directive):
     ``print_type_span`` covers it. The rest of the statement, its options and output variables, is
     ``body_text``, the source slice of ``body_span``, which runs from the first to the last field
     (comments on earlier lines of a continued statement are inside it; those are also listed in
-    ``trailing_comments``). xyce only; internal while the dialect is hidden (decision 0026).
+    ``trailing_comments``). xyce only.
     """
 
     print_type: str
@@ -1192,7 +1189,7 @@ class IndentedLine:
     Xyce reads such a line as a comment and ignores it ([xyce-ug] §4.1.3.1 p43), so the library
     reads it the same way, as a node of its own kind (decision 0027 item 1), and reports it with
     ``INDENTED_LINE_IGNORED``. ``text`` is the line as written, its leading blanks included and
-    its line end left out. xyce only; internal while the dialect is hidden (decision 0026).
+    its line end left out. xyce only.
     """
 
     text: str
@@ -1206,7 +1203,7 @@ class PreprocessDirective(_DotCommand):
     ``option`` and ``value`` are the two words as written; ``enabled`` is ``True`` for ``TRUE``.
     When it is, ``GND``, ``GND!`` and ``GROUND`` in any case are the ground net across the whole
     netlist, wherever the line stands (decision 0027 item 3). It changes net identity, so it is
-    topology (P4), not a :class:`Directive`. xyce only; internal while the dialect is hidden.
+    topology (P4), not a :class:`Directive`. xyce only.
     """
 
     option: Identifier

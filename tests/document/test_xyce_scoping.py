@@ -3,9 +3,10 @@
 
 from __future__ import annotations
 
-from netlistmod import DiagnosticCode, Netlist
+import pytest
+
+from netlistmod import DiagnosticCode, Dialect, Netlist
 from netlistmod.dialects import _XYCE
-from netlistmod.document.index import scope_functions
 from netlistmod.model.values import FunctionDefinition
 
 
@@ -107,7 +108,7 @@ def test_function_calls_are_function_references() -> None:
     (f, g) = (netlist.references[1].target, netlist.references[2].target)
     assert isinstance(f, FunctionDefinition) and f.name == "f"
     assert isinstance(g, FunctionDefinition) and g.name == "g"
-    assert list(scope_functions(netlist.scope())) == ["f", "g"]
+    assert list(netlist.scope().functions) == ["f", "g"]
 
 
 def test_a_function_argument_shadows_a_parameter_in_its_body() -> None:
@@ -142,3 +143,38 @@ def test_a_bare_value_is_scanned_from_its_start() -> None:
 def test_numbers_are_not_value_checked() -> None:
     # RKM_SOLVER_MISMATCH and DIALECT_GATED_SYNTAX are ngspice's.
     assert _netlist(".param a=1k b=2j c=1meg\n").diagnostics == ()
+
+
+def test_scope_functions_holds_each_scopes_functions_in_source_order() -> None:
+    # Decision 0035 item 2: `.FUNC` lines and the functions of `.PARAM` lines, by folded name.
+    netlist = _netlist(
+        ".func F(x) {x}\n.param a=1 g(y)={y}\n.func f(z) {z+1}\n"
+        "X1 n 0 s\n.subckt s p q\n.func h(u) {u}\nR1 p q {h(1)}\n.ends\n"
+    )
+    top = netlist.scope()
+    assert list(top.functions) == ["f", "g"]
+    first, second = top.functions["f"]
+    assert isinstance(first, FunctionDefinition) and first.name == "F"
+    assert isinstance(second, FunctionDefinition) and second.name == "f"
+    assert [function.name for function in top.functions["g"]] == ["g"]
+    # A body's functions are its own; the top level's are not repeated in it.
+    assert list(netlist.scope(("s",)).functions) == ["h"]
+
+
+def test_scope_functions_is_read_only() -> None:
+    scope = _netlist(".func f(x) {x}\n").scope()
+    functions = scope.functions
+    with pytest.raises(TypeError):
+        functions["g"] = ()  # type: ignore[index]
+    with pytest.raises(AttributeError):
+        scope.functions = {}  # type: ignore[misc]
+    assert isinstance(functions["f"], tuple)
+    assert list(scope.functions) == ["f"]
+
+
+@pytest.mark.parametrize("dialect", [Dialect.NGSPICE, Dialect.LTSPICE])
+def test_scope_functions_is_empty_on_ngspice_and_ltspice(dialect: Dialect) -> None:
+    netlist = Netlist.from_text(
+        "t\n.param a=1\nX1 n 0 s\n.subckt s p q\nR1 p q 1\n.ends\n.end\n", dialect=dialect
+    )
+    assert all(scope.functions == {} for scope in (netlist.scope(), netlist.scope(("s",))))

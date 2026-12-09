@@ -861,7 +861,7 @@ def test_stale_citation_check_accepts_reference_form(tmp_path: Path) -> None:
 
 
 def test_xyce_specs_reference_tests_and_grammar_rules() -> None:
-    # The hidden xyce dialect (decision 0026); X-M0 reads only the structure of a netlist.
+    # The xyce dialect (decisions 0026 and 0035).
     check_spec_coverage(
         ROOT,
         XYCE_SPEC_DIRECTORY,

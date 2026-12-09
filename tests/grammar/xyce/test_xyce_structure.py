@@ -356,16 +356,19 @@ def test_indented_comments_is_empty_without_an_indented_line_inside_a_statement(
 
 
 def test_indented_comments_keeps_equality_pickling_and_copying() -> None:
-    # The field compares, copies and pickles as `items` and `dialect` do. The hidden xyce member
-    # does not pickle until decision 0035 item 1, so pickling is checked on ngspice with the field.
+    # The field compares, copies and pickles as `items` and `dialect` do; the xyce member pickles
+    # by value (decision 0035 item 1).
     result = _parse("t\n.global a\n  one\n+ b\n.END\n")
     assert result != ParseResult(result.items, _XYCE)
     assert result == ParseResult(result.items, _XYCE, result.indented_comments)
     assert copy.copy(result) == result
     assert copy.deepcopy(result) == result
+    restored = pickle.loads(pickle.dumps(result))
+    assert restored == result
+    assert restored.dialect is Dialect.XYCE
+    assert restored.indented_comments == result.indented_comments
     carried = ParseResult(result.items, Dialect.NGSPICE, result.indented_comments)
     assert pickle.loads(pickle.dumps(carried)) == carried
-    assert pickle.loads(pickle.dumps(carried)).indented_comments == result.indented_comments
 
 
 @pytest.mark.parametrize("line", ["$ comment", "// comment", "+ continued"])

@@ -259,8 +259,7 @@ def test_every_package_grammar_builds_in_strict_mode() -> None:
 
 def test_parser_registry_accounts_for_each_dialect() -> None:
     assert registered_dialects().isdisjoint(pending_dialects())
-    # The hidden xyce dialect has a grammar but is not a member until X-M8 (decision 0026).
-    assert registered_dialects() | pending_dialects() == frozenset(Dialect) | {_XYCE}
+    assert registered_dialects() | pending_dialects() == frozenset(Dialect)
 
 
 def test_strict_mode_rejects_a_deliberate_terminal_collision() -> None:

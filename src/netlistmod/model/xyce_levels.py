@@ -5,7 +5,7 @@ element class name (``BipolarTransistor``, ``Mosfet``, ``Jfet``, ``Mesfet``), th
 to the range of node counts Xyce takes, the range when the line sets ``TNODEOUT=``, and what
 Xyce does with more nodes than that. A model without LEVEL is ``default_level``. The document
 layer's ``NODE_COUNT_MISMATCH`` reads it; the grammar counts nodes by letter only. Internal to
-the package until X-M8 (xyce-plan.md section 8.2).
+the package (decision 0035 item 2).
 """
 
 from __future__ import annotations

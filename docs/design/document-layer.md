@@ -245,8 +245,8 @@ decision 0027 items 1 and 3):
   `PARAM_USED_BEFORE_DEFINITION`; a `.GLOBAL_PARAM` is a top-level parameter listed after the
   `.PARAM` assignments, so a `.PARAM` of the same name wins; a body `.PARAM` that repeats a
   `PARAMS:` name is reported as shadowed; reserved words are never references.
-- **Functions:** the scope's internal table `Scope._functions` (named at X-M8; xm1-tasks 5.1
-  point 31; read through `index.scope_functions`) holds `.FUNC` lines and `.PARAM` function assignments, looked up like models; a call that is not a built-in (`builtin_functions`, from
+- **Functions:** the scope's table `Scope.functions` (public at X-M8, decision 0035 item 2;
+  empty on ngspice and LTspice) holds `.FUNC` lines and `.PARAM` function assignments, looked up like models; a call that is not a built-in (`builtin_functions`, from
   `formula-reserved.json`) is a `function` reference, and a function's arguments are not
   parameter references in its body. A repeated function is a `DUPLICATE_DEFINITION` warning
   (Xyce stops). An unresolved function is an `UNRESOLVED_PARAM` (message "function `f` is not

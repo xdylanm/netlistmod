@@ -178,6 +178,7 @@ While the dialect is hidden, it is reached as `netlistmod.dialects._XYCE`. The e
    ```python
    from netlistmod import Netlist
    from netlistmod.dialects import _XYCE
+
    n = Netlist.load("my_deck.cir", dialect=_XYCE)
    print(n.diagnostics)
    print(n.elements(), n.nets())
