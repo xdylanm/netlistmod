@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 — 2026-12-08
 
 The xyce dialect: X-M0 to X-M8 ([xyce-plan.md](docs/design/xyce-plan.md), [decision 0026](docs/decisions/0026-the-xyce-dialect.md) to [decision 0035](docs/decisions/0035-xyce-public-dialect.md)). Every change to the public API is a minor addition or best-effort under [decision 0024](docs/decisions/0024-the-1-0-public-api.md) items 2 and 11. ngspice and LTspice read every netlist as in 1.0.0: their grammars are unchanged, and the signature snapshot and the compatibility test pass with their 1.0.0 entries.
 

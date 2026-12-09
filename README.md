@@ -68,7 +68,7 @@ Import everything from `netlistmod` (`netlistmod.__all__` is the public API); it
 
 ## Status
 
-The library is feature complete for v1: every device letter of ngspice and LTspice is supported, and both dialects are validated on their solvers. The xyce dialect, added since, supports every Xyce letter but the excluded Y types and is validated on XyceNF 7.10.0. The current release is `1.0.0`, and from it the project follows SemVer. The public API is the names in `netlistmod.__all__`; what SemVer covers and how a name is deprecated are in [compatibility and versioning](https://github.com/xdylanm/netlistmod/blob/main/docs/architecture.md#18-compatibility-and-versioning).
+The library is feature complete for v1: every device letter of ngspice and LTspice is supported, and both dialects are validated on their solvers. The xyce dialect, added since, supports every Xyce letter but the excluded Y types and is validated on XyceNF 7.10.0. The current release is `1.1.0`; from `1.0.0` the project follows SemVer. The public API is the names in `netlistmod.__all__`; what SemVer covers and how a name is deprecated are in [compatibility and versioning](https://github.com/xdylanm/netlistmod/blob/main/docs/architecture.md#18-compatibility-and-versioning).
 
 Supported platforms are Linux and Windows, with Python 3.13 or newer. LTspice and Xyce validation runs on Windows. macOS is not tested.
 
