@@ -185,6 +185,7 @@ def test_names_address_elements_by_the_dialect_fold() -> None:
         ("R1 a 0 1k\n.model rm R", lambda n: n.set_model("R1", "rm"), "LTspice has no R, C or L"),
         ("C1 a 0 1u", lambda n: n.set_model("C1", "nowhere"), "LTspice has no R, C or L"),
         ("L1 a 0 1m\n.model d D", lambda n: n.set_model("L1", "d"), "LTspice has no R, C or L"),
+        ("C1 a 0 Q=1n*x", lambda n: n.set_model("C1", "nowhere"), "LTspice has no R, C or L"),
         ("R1 a 0 1k", lambda n: n.remove_value("R1"), "LTspice has no R, C or L"),
         ("D1 a 0 dm\n.model dm D", lambda n: n.remove_value("D1"), "only R, C and L"),
         ("X1 a s", lambda n: n.set_param("X1", "r", "1"), "set_instance_param"),

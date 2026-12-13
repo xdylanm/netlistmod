@@ -79,6 +79,26 @@ def test_set_expression_refuses_lines_without_one(designator: str, message: str)
         _netlist().set_expression(designator, "1")
 
 
+@pytest.mark.ngspice_only
+@pytest.mark.parametrize(
+    ("line", "model"),
+    [
+        ("C1 a 0 q='1n*v(a)'", "cmod"),
+        ("C1 a 0 q={1p*V(a)}", "cmod"),
+        ("C1 a 0 q={1p*V(a)} m=2", "cmod"),
+        ("C1 a 0 q={1p*V(a)}", "nowhere"),
+    ],
+)
+def test_set_model_on_the_charge_form_is_refused(line: str, model: str) -> None:
+    # Issue #28: ngspice 47 runs the charge form as a behavioural source and ignores a model
+    # written before or after `q=` (test_ngspice_behavioral_probes.py); no model is inserted.
+    netlist = Netlist.from_text(
+        f"t\nV1 a 0 1\n{line}\n.model cmod C\n.end\n", dialect=Dialect.NGSPICE
+    )
+    with pytest.raises(EditError, match=r"writes its charge as `q=`.*takes no model"):
+        netlist.set_model("C1", model)
+
+
 def test_set_value_on_an_expression_form_points_to_set_expression() -> None:
     with pytest.raises(EditError, match="is written as an expression .*use set_expression"):
         _netlist().set_value("E1", "3")
