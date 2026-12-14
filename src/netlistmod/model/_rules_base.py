@@ -74,11 +74,6 @@ class _Rules:
                 'here"); the formula takes `s` and the parameters only',
             )
 
-    def _comma_before(self, offset: int) -> int | None:
-        """The comma that separates the field at ``offset`` from the one before it, if any."""
-        before = self._source.text[:offset].rstrip(" \t")
-        return len(before) - 1 if before.endswith(",") else None
-
     def _comma_after(self, offset: int, comments: tuple[Span, ...]) -> int | None:
         """The comma that separates the field ending at ``offset`` from the next one, if any: past
         blanks, continuations and the line's ``comments``."""

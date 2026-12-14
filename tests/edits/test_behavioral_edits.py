@@ -56,12 +56,13 @@ def test_set_expression_on_ngspice(designator: str, line: str) -> None:
     [
         ("B1 o 0 i={2*v(a)}, tc1=0", "B1 o 0 i={3*v(a)}, tc1=0"),
         ("B1 o 0 i='2*v(a)' ,tc1=0", "B1 o 0 i='3*v(a)' ,tc1=0"),
+        ("B1 o 0 i={2*v(a)},\n+ tc1=0", "B1 o 0 i={3*v(a)},\n+ tc1=0"),
         ("B1 o 0 i=max(v(a), 2) , tc1=0", "B1 o 0 i=3*v(a) , tc1=0"),
     ],
 )
 def test_set_expression_keeps_the_comma_after_it(line: str, expected: str) -> None:
     netlist = Netlist.from_text(f"t\n{line}\n.end\n", dialect=Dialect.NGSPICE)
-    assert _line(netlist.set_expression("B1", "3*v(a)"), "B1") == expected
+    assert netlist.set_expression("B1", "3*v(a)").text == f"t\n{expected}\n.end\n"
 
 
 @pytest.mark.ltspice_only

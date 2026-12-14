@@ -48,8 +48,8 @@ What the parser accepts (details and citations are in
 - **Fields** are separated by blanks, a single comma, or a `+` continuation line. On an ngspice
   line with a model or subcircuit name, write blanks, not commas, up to that name and right after
   it: ngspice does not find it in `D1 a 0,dm`, so a comma there is a `ParseError`, on every letter.
-  The same holds before each parameter of an X, beside the `off` of a Q, and before `vol=` and
-  `cur=`. Blanks may surround `=`. Every line of a continued element may end in a `;`, `$` or `//` comment.
+  The same holds before each parameter of an X, beside the `off` of a Q, and right before `vol=`
+  and `cur=` (a comma and a blank load there). Blanks may surround `=`. Every line of a continued element may end in a `;`, `$` or `//` comment.
 - **Values** are numbers with optional scale factors and trailing letters (`10k`, `1kOhm`,
   `1µ`), formulas (`{expr}` or `'expr'`), or, with `rkm=True` and for R and C only, RKM values.
   A bare expression such as `1.1*Rx` is rejected on ngspice; LTspice's values are

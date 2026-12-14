@@ -22,7 +22,7 @@ _CIRCUIT = (
     ".model jn njf(vto=-2 beta=1m)\n.model zn nmf(vto=-2 beta=1m)\n"
     ".model sw1 sw(vt=0.5 ron=100)\n.model cs1 csw(it=1u ron=100)\n"
     ".model lt1 ltra(r=100 l=5e-7 g=0 c=2e-10 len=1)\n.model ur1 urc(rperl=100 cperl=1p)\n"
-    ".model ga1 gain(gain=3)\n.model rm r(tc1=0.01)\n"
+    ".model ga1 gain(gain=3)\n.model rm r(tc1=0.01)\n.model cm c(tc1=0.01)\n"
     "{osdi}.subckt sub1 p q rr=2k\nRs p q {{rr}}\n.ends\n.op\n.end\n"
 )
 _OSDI = ".control\npre_osdi r2_cmc.osdi\n.endc\n.model om1 r2_cmc(rsh=200)\n"
@@ -60,6 +60,8 @@ def _voltages(solver: Solver, folder: Path, text: str) -> list[float]:
         ("U1 a b 0 ur1 l=2", ["U1 a,b 0 ur1 l=2", "U1 a b 0 ur1, l=2"]),
         ("A1 a b ga1", ["A1 a b,ga1", "A1 a b ,ga1"]),
         ("X1 a b sub1 rr=3k m=2", ["X1 a b,sub1", "X1 a b sub1, rr=3k", "X1 a b sub1 rr=3k, m=2"]),
+        ("X1 a b sub1 rr=3k\n+ m=2", ["X1 a b sub1 rr=3k,\n+ m=2"]),
+        ("C1 a 0 cm 1n", ["C1 a 0 cm, 1n"]),
         ("E1 b 0 vol={2*v(a)}", ["E1 b 0,vol={2*v(a)}", "E1 b 0 ,vol={2*v(a)}"]),
         ("G1 b 0 cur={1m*v(a)}", ["G1 b 0,cur={1m*v(a)}", "G1 b 0 ,cur={1m*v(a)}"]),
         ("N1 a b om1 w=1u l=20u", ["N1 a b,om1 w=1u l=20u", "N1 a b om1, w=1u l=20u"]),
@@ -111,6 +113,8 @@ def test_a_comma_that_ngspice_misreads_without_a_word_is_refused(
     [
         ("Q1 d a 0 qn area=2", "Q1 d,a,0 qn area=2"),
         ("D1 a 0 dm m=2", "D1 a, 0 dm ,m=2"),
+        ("Q1 d a 0 qn area=2 off", "Q1 d a 0 qn area=2,\n+ off"),
+        ("X1 a b sub1 rr=3k m=2", "X1 a b sub1 rr=3k ,\n+ m=2"),
         ("X1 a b sub1 rr=3k", "X1 a,b sub1 rr=3k"),
         ("R1 a b rm 1k", "R1 a, b, rm 1k"),
         ("R1 a b 1k rm", "R1 a, b, 1k, rm"),
@@ -136,7 +140,10 @@ def test_one_rule_refuses_some_lines_that_run(
         ("R1 a b rm 1k temp=50", "R1 a b rm 1k,temp=50"),
         ("R1 a b 1k m=2", "R1 a,b, 1k ,m=2"),
         ("E1 b 0 vol={2*v(a)}", "E1 b,0, vol={2*v(a)}"),
+        ("E1 b 0 vol={2*v(a)}", "E1 b 0,\n+ vol={2*v(a)}"),
+        ("G1 b 0 cur={1m*v(a)} m=2", "G1 b 0,\n+ cur={1m*v(a)}, m=2"),
         ("E1 b 0 a 0 3", "E1,b,0,a,0,3"),
+        ("B1 b 0 i={1m*v(a)} tc1=0.01", "B1 b 0 i={1m*v(a)},\n+ tc1=0.01"),
         ("F1 b 0 V1 3 m=2", "F1 b,0,V1,3,m=2"),
         ("B1 b 0 i={1m*v(a)} tc1=0.01 temp=50", "B1 b 0 i={1m*v(a)}, tc1=0.01 ,temp=50"),
         ("B1 b 0 i=1m*v(a) tc1=0.01 temp=50", "B1 b 0 i=1m*v(a) , tc1=0.01,temp=50"),

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Any, NoReturn
 
 from lark import Token
@@ -362,7 +363,7 @@ class ElementsRules(_Rules):
         model = ModelReference(str(last), _span(last))
         self._refuse_commas_to_the_name(element, model.span, "the model")
         if kind is BipolarTransistor and self._dialect is Dialect.NGSPICE:
-            self._refuse_commas_beside_a_flag(element)
+            self._refuse_commas_beside_a_flag(element, model)
         return _Item(
             element.end,
             lambda span: kind(
@@ -373,13 +374,15 @@ class ElementsRules(_Rules):
             ),
         )
 
-    def _refuse_commas_beside_a_flag(self, element: _Element) -> None:
+    def _refuse_commas_beside_a_flag(self, element: _Element, model: ModelReference) -> None:
         """Refuse a comma on either side of the ``off`` of an ngspice Q: ngspice 47 then loses the
         model (decision 0037 item 2). D, M, J and Z run it."""
-        for flag in element.all(Flag):
-            comma = self._comma_before(flag.span.start)
-            if comma is None:
-                comma = self._comma_after(flag.span.end, element.comments)
+        after_model = [node for node in element.fields if isinstance(node, Flag | ParamAssignment)]
+        for before, field in pairwise((model, *after_model)):
+            flag = field if isinstance(field, Flag) else before
+            if not isinstance(flag, Flag):
+                continue
+            comma = self._comma_after(before.span.end, element.comments)
             if comma is not None:
                 raise self._error_at(
                     comma,
@@ -463,6 +466,17 @@ class ElementsRules(_Rules):
         rest = element.all(_XRest)[0]
         nodes = (*element.all(Node), *rest.nodes)
         self._refuse_commas_to_the_name(element, rest.subckt.span, "the subcircuit")
+        if self._dialect is Dialect.NGSPICE:
+            end = rest.subckt.span.end
+            for param in rest.params:
+                comma = self._comma_after(end, element.comments)
+                end = param.span.end
+                if comma is not None:
+                    raise self._error_at(
+                        comma,
+                        f"a comma before `{param.name}=` on an X line: ngspice stops on it, or "
+                        "ignores the parameter without a word; write a blank instead",
+                    )
         return _Item(
             element.end,
             lambda span: SubcktInstance(
@@ -494,15 +508,6 @@ class ElementsRules(_Rules):
                 f"`{name}` is in the subcircuit's place (the last name before the parameters), "
                 "and a subcircuit name cannot hold `:`",
             )
-        if self._dialect is Dialect.NGSPICE:
-            for param in element.all(ParamAssignment):
-                comma = self._comma_before(param.name_span.start)
-                if comma is not None:
-                    raise self._error_at(
-                        comma,
-                        f"a comma before `{param.name}=` on an X line: ngspice stops on it, or "
-                        "ignores the parameter without a word; write a blank instead",
-                    )
         subckt = SubcktReference(str(name), _span(name))
         return _XRest((), subckt, element.all(ParamAssignment), element.comments, element.end)
 

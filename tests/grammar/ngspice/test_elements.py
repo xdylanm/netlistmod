@@ -291,7 +291,7 @@ def test_the_model_may_stand_before_the_value(
         ("C1 a,b 1n mod", 5, "^a comma before the model `mod`"),
         ("C1 a b 1n 2n", 11, "`2n` is in the model's place"),
         ("C1 a b c=1n mod", 16, ""),
-        ("C1 a b mod, 1n", 15, ""),
+        ("C1 a b mod, 1n", 11, "^a comma right after the model `mod`"),
         ("C1 a b mod m=2 1n", 18, ""),
         ("C1 a b mod 1n mod2", 19, ""),
         ("R1 a b mod 1k mod2", 19, ""),
@@ -322,16 +322,20 @@ NAMED_LINES = {
     "X": "X1|a|b|mod|rr=2|m=3",
     "A": "A1|[a b]|c|mod",
     "N": "N1|a|b|mod|w=1u",
-    "R": "R1|a|b|mod|m=2",
+    "R": "R1|a|b|mod|1k",
+    "R, no value": "R1|a|b|mod|m=2",
     "R, the value first": "R1|a|b|1k|mod|m=2",
-    "C": "C1|a|b|mod|m=2",
-    "L": "L1|a|b|mod|m=2",
+    "C": "C1|a|b|mod|1n",
+    "C, a formula": "C1|a|b|mod|{c0}",
+    "L": "L1|a|b|mod|1u",
     ".model": ".model|mod|d",
     ".subckt": ".subckt|mod|a",
 }
 
 
-@pytest.mark.parametrize("separator", [",", ", ", " ,", " , ", " ; x, y\n+ ,"])
+@pytest.mark.parametrize(
+    "separator", [",", ", ", " ,", " , ", " ; x, y\n+ ,", ",\n+ ", " ,\n+\n+ "]
+)
 @pytest.mark.parametrize("line", NAMED_LINES.values(), ids=NAMED_LINES)
 def test_a_comma_on_the_way_to_the_model_is_refused(line: str, separator: str) -> None:
     # Decision 0037 items 1 and 4: ngspice 47 splits the line at blanks to find the name.
@@ -345,7 +349,8 @@ def test_a_comma_on_the_way_to_the_model_is_refused(line: str, separator: str) -
             parse(SourceText(text), Dialect.NGSPICE)
         comma = before.rindex(",")
         column = comma - (before.rfind("\n", 0, comma) + 1) + 1
-        assert (caught.value.line, caught.value.column) == (2 + before.count("\n"), column)
+        line_number = 2 + before[:comma].count("\n")
+        assert (caught.value.line, caught.value.column) == (line_number, column)
         assert "write a blank instead" in caught.value.reason
 
 
@@ -368,6 +373,8 @@ def test_every_class_with_a_model_is_in_the_comma_cases() -> None:
         ("N1 a b mod w=1u, l=1u", ["w", "l"]),
         ("Q1 c b e mod off area=2, ic=0.2, 1,temp=5", ["area", "ic", "temp"]),
         ("C1 a b mod 1n , m=2", ["m"]),
+        ("X1 a b mod rr=2 ; x,\n+ m=3", ["rr", "m"]),
+        ("Q1 c b e mod area=2 ; x,\n+ off", ["area"]),
         ("R1 a,b , 1k,m=2", ["m"]),
         ("C1 a b ; x, y\n+ mod 1n", []),
         ("D1 a b mod ; x, y\n+ m=2", ["m"]),
@@ -388,6 +395,12 @@ def test_the_other_commas_load(line: str, params: list[str]) -> None:
         ("Q1 c b e mod area=2 off,temp=5", 24, "beside `off` on a Q line"),
         ("X1 a b mod rr=2, m=3", 16, "before `m=` on an X line"),
         ("X1 a b mod rr=2 ,m=3", 17, "before `m=` on an X line"),
+        ("X1 a b mod rr=2,\n+ m=3", 16, "before `m=` on an X line"),
+        ("X1 a b mod rr=2,\n+\n+ m=3", 16, "before `m=` on an X line"),
+        ("X1 a b mod rr=2 m=3,\n+ n=4", 20, "before `n=` on an X line"),
+        ("X1 a,b mod rr=2,m=3", 5, "before the subcircuit `mod`"),
+        ("Q1 c b e mod area=2,\n+ off", 20, "beside `off` on a Q line"),
+        ("Q1 c b e mod off,\n+ area=2", 17, "beside `off` on a Q line"),
         ("E1 a b,vol={v(c)}", 7, "right before `vol=`"),
         ("G1 a b ,cur={v(c)}", 7, "right before `cur=`"),
     ],
@@ -402,8 +415,10 @@ def test_a_comma_that_ngspice_misreads_is_refused(line: str, column: int, reason
 def test_a_comma_before_the_first_parameter_of_a_subckt_is_refused() -> None:
     # Decision 0037 item 4. ngspice runs the commas between ports and between later parameters.
     parse(SourceText("t\n.subckt s a,b r=1, q=2\n.ends\n.end\n"), Dialect.NGSPICE)
-    with pytest.raises(ParseError, match="before `r=`, the first parameter"):
-        parse(SourceText("t\n.subckt s a b,r=1\n.ends\n.end\n"), Dialect.NGSPICE)
+    for gap in (",", ",\n+ "):
+        with pytest.raises(ParseError, match="before `r=`, the first parameter") as caught:
+            parse(SourceText(f"t\n.subckt s a b{gap}r=1\n.ends\n.end\n"), Dialect.NGSPICE)
+        assert (caught.value.line, caught.value.column) == (2, 14)
 
 
 @pytest.mark.parametrize(

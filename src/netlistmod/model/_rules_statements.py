@@ -481,8 +481,9 @@ class StatementsRules(ElementsRules):
         self._refuse_commas_to_the_name(
             element, _span(element.all(Token)[0]), "the subcircuit name"
         )
-        params = element.all(ParamAssignment)
-        comma = self._comma_before(params[0].name_span.start) if params else None
+        ports, params = element.all(Node), element.all(ParamAssignment)
+        before = ports[-1].span if ports else _span(element.all(Token)[0])
+        comma = self._comma_after(before.end, element.comments) if params else None
         if comma is not None and self._dialect is Dialect.NGSPICE:
             raise self._error_at(
                 comma,

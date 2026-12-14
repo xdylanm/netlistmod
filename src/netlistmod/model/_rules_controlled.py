@@ -273,7 +273,8 @@ class ControlledRules(ElementsRules):
         gap = children[0]
         if isinstance(gap, Token) and gap.type == "CSEP" and gap.endswith(","):
             keyword = _field_token(children)
-            if keyword.lower() in ("vol", "cur"):
+            # A `+` line after the comma separates them, and ngspice runs it.
+            if keyword.lower() in ("vol", "cur") and keyword.start_pos == gap.end_pos:
                 raise self._parse_error(
                     gap,
                     f"a comma right before `{keyword}=`: ngspice stops on it; write a blank "
