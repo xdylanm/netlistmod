@@ -61,7 +61,8 @@ class _Operations(Generic[_R]):
         :meth:`set_param`); O and ngspice A (use :meth:`set_model_param`). Also an
         ``EditError``: a source without a DC value (use :meth:`set_dc`), and an E, F, G or H
         line written without a gain, whose message names :meth:`set_expression`,
-        :meth:`set_poly_coefficients` or :meth:`set_table`.
+        :meth:`set_poly_coefficients` or :meth:`set_table`. A C line written with its charge
+        (``q=``, ``Q=``) takes no value either: use :meth:`set_expression`.
 
         On xyce an R, C or L line with only a model takes the value after the model
         (``R1 a b rmod`` → ``R1 a b rmod 2k``); a P (port) line is a source, whose DC value is
@@ -115,7 +116,9 @@ class _Operations(Generic[_R]):
         otherwise ``EditError`` (use :meth:`set_value`). E, H, S and W, and on LTspice F and G,
         take no parameter, nor does an O line (its values are in its LTRA model). On LTspice,
         ``Laplace`` on an E or G line is its form, not a parameter: ``EditError`` (use
-        :meth:`set_expression` for its transfer function). A repeated parameter is an
+        :meth:`set_expression` for its transfer function). Nor is ``q`` on a C line, which is its
+        charge form: :meth:`set_expression` changes the charge of a line written ``q=``, and no
+        operation adds one to a line with a value or a model. A repeated parameter is an
         ``EditError``; an X line takes :meth:`set_instance_param`.
 
         On xyce a missing area of Q, J or Z is added as ``area=v`` at the end (a written
@@ -151,7 +154,8 @@ class _Operations(Generic[_R]):
         ``NIGBT`` or ``PIGBT``, S → ``SW``, W → ``CSW``, O → ``LTRA``, U → ``URC``, Y → ``TXL``,
         P → ``CPL``), otherwise ``EditError``. An unresolved model is accepted only with
         ``allow_external=True`` when an ``.include``, ``.lib`` or opaque ``.if`` or ``.lib`` block
-        is in a searched scope (decision 0007 item 3). A value written ``r=1k`` takes no model.
+        is in a searched scope (decision 0007 item 3). On ngspice a value written
+        ``r=1k`` takes no model, nor does a C written with its charge (``q=``).
         ngspice uses a given value over the model's geometry; see :meth:`remove_value`. LTspice
         has no R, C or L model, so there an R, C or L line is an ``EditError``.
 

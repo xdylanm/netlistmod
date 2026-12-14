@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from netlistmod.dialects import Dialect
 from netlistmod.document import ScopePath
 from netlistmod.document.document import Netlist
 from netlistmod.document.index import model_binning, model_set
@@ -104,7 +105,8 @@ def set_value(
     """Replace the value of an R, C or L line, or add one after the nodes (on xyce after the
     model, which comes first; decision 0027 item 5); replace a source's DC value (never adding
     one or a ``DC`` keyword); or replace the gain of an E, F, G or H line (decision 0015 item
-    10).
+    10). A C written with its charge (``q=``) takes no value: use ``set_expression`` (ngspice:
+    issue #45).
 
     On xyce T, O and the five Y devices have no value slot (decision 0033 item 13): YLIN, like
     O, keeps its values in its model (use ``set_model_param``); T, YTRANSLINE, YDELAY, YACC and
@@ -120,6 +122,14 @@ def set_value(
                 f"`{designator}` is written with a charge `Q=`, which takes no capacitance "
                 "beside it (Xyce silently uses one of them); use set_expression to change the "
                 "charge"
+            )
+        charged = isinstance(element, Capacitor) and element.charge is not None
+        if charged and netlist.dialect is Dialect.NGSPICE:
+            # Issue #45; NG-CAP-001. LTspice's charge form is refused by the reparse.
+            raise EditError(
+                f"`{designator}` writes its charge as `q=`, a form that takes no capacitance: "
+                "ngspice silently ignores a plain value beside it, and runs one in braces or "
+                "quotes as the charge itself; use set_expression to change the charge"
             )
         point = element.nodes[-1].span.end
         if model_first and element.model is not None:
@@ -193,7 +203,8 @@ def set_param(
     ``area`` goes in the positional slot where the dialect writes one (decision 0014 item 5),
     unless the line already writes ``area=``; an xyce Q, J or Z without an area gets ``area=v``
     at the end of the line, and an xyce M, which has no area, refuses it (decision 0031 item
-    9).
+    9). ``q`` on an ngspice or xyce C is its charge form, not a parameter (issue #45; decision
+    0027 item 5): ``set_expression`` changes a charge the line writes.
 
     On xyce the dependent sources take closed lists by form (decision 0032 item 2): ``M=`` on
     a linear G and a G with ``VALUE=`` or ``CUR=``, ``RCCONST=`` and ``SMOOTHBSRC=`` on an E with
@@ -313,6 +324,24 @@ def set_param(
         and folded == found_fold("q")
     ):
         raise _charge_is_not_a_param(element, name)
+    if (
+        isinstance(element, Capacitor)
+        and netlist.dialect is Dialect.NGSPICE
+        and folded == found_fold("q")
+    ):
+        if element.charge is not None:
+            raise EditError(
+                f"`{name}` names the charge of `{designator}` (`q=…`), not a parameter, and "
+                "ngspice silently ignores a second `q=`; use set_expression to change it"
+            )
+        # A line that already writes `q=` after a value or a model loads as a plain C with a
+        # parameter `q`, which is edited in place: how such a line is read is issue #43.
+        if not any(found_fold(param.name) == folded for param in element.params):
+            raise EditError(
+                f"`{name}` names the charge form of an ngspice C (`q=…`), not a parameter, and "
+                f"`{designator}` has no charge; beside a value or a model ngspice runs the line "
+                "as a charge, so edit the line by hand to write one"
+            )
     for flag in getattr(element, "flags", ()):
         # A flag takes its value in place: `noiseless=1` -> `noiseless=0`, `off` -> `off=1`.
         if found_fold(flag.name) == folded:
@@ -522,7 +551,10 @@ def set_model(
     xyce the model of an R, C or L goes right after the nodes, also beside a value written ``R=``,
     ``C=`` or ``L=`` (decision 0027 item 5). An xyce M may take the name of a set of bins
     (``nch`` for ``nch.1``, ``nch.2``), resolved as the index resolves it; a set with a bin whose
-    type the M does not take is refused (decision 0031 item 9)."""
+    type the M does not take is refused (decision 0031 item 9).
+
+    On ngspice a value written ``r=1k`` and a C written with its charge (``q=``; issue #28) are
+    forms that take no model."""
     element = _element(netlist, designator, scope, in_definition)
     if isinstance(element, LosslessLine):
         raise EditError(f"`{designator}` is {_a_kind(element)} and has no model")
