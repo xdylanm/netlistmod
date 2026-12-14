@@ -1,6 +1,6 @@
 # 0037 — ngspice: blanks, not commas, up to the model
 
-- **Status:** accepted (2026-12-14, maintainer; [#50](https://github.com/xdylanm/netlistmod/issues/50)): items 1, 3 and 5. Items 2 and 4 apply the same rule to lines found while it was implemented, and await the maintainer's confirmation.
+- **Status:** accepted (2026-12-14, maintainer; [#50](https://github.com/xdylanm/netlistmod/issues/50); items 2 and 4, found while the rule was implemented, confirmed the same day)
 - **Date:** 2026-12-14
 - **Amends:** [decision 0004](0004-element-and-value-grammar.md) item 4 (a comma separates fields anywhere on an ngspice element line); [decision 0036](0036-ngspice-model-before-value.md) item 7 (`C1 a, 0, cmod 1n` loaded) and item 2 (`manual-error` on ngspice covered the model order only); architecture §11.3 rule 2 and §19 decision 21.
 - **Context:** The manual says that fields are separated by blanks, a comma, and other characters (§2.1.3.1), and the library read a comma as a blank on every element line. ngspice 47 finds the model or subcircuit name by splitting the line at blanks only. It stops on `Q1 d a 0 qn, area=2`, and it reads two lines as something else without a word: `N1 a, b om1` connects a new node named `a,`, and `X1 a b sub1 ,rr=3k` drops `rr`. Whether a line runs depends on the letter, the field and the blanks around the comma: `Q1 c,b,e qn` runs, `J1 d,g,s jn` does not. Neither an example in the manual nor one of the 485 example circuits that ngspice ships writes a comma between fields.
