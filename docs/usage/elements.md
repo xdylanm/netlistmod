@@ -45,8 +45,11 @@ What the parser accepts (details and citations are in
 [numbers.md](../grammars/ngspice/numbers.md) and the
 [spec entries](../grammars/ngspice/specs/)):
 
-- **Fields** are separated by blanks, a single comma, or a `+` continuation line. Blanks may
-  surround `=`. Every line of a continued element may end in a `;`, `$` or `//` comment.
+- **Fields** are separated by blanks, a single comma, or a `+` continuation line. On an ngspice
+  line with a model or subcircuit name, write blanks, not commas, up to that name and right after
+  it: ngspice does not find it in `D1 a 0,dm`, so a comma there is a `ParseError`, on every letter.
+  The same holds before each parameter of an X, beside the `off` of a Q, and before `vol=` and
+  `cur=`. Blanks may surround `=`. Every line of a continued element may end in a `;`, `$` or `//` comment.
 - **Values** are numbers with optional scale factors and trailing letters (`10k`, `1kOhm`,
   `1µ`), formulas (`{expr}` or `'expr'`), or, with `rkm=True` and for R and C only, RKM values.
   A bare expression such as `1.1*Rx` is rejected on ngspice; LTspice's values are
@@ -54,9 +57,7 @@ What the parser accepts (details and citations are in
 - **R, C, L**: a value, a model, or both, then `name=value` parameters; the value may be written
   as a keyword (`r=1k`, `c={c0}`, `l='expr'`), recorded in `value_keyword`. With both on
   ngspice, the model comes first (`C1 a 0 cmod 1n`); only an R with a plain
-  number also takes it after the value. Separate the fields with blanks, not only commas, up to
-  the model: ngspice does not find it in `C1 a,0 cmod 1n`, which is a `ParseError`.
-  Parameter names are not checked.
+  number also takes it after the value. Parameter names are not checked.
 - **K**: two or more inductor names, then the coupling value.
 - **V, I**: an optional DC value (with or without `DC`), then an optional `AC` magnitude and
   phase, and a source function in `stimulus` (`PULSE`, `SIN`, `PWL`, …), before or after them.

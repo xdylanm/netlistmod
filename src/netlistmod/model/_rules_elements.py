@@ -275,6 +275,7 @@ class ElementsRules(_Rules):
         model = self._model_not_number(
             element.all(ModelReference)[0], "the name after the two nodes"
         )
+        self._refuse_commas_to_the_name(element, model.span, "the model")
         area = next(iter(element.values()), None)
         return _Item(
             element.end,
@@ -359,6 +360,9 @@ class ElementsRules(_Rules):
             *(Node(str(name.token), _span(name.token)) for name in names[:-1]),
         )
         model = ModelReference(str(last), _span(last))
+        self._refuse_commas_to_the_name(element, model.span, "the model")
+        if kind is BipolarTransistor and self._dialect is Dialect.NGSPICE:
+            self._refuse_commas_beside_a_flag(element)
         return _Item(
             element.end,
             lambda span: kind(
@@ -368,6 +372,20 @@ class ElementsRules(_Rules):
                 area=area,
             ),
         )
+
+    def _refuse_commas_beside_a_flag(self, element: _Element) -> None:
+        """Refuse a comma on either side of the ``off`` of an ngspice Q: ngspice 47 then loses the
+        model (decision 0037 item 2). D, M, J and Z run it."""
+        for flag in element.all(Flag):
+            comma = self._comma_before(flag.span.start)
+            if comma is None:
+                comma = self._comma_after(flag.span.end, element.comments)
+            if comma is not None:
+                raise self._error_at(
+                    comma,
+                    f"a comma beside `{flag.name}` on a Q line: ngspice can then stop on the line, "
+                    "without finding the model; write a blank instead",
+                )
 
     def _check_model_name(self, kind: type, token: Token) -> None:
         """Refuse a model name the grammar could only lex as a name (decision 0014, items 1 and 4;
@@ -444,6 +462,7 @@ class ElementsRules(_Rules):
         element = _Element(children)
         rest = element.all(_XRest)[0]
         nodes = (*element.all(Node), *rest.nodes)
+        self._refuse_commas_to_the_name(element, rest.subckt.span, "the subcircuit")
         return _Item(
             element.end,
             lambda span: SubcktInstance(
@@ -475,6 +494,15 @@ class ElementsRules(_Rules):
                 f"`{name}` is in the subcircuit's place (the last name before the parameters), "
                 "and a subcircuit name cannot hold `:`",
             )
+        if self._dialect is Dialect.NGSPICE:
+            for param in element.all(ParamAssignment):
+                comma = self._comma_before(param.name_span.start)
+                if comma is not None:
+                    raise self._error_at(
+                        comma,
+                        f"a comma before `{param.name}=` on an X line: ngspice stops on it, or "
+                        "ignores the parameter without a word; write a blank instead",
+                    )
         subckt = SubcktReference(str(name), _span(name))
         return _XRest((), subckt, element.all(ParamAssignment), element.comments, element.end)
 
@@ -496,11 +524,11 @@ class ElementsRules(_Rules):
             after_value = positional is not None and positional.span.end <= model.span.start
             place = "the name after the value" if after_value else "the name after the nodes"
             model = self._model_not_number(model, place)
-            if not after_value:
+            self._refuse_commas_to_the_name(element, model.span, "the model")
+            if positional is not None and after_value:
+                self._refuse_a_model_after_the_value(kind, model, positional)
+            else:
                 self._refuse_a_second_value(kind, element, positional)
-            self._refuse_a_misplaced_model(
-                kind, element, model, positional if after_value else None
-            )
         return _Item(
             element.end,
             lambda span: kind(
@@ -516,74 +544,28 @@ class ElementsRules(_Rules):
             ),
         )
 
-    def _refuse_a_misplaced_model(
-        self,
-        kind: type[Resistor | Capacitor | Inductor],
-        element: _Element,
-        model: ModelReference,
-        before: Value | None,
+    def _refuse_a_model_after_the_value(
+        self, kind: type[Resistor | Capacitor | Inductor], model: ModelReference, before: Value
     ) -> None:
-        """Refuse an ngspice R, C or L on which ngspice 47 does not find the model (decision 0036
-        items 2 and 7); ``before`` is the value that stands before it.
-
-        ngspice looks for the model in the line split at blanks, not at commas: alone in the
-        fourth field, or on an R in the fifth, after a plain number.
-        """
+        """Refuse an ngspice C or L with its model after the value ``before``, and an R whose
+        value is a formula: ngspice 47 looks for the model right after the nodes, or on an R also
+        after a plain number (decision 0036 item 2)."""
+        if kind is Resistor and isinstance(before, NumericValue):
+            return
         name = model.model_name
-        fields = self._blank_fields(element, model, before)
-        after_number = kind is Resistor and isinstance(before, NumericValue)
-        if before is not None and not after_number:
+        if name[0].isdigit():
+            reason = (
+                "ngspice does not use a model whose name starts with a digit there, nor before "
+                "the value; rename the model"
+            )
+        else:
             written = self._source.text[before.span.start : before.span.end]
-            order = (
-                f"write the model before the value, right after the nodes (`... {name} {written}`)"
+            reason = (
+                "ngspice stops on it; write the model before the value, right after the nodes "
+                f"(`... {name} {written}`)"
             )
-            if name[0].isdigit():
-                reason = (
-                    "ngspice does not use a model whose name starts with a digit there, nor "
-                    "before the value; rename the model"
-                )
-            elif "," not in "".join(fields):
-                reason = f"ngspice stops on it; {order}"
-            else:  # commas without a blank, with which ngspice may run this order
-                reason = f"{order}, with blanks between the fields, not only commas"
-            place = "a formula value" if kind is Resistor else "the value"
-            raise self._error_at(model.span.start, f"`{name}` after {place}: {reason}")
-        text = self._source.text
-        alone = (
-            text[model.span.start - 1] != "," and text[model.span.end : model.span.end + 1] != ","
-        )
-        in_place = len(fields) == 3 or (
-            after_number and len(fields) == 4 and not fields[3].startswith(",")
-        )
-        if not (alone and in_place):
-            raise self._error_at(
-                model.span.start,
-                f"a comma can keep ngspice from reading `{name}` as the model: it splits the line "
-                "at blanks, not at commas; write blanks, not commas, before the model and right "
-                "after it",
-            )
-
-    def _blank_fields(
-        self, element: _Element, model: ModelReference, before: Value | None
-    ) -> list[str]:
-        """The text before the model split at blanks, as ngspice splits it: a comment and a
-        ``+`` or ``\\\\`` continuation are blanks, and the value is one field."""
-        start = _span(element.designator).start
-        text = self._source.text[start : model.span.start]
-        blanked = [(comment, " ") for comment in element.comments]
-        if before is not None:
-            blanked.append((before.span, "v"))
-        for span, fill in blanked:
-            if span.end <= model.span.start:
-                first, last = span.start - start, span.end - start
-                text = text[:first] + fill * (last - first) + text[last:]
-        fields: list[str] = []
-        for number, line in enumerate(text.splitlines()):
-            line = line.strip()
-            if number:
-                line = line.removeprefix("+")
-            fields += line.removesuffix("\\\\").split()
-        return fields
+        place = "a formula value" if kind is Resistor else "the value"
+        raise self._error_at(model.span.start, f"`{name}` after {place}: {reason}")
 
     def _refuse_a_second_value(
         self,

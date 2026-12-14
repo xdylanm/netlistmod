@@ -12,6 +12,9 @@ validated_on:
 - solver: ngspice
   version: '47'
   date: '2026-10-31'
+- solver: ngspice
+  version: '47'
+  date: '2026-12-14'
 grammar:
 - SEP
 - CSEP
@@ -25,10 +28,17 @@ tests:
 - tests/grammar/ngspice/test_elements.py::test_malformed_resistor_lines_are_rejected_with_positions
 - tests/grammar/ngspice/test_element_oracle.py::test_generated_element_lines_match_the_generator
 - tests/solver/test_ngspice_solver_elements.py::test_separators_and_keyword_value_agree_with_solver
+- tests/grammar/ngspice/test_elements.py::test_a_comma_on_the_way_to_the_model_is_refused
+- tests/grammar/ngspice/test_elements.py::test_the_other_commas_load
+- tests/solver/test_ngspice_comma_probes.py::test_a_comma_that_stops_ngspice_is_refused
+- tests/solver/test_ngspice_comma_probes.py::test_one_rule_refuses_some_lines_that_run
+- tests/solver/test_ngspice_comma_probes.py::test_the_commas_that_load_change_nothing
 notes: 'Fields are separated by blanks, a single comma (optionally with blanks) or a + continuation line;
   blanks may surround =. Separators are tokens, so two fields written without a separator (1k5x) are an
   error rather than two values. A comma may only be the last separator before a field: a,,b, a trailing
   comma and a comma before a continuation are rejected (narrow reading of ''a comma''). Parentheses are
   field separators in the manual but are accepted only in the forms that write them (source functions,
   POLY, .model, v()); elsewhere a parenthesis outside a formula is a ParseError (decision 0004, item 5). Each physical line of a continued element may end
-  in a comment, as for directives (NG-CNT-001, NG-TXT-001).'
+  in a comment, as for directives (NG-CNT-001, NG-TXT-001).
+  No comma may stand on a line with a model or subcircuit name, up to that name or right after it
+  (decision 0037). The manual allows it, but ngspice 47 splits the line at blanks to find the name.'

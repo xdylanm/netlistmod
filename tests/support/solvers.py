@@ -316,6 +316,8 @@ def run_ngspice(
         env=None if env is None else {**os.environ, **env},
         text=True,
         timeout=timeout,
+        # No console window pops up on Windows.
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
 
 

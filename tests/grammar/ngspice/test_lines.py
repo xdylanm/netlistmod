@@ -120,7 +120,7 @@ def test_other_t_forms_are_syntax_errors(line: str, column: int) -> None:
 
 
 @pytest.mark.parametrize(
-    "line", ["O1 a 0 b 0 lmod", "O1 a 0 b 0 lmod ; note", "O1 a 0\n+ b 0 lmod", "O1 a,0 b,0 lmod"]
+    "line", ["O1 a 0 b 0 lmod", "O1 a 0 b 0 lmod ; note", "O1 a 0\n+ b 0 lmod"]
 )
 def test_o_takes_four_nodes_and_a_model(line: str) -> None:
     item = _item(line)

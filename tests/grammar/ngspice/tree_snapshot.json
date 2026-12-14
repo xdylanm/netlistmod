@@ -1959,13 +1959,13 @@
  },
  "elements_rejects/comma_hides_model.cir": {
   "rkm": {
-   "column": 8,
+   "column": 5,
    "error": "ParseError",
    "expected": [],
    "line": 2
   },
   "standard": {
-   "column": 8,
+   "column": 5,
    "error": "ParseError",
    "expected": [],
    "line": 2
@@ -2067,6 +2067,20 @@
    "error": "ParseError",
    "expected": [],
    "line": 13
+  }
+ },
+ "elements_rejects/e_comma_vol.cir": {
+  "rkm": {
+   "column": 7,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  },
+  "standard": {
+   "column": 7,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
   }
  },
  "elements_rejects/e_freq_first_point.cir": {
@@ -2393,6 +2407,20 @@
    "line": 2
   }
  },
+ "elements_rejects/n_comma_nodes.cir": {
+  "rkm": {
+   "column": 5,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  },
+  "standard": {
+   "column": 5,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  }
+ },
  "elements_rejects/n_flag.cir": {
   "rkm": {
    "column": 13,
@@ -2562,6 +2590,34 @@
     "`{expression}`",
     "number"
    ],
+   "line": 2
+  }
+ },
+ "elements_rejects/q_comma_nodes.cir": {
+  "rkm": {
+   "column": 5,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  },
+  "standard": {
+   "column": 5,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  }
+ },
+ "elements_rejects/q_comma_off.cir": {
+  "rkm": {
+   "column": 19,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  },
+  "standard": {
+   "column": 19,
+   "error": "ParseError",
+   "expected": [],
    "line": 2
   }
  },
@@ -2858,6 +2914,20 @@
   },
   "standard": {
    "column": 15,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  }
+ },
+ "elements_rejects/x_comma_param.cir": {
+  "rkm": {
+   "column": 13,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  },
+  "standard": {
+   "column": 13,
    "error": "ParseError",
    "expected": [],
    "line": 2
@@ -3491,6 +3561,20 @@
    "line": 3
   }
  },
+ "statements_rejects/model_name_comma.cir": {
+  "rkm": {
+   "column": 10,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  },
+  "standard": {
+   "column": 10,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  }
+ },
  "statements_rejects/model_unbalanced.cir": {
   "rkm": {
    "column": 12,
@@ -3817,6 +3901,20 @@
    "line": 4
   }
  },
+ "statements_rejects/subckt_name_comma.cir": {
+  "rkm": {
+   "column": 11,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  },
+  "standard": {
+   "column": 11,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  }
+ },
  "statements_rejects/subckt_no_ports.cir": {
   "rkm": {
    "column": 12,
@@ -3829,6 +3927,20 @@
    "error": "ParseError",
    "expected": [],
    "line": 3
+  }
+ },
+ "statements_rejects/subckt_param_comma.cir": {
+  "rkm": {
+   "column": 15,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  },
+  "standard": {
+   "column": 15,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
   }
  },
  "statements_rejects/subckt_params_keyword.cir": {

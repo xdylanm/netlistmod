@@ -47,11 +47,8 @@ def _loads(line: str) -> bool:
         ("R1 a 0 rmod 1k", 2e3),
         ("R1 a 0 rmod {rx}", 2e3),
         ("R1 a 0 rmod '2*rx'", 4e3),
-        ("R1 a, 0, 1k, rmod", 2e3),
-        ("R1 a,0 1k rmod", 2e3),
         ("R1 a 0 1k 2N2", 2e3),
-        ("C1 a, 0, cmod 1n, m=1", 2e-9),
-        ("C1 a ,0 cmod 1n", 2e-9),
+        ("C1 a 0 cmod 1n, m=1", 2e-9),
         ("R1 a 0 rmod r=1k", 2e3),
         ("R1 a 0 rmod m=1 resistance={1k}", 2e3),
         ("C1 a 0 cmod 1n", 2e-9),
@@ -137,7 +134,7 @@ def test_a_digit_leading_model_is_read_as_a_number(
 
 
 def test_a_comma_can_make_ngspice_run_the_other_order(solver: Solver, tmp_path: Path) -> None:
-    # The library refuses it all the same (decision 0036 item 7).
+    # The library refuses it all the same (decision 0037 item 1).
     assert _value(solver, tmp_path, _text("C1 a,0 1n cmod"), "C") == pytest.approx(2e-9)
     assert not _loads("C1 a,0 1n cmod")
 
@@ -148,7 +145,7 @@ def test_a_comma_can_make_ngspice_run_the_other_order(solver: Solver, tmp_path: 
         ("R1 a 0 1k", "rmod", 2e3),
         ("R1 a 0 r=1k", "rmod", 2e3),
         ("R1 a 0 {rx}", "rmod", 2e3),
-        ("R1 a 0 1k, m=1", "rmod", 2e3),
+        ("C1 a 0 c=1n, m=1", "cmod", 2e-9),
         ("C1 a 0 1n m=1", "cmod", 2e-9),
         ("C1 a 0 c={1n}", "cmod", 2e-9),
         ("C1 a 0\n+ 1n", "cmod", 2e-9),

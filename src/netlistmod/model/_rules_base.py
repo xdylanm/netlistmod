@@ -74,6 +74,45 @@ class _Rules:
                 'here"); the formula takes `s` and the parameters only',
             )
 
+    def _comma_before(self, offset: int) -> int | None:
+        """The comma that separates the field at ``offset`` from the one before it, if any."""
+        before = self._source.text[:offset].rstrip(" \t")
+        return len(before) - 1 if before.endswith(",") else None
+
+    def _comma_after(self, offset: int, comments: tuple[Span, ...]) -> int | None:
+        """The comma that separates the field ending at ``offset`` from the next one, if any: past
+        blanks, continuations and the line's ``comments``."""
+        text = self._source.text
+        ends = {comment.start: comment.end for comment in comments}
+        while offset < len(text) and (offset in ends or text[offset] in " \t\r\n+\\"):
+            offset = ends.get(offset, offset + 1)
+        return offset if text.startswith(",", offset) else None
+
+    def _refuse_commas_to_the_name(self, element: _Element, named: Span, what: str) -> None:
+        """Refuse a comma between the fields of an ngspice line, from its first field through to
+        just after the name at ``named``: ``what``, the model or subcircuit of an element line
+        (decision 0037 item 1) or the name a ``.model`` or ``.subckt`` defines (item 4).
+
+        ngspice 47 looks for that name in the line split at blanks, not at commas. Every rule of
+        an element line with a model or subcircuit calls this.
+        """
+        if self._dialect is not Dialect.NGSPICE:
+            return
+        text = self._source.text
+        ends = {comment.start: comment.end for comment in element.comments}
+        offset = _span(element.designator).end
+        while offset < named.start and text[offset] != ",":
+            offset = ends.get(offset, offset + 1)
+        found = offset if offset < named.start else self._comma_after(named.end, element.comments)
+        if found is None:
+            return
+        place = "before" if found < named.start else "right after"
+        raise self._error_at(
+            found,
+            f"a comma {place} {what} `{text[named.start : named.end]}`: ngspice looks for {what} "
+            "in the line split at blanks, not at commas; write a blank instead",
+        )
+
     def _field(self, children: list[Any], build: Callable[[Token], object]) -> _Field:
         if len(children) == 2 and isinstance(children[1], Token):
             # The common case: one separator, then the field token.

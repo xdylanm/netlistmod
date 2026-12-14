@@ -1,0 +1,4 @@
+title
+.subckt sx p q,rr=2k
+.ends
+.end

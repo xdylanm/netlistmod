@@ -245,6 +245,7 @@ class StatementsRules(ElementsRules):
     def model_stmt(self, children: list[Any]) -> _Item:
         element = _Element(children)
         name, model_type = element.all(Token)[:2]
+        self._refuse_commas_to_the_name(element, _span(name), "the model name")
         if str(model_type).lower() in _REFUSED_MODEL_TYPES[self._dialect]:
             raise self._parse_error(model_type, _function_type_reason(str(model_type)))
         ako = element.optional(ModelReference)
@@ -476,7 +477,19 @@ class StatementsRules(ElementsRules):
         return _Item(ends.end, build)
 
     def subckt_header(self, children: list[Any]) -> _Header:
-        return _Header(_Element(children))
+        element = _Element(children)
+        self._refuse_commas_to_the_name(
+            element, _span(element.all(Token)[0]), "the subcircuit name"
+        )
+        params = element.all(ParamAssignment)
+        comma = self._comma_before(params[0].name_span.start) if params else None
+        if comma is not None and self._dialect is Dialect.NGSPICE:
+            raise self._error_at(
+                comma,
+                f"a comma before `{params[0].name}=`, the first parameter of a `.subckt` line: "
+                "ngspice can read it as part of the last port; write a blank instead",
+            )
+        return _Header(element)
 
     def subckt_port(self, children: list[Any]) -> _Field:
         def build(token: Token) -> Node:

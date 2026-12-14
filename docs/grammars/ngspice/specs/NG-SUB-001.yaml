@@ -12,6 +12,9 @@ validated_on:
 - solver: ngspice
   version: '47'
   date: '2026-10-31'
+- solver: ngspice
+  version: '47'
+  date: '2026-12-14'
 grammar:
 - subckt_instance
 - x_node
@@ -25,7 +28,11 @@ tests:
 - tests/grammar/ngspice/test_elements.py::test_malformed_subcircuit_calls_are_rejected
 - tests/roundtrip/test_ngspice_elements.py::test_continued_subcircuit_call_in_the_corpus_keeps_comments_and_nodes
 - tests/solver/test_ngspice_solver_elements.py::test_accept_corpus_runs_in_ngspice
+- tests/grammar/ngspice/test_elements.py::test_a_comma_on_the_way_to_the_model_is_refused
+- tests/grammar/ngspice/test_elements.py::test_a_comma_that_ngspice_misreads_is_refused
+- tests/solver/test_ngspice_comma_probes.py::test_a_comma_that_ngspice_misreads_without_a_word_is_refused
 notes: 'X, one or more nodes (§2.6.3: N1 is required), the subcircuit name, then name=value parameters
   with a number, formula or double-quoted string (m= included). The name list is right-recursive, so the
   last name before the parameters is the subcircuit; this needs no lookahead terminal. The HSPICE/LTspice
-  params: keyword is recognised and rejected with a ParseError at params:.'
+  params: keyword is recognised and rejected with a ParseError at params:.
+  No comma stands up to the subcircuit name or before any parameter (decision 0037 items 1 and 3).'

@@ -535,7 +535,8 @@ cswitch: W_NAME node node ctl_ref model sw_state? (NL | eol)
 // item 2). A bare expression may hold blanks and + continuations: each physical line's part is
 // one B_PIECE, which stops before a trailing parameter (or a second quantity, so that it is
 // refused), a comment or the line end, and gives way to a brace or quoted formula that is the
-// whole field. r= is LTspice's and stops ngspice.
+// whole field. A comma before a trailing parameter separates them, as on any line, and is not in
+// the expression. r= is LTspice's and stops ngspice.
 // spec: NG-BEH-001
 %extend body_line: behavioral
 behavioral: B_NAME node node b_quantity (BRACE_FORMULA | QUOTE_FORMULA) _b_tail
@@ -558,7 +559,7 @@ b_param: (SEP | CSEP | BS_CONT) B_PARAM_KW EQ (NUMBER | BRACE_FORMULA | QUOTE_FO
        | (SEP | TRAILING_COMMENT | BS_CONT) b_param
 B_QUANTITY_KW.3: /[vi](?=[ \t]*=)/i
 B_PARAM_KW.3: /(?:tc1|tc2|temp|dtemp)(?=[ \t]*=)/i
-B_PIECE.4: /(?![A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))(?!(?:\{[^{}\r\n]*\}|'[^'\r\n]*')[ \t]*(?:\r?\n|$|[;$]|\/\/|[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=)))(?:(?:[^ \t\r\n;$'\"\/\\]|\/(?!\/)|\\(?!\\\r?\n))|[ \t]+(?![A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))(?=(?:[^ \t\r\n;$'\"\/\\]|\/(?!\/)|\\(?!\\\r?\n))))+/i
+B_PIECE.4: /(?![A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))(?!(?:\{[^{}\r\n]*\}|'[^'\r\n]*')[ \t]*(?:\r?\n|$|[;$]|\/\/|(?:,[ \t]*)?[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=)))(?:(?:[^ \t\r\n;$'\"\/\\,]|,(?![ \t]*[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))|\/(?!\/)|\\(?!\\\r?\n))|[ \t]+(?!(?:,[ \t]*)?[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))(?=(?:[^ \t\r\n;$'\"\/\\]|\/(?!\/)|\\(?!\\\r?\n))))+/i
 %override B_NAME.4: /[Bb]/ _NG_UNIT*
 
 // Transmission lines (§6; decision 0019). Each line has fixed nodes, then a model on all but T,

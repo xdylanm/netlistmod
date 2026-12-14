@@ -318,7 +318,19 @@ These agree: a part number such as `1n4148`, `1N4148_OJ`, `CD4093`, `74HC00`, `4
 | Runs the model before the value on R, C and L (`C1 a 0 cmod 1n`, `cmod c=1n`) and uses it; the manual does not mention the order. | Loads (NG-MVL-001, `observed`). | `test_the_accepted_orders_run_and_use_the_model`; `elements_basic/model_first.cir` |
 | Stops on `L1 a 0 lmod l=1u`; runs `lmod inductance=1u`. | `ParseError` at `l=`; the long name loads. | `test_the_refused_orders_stop_ngspice`; `elements_rejects/l_keyword_beside_model.cir` |
 | Runs two values beside a model (`cmod 1n c=2n`, `rmod 1k r=2k`) and uses one of them, without a warning; runs `cmod cap=1n`. | `ParseError` at the second value, or at `cap=`. | `test_a_second_value_runs_and_is_refused`; `elements_rejects/model_then_two_values.cir` |
-| Splits the line at blanks, not at commas, to find the model: stops on `C1 a,0 cmod 1n`, `C1 a 0,cmod 1n` and `C1 a 0 cmod, m=1`, and runs `C1 a, 0, cmod 1n`. | `ParseError` on the first three, which says to write blanks; the last loads. | `test_the_refused_orders_stop_ngspice`; `elements_rejects/comma_hides_model.cir` |
-| For the same reason runs `C1 a,0 1n cmod`, the order it otherwise stops on. | `ParseError`: the order does not depend on the commas. | `test_a_comma_can_make_ngspice_run_the_other_order` |
 | Reads a model name that starts with a digit as a number on C and L, and before the value or without one on R: `C1 a 0 1n 2N2` and `C1 a 0 2N2` are 2 nF, `R1 a 0 2N2 1k` is 1 kΩ without the model. | `ParseError`. Rename the model. | `test_a_digit_leading_model_is_read_as_a_number` |
 | Uses such a model after a plain number on R (`R1 a 0 1k 2N2`). | Loads, with the warning `DIGIT_LEADING_MODEL`. | `test_set_model_writes_a_digit_leading_name_where_ngspice_uses_it` |
+
+## Commas near the model (ngspice 47, 2026-12-14; issue #50)
+
+[Decision 0037](../../decisions/0037-ngspice-commas-near-the-model.md). The manual says a comma separates fields (§2.1.3.1); ngspice 47 splits the line at blanks to find a model or subcircuit. All rows are `manual-error`. The tests are in `tests/solver/test_ngspice_comma_probes.py`.
+
+| Solver behavior | Library behavior | Evidence |
+|---|---|---|
+| Stops on many lines with a comma up to the model or right after it, on D, Q, M, J, Z, S, W, O, U, Y, P, X, A and N, and on R, C and L with a model. | `ParseError` at the comma. | `test_a_comma_that_stops_ngspice_is_refused`; `elements_rejects/comma_hides_model.cir` |
+| Runs some of them, depending on the letter and the blanks (`Q1 c,b,e qn`, `R1 a, b, rm 1k`, `C1 a,0 1n cmod`). | `ParseError`: one rule for every letter. | `test_one_rule_refuses_some_lines_that_run`, `test_a_comma_can_make_ngspice_run_the_other_order`; `elements_rejects/q_comma_nodes.cir` |
+| Reads `N1 a, b om1` as a connection to a node named `a,`, and drops an X parameter after ` ,`, both without a warning. | `ParseError` at the comma. | `test_a_comma_that_ngspice_misreads_without_a_word_is_refused`; `elements_rejects/n_comma_nodes.cir`, `x_comma_param.cir` |
+| Stops on a comma beside the `off` of a Q (`area=2,off`), and right before `vol=` on E and `cur=` on G. | `ParseError` at the comma. | `test_a_comma_that_stops_ngspice_is_refused`; `elements_rejects/q_comma_off.cir`, `e_comma_vol.cir` |
+| Stops on `.model dx, d`, `.subckt sx, p q` and `.subckt sx p q,rr=2k`. | `ParseError` at the comma. | `test_a_comma_that_stops_ngspice_is_refused`; `statements_rejects/model_name_comma.cir`, `subckt_name_comma.cir`, `subckt_param_comma.cir` |
+
+These agree: commas between the parameters after the model, on a line without a model, and before a B source's `tc1=` (`test_the_commas_that_load_change_nothing`).

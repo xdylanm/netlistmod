@@ -56,6 +56,11 @@ def _reject(line: str) -> ParseError:
         ("B1 out 0 V={k}*v(vx)", "v", "{k}*v(vx)", "", []),
         ("B1 out 0 V = 2 * v(vx) tc1=0 tc2=1m", "v", "2 * v(vx)", "", ["tc1", "tc2"]),
         ("B1 out 0 v={2} temp=30 dtemp=1", "v", "2", "{", ["temp", "dtemp"]),
+        ("B1 out 0 v={2*v(a)}, tc1=1m", "v", "2*v(a)", "{", ["tc1"]),
+        ("B1 out 0 v={2*v(a)} ,tc1=1m,temp=3", "v", "2*v(a)", "{", ["tc1", "temp"]),
+        ("B1 out 0 v='2*v(a)',tc1=1m", "v", "2*v(a)", "'", ["tc1"]),
+        ("B1 out 0 v=2*v(a, 0) , tc1=1m", "v", "2*v(a, 0)", "", ["tc1"]),
+        ("B1 out 0 v=2*v(a,0),tc1=1m", "v", "2*v(a,0)", "", ["tc1"]),
         ("B1 out 0 V = v(a) == 1 ? 2 : 0", "v", "v(a) == 1 ? 2 : 0", "", []),
         (
             "Blimit b 0 V = pwl(v(1), -4,0, -2,2, 2,4, 4,5, 6,5)",
@@ -97,6 +102,7 @@ def test_a_bare_expression_runs_over_a_continuation() -> None:
     [
         ("B1 out 0 V=2 I=1m", 14, "`I=` is a second quantity: a B source takes one"),
         ("B1 out 0 v={2*v(vx)} i={1m}", 22, "`i=` is a second quantity"),
+        ("B1 out 0 v={2*v(vx)}, i={1m}", 23, "`i=` is a second quantity"),
         ("B1 out 0 r={2k}", 10, "`r=` is an LTspice form: an ngspice B source takes `v=` or `i=`"),
         ("B1 out 0 p=1m", 10, "`p=` is an LTspice form"),
         ("B1 out 0", 9, "this line ends too early"),
