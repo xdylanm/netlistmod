@@ -19,7 +19,7 @@ from netlistmod import (
     ParseError,
     UnsupportedConstruct,
 )
-from tests.support.ngspice import run
+from tests.support.ngspice import ac, run
 from tests.support.solvers import Solver
 
 pytestmark = pytest.mark.solver("ngspice")
@@ -123,6 +123,31 @@ def test_the_charge_form_runs_and_loads(solver: Solver, tmp_path: Path) -> None:
     assert run(solver, tmp_path, text).ok
     capacitor = Netlist.from_text(text, dialect=Dialect.NGSPICE).element("C9")
     assert getattr(capacitor, "charge").text == "1u*v(out)"
+
+
+_CHARGE_AC = (
+    "probe\nV1 in 0 AC 1\nR1 in out 1k\n{line}\n.model cmod C (cap=1u)\n"
+    ".ac lin 1 159.155k 159.155k\n.end\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("line", "magnitude"),
+    [
+        ("C9 out 0 q='1n*v(out)'", 2**-0.5),
+        ("C9 out 0 cmod q='1n*v(out)'", 2**-0.5),
+        ("C9 out 0 q='1n*v(out)' cmod", 2**-0.5),
+        ("C9 out 0 cmod", 1e-3),
+    ],
+)
+def test_ngspice_ignores_a_model_on_the_charge_form(
+    solver: Solver, tmp_path: Path, line: str, magnitude: float
+) -> None:
+    # Issue #28: the charge form is 1n (the corner of 1k and 1n is 159.155 kHz) whether a model
+    # is written before `q=`, after it or not at all; the same model makes a plain C 1u. So
+    # set_model refuses the charge form rather than add a model ngspice ignores.
+    out = ac(solver, tmp_path, _CHARGE_AC.format(line=line))["v(out)"][0]
+    assert abs(out) == pytest.approx(magnitude, rel=1e-4)
 
 
 def _out(solver: Solver, folder: Path, netlist: Netlist) -> float:

@@ -565,6 +565,14 @@ def set_model(
             f"`{designator}` writes its value as `{element.value_keyword}=…`, a form that takes "
             "no model; use set_value to write a positional value first"
         )
+    if isinstance(element, Capacitor) and element.charge is not None and not form.model_first:
+        # ngspice 47 runs the charge form as a behavioural source and ignores a model, before or
+        # after `q=` (issue #28; NG-CAP-001); the grammar has no slot for one.
+        raise EditError(
+            f"`{designator}` writes its charge as `q=`, a form that takes no model: ngspice runs "
+            "it as a behavioural source and ignores a model; use set_expression to change the "
+            "charge"
+        )
     chain = tuple(netlist.scope(scope).chain())
     key = chain[0].fold(model)
     definition = next((found.models[key][0] for found in chain if key in found.models), None)

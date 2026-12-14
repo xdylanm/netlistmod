@@ -19,6 +19,9 @@ validated_on:
 - solver: ngspice
   version: '47'
   date: '2026-11-14'
+- solver: ngspice
+  version: '47'
+  date: '2026-12-13'
 grammar:
 - capacitor
 - c_keyword_value
@@ -41,9 +44,14 @@ tests:
 - tests/grammar/test_number_model_names.py::test_a_part_number_after_an_ngspice_value_is_a_model_name
 - tests/solver/test_ngspice_number_model_probes.py::test_number_model_probes
 - tests/solver/test_ngspice_number_model_probes.py::test_a_number_after_a_value_is_the_value
+- tests/edits/test_behavioral_edits.py::test_set_model_on_the_charge_form_is_refused
+- tests/solver/test_ngspice_behavioral_probes.py::test_ngspice_ignores_a_model_on_the_charge_form
 notes: 'Same shape as R with c= / capacitance=; a value or a model is required (§3.3.7: without a value,
   the capacitance comes from mname). The charge form q=''expr'' or q={expr} loads with value None and the
   expression in charge (decision 0016 item 4).
+  ngspice 47 ignores a model written before or after q= (the charge form keeps its own capacitance),
+  so set_model on the charge form is an EditError (issue #28); how the library reads a model before
+  q= is issue #43.
   A field read as a number (digits, then letters only, as in 2, 2p or 4093) after the value is never
   the model and is a ParseError (decision 0024, extending decision 0021 item 1); ngspice 47 reads it
   as the value (R1 a 0 1k 4093 is 4093 ohms), which the library read as a model before 1.0
