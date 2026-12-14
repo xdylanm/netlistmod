@@ -150,6 +150,29 @@ def test_ngspice_ignores_a_model_on_the_charge_form(
     assert abs(out) == pytest.approx(magnitude, rel=1e-4)
 
 
+@pytest.mark.parametrize(
+    ("line", "magnitude"),
+    [
+        ("C9 out 0 q='1n*v(out)'", 2**-0.5),
+        ("C9 out 0 1u", 1e-3),
+        ("C9 out 0 1u q='1n*v(out)'", 2**-0.5),
+        ("C9 out 0 c=1u q={1n*v(out)}", 2**-0.5),
+        ("C9 out 0 {1u} q='1n*v(out)'", 1.0),
+        ("C9 out 0 '1u' q='1n*v(out)'", 1.0),
+        ("C9 out 0 q='1n*v(out)' q=1", 2**-0.5),
+        ("C9 out 0 q='1n*v(out)' Q={2n*v(out)}", 2**-0.5),
+    ],
+)
+def test_ngspice_runs_one_charge_whatever_stands_beside_it(
+    solver: Solver, tmp_path: Path, line: str, magnitude: float
+) -> None:
+    # Issue #45: beside `q=` a plain value is ignored, a braced or quoted value is the charge
+    # itself (a constant, so no current flows and |v(out)| is 1), and a second `q=` is ignored, so
+    # set_value, set_formula and set_param refuse to write any of them.
+    out = ac(solver, tmp_path, _CHARGE_AC.format(line=line))["v(out)"][0]
+    assert abs(out) == pytest.approx(magnitude, rel=1e-4)
+
+
 def _out(solver: Solver, folder: Path, netlist: Netlist) -> float:
     result = run(solver, folder, netlist.text)
     assert result.ok, result.log

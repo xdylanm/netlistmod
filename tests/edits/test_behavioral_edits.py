@@ -99,6 +99,77 @@ def test_set_model_on_the_charge_form_is_refused(line: str, model: str) -> None:
         netlist.set_model("C1", model)
 
 
+_VALUE_ON_THE_CHARGE = (
+    r"`C1` writes its charge as `q=`, a form that takes no capacitance.*use set_expression"
+)
+_SECOND_CHARGE = r"names the charge of `C1` \(`q=…`\), not a parameter.*use set_expression"
+_CHARGE_ON_A_PLAIN_C = r"names the charge form of an ngspice C .*`C1` has no charge"
+
+
+@pytest.mark.ngspice_only
+@pytest.mark.parametrize(
+    "line",
+    ["C1 a 0 q='1n*v(a)'", "C1 a 0 q={1p*V(a)}", "C1 a 0 Q={1p*V(a)}", "C1 a 0 q={1p*V(a)} m=2"],
+)
+@pytest.mark.parametrize(
+    ("edit", "message"),
+    [
+        (lambda n, **at: n.set_value("C1", "2p", **at), _VALUE_ON_THE_CHARGE),
+        (lambda n, **at: n.set_value("C1", "{2p}", **at), _VALUE_ON_THE_CHARGE),
+        (lambda n, **at: n.set_formula("C1", "2p", **at), _VALUE_ON_THE_CHARGE),
+        (lambda n, **at: n.set_param("C1", "q", "1", **at), _SECOND_CHARGE),
+        (lambda n, **at: n.set_param("C1", "Q", "{2p*V(a)}", **at), _SECOND_CHARGE),
+    ],
+    ids=["set_value", "set_value-braced", "set_formula", "set_param-q", "set_param-Q"],
+)
+def test_a_value_or_a_second_charge_on_the_charge_form_is_refused(
+    line: str, edit: Callable[..., object], message: str
+) -> None:
+    # Issue #45: beside `q=`, ngspice 47 ignores a plain value, runs a braced or quoted one as the
+    # charge, and ignores a second `q=` (test_ngspice_behavioral_probes.py).
+    netlist = Netlist.from_text(f"t\nV1 a 0 1\n{line}\n.end\n", dialect=Dialect.NGSPICE)
+    with pytest.raises(EditError, match=message):
+        edit(netlist)
+    with pytest.raises(EditError, match=message), netlist.batch() as batch:
+        edit(batch)
+    nested = Netlist.from_text(
+        f"t\n.subckt s a\n{line}\n.ends\nX1 a s\nV1 a 0 1\n.end\n", dialect=Dialect.NGSPICE
+    )
+    with pytest.raises(EditError, match=message):
+        edit(nested, scope=("s",), in_definition=True)
+
+
+@pytest.mark.ngspice_only
+@pytest.mark.parametrize("line", ["C1 a 0 1p", "C1 a 0 {1p}", "C1 a 0 c=1p m=2", "C1 a 0 cmod"])
+@pytest.mark.parametrize("name", ["q", "Q"])
+def test_a_charge_is_not_added_to_a_plain_capacitor(line: str, name: str) -> None:
+    # Issue #45: the same line from the other side. `C1 a 0 1p q={…}` runs as the charge form,
+    # while the library would read a 1p capacitor.
+    netlist = Netlist.from_text(
+        f"t\nV1 a 0 1\n{line}\n.model cmod C\n.end\n", dialect=Dialect.NGSPICE
+    )
+    with pytest.raises(EditError, match=_CHARGE_ON_A_PLAIN_C):
+        netlist.set_param("C1", name, "{2p*V(a)}")
+
+
+@pytest.mark.ngspice_only
+def test_a_charge_loaded_beside_a_value_is_edited_in_place() -> None:
+    # How the library reads such a line is issue #43; until then set_param adds nothing to it.
+    netlist = Netlist.from_text(
+        "t\nV1 a 0 1\nC1 a 0 1p q={1p*V(a)}\n.end\n", dialect=Dialect.NGSPICE
+    )
+    assert _line(netlist.set_param("C1", "q", "{2p*V(a)}"), "C1") == "C1 a 0 1p q={2p*V(a)}"
+
+
+@pytest.mark.ngspice_only
+def test_the_charge_form_still_takes_its_parameters_and_its_expression() -> None:
+    netlist = Netlist.from_text(
+        "t\nV1 a 0 1\nC1 a 0 q={1p*V(a)} m=2\n.end\n", dialect=Dialect.NGSPICE
+    )
+    edited = netlist.set_param("C1", "m", "3").set_expression("C1", "2p*V(a)")
+    assert _line(edited, "C1") == "C1 a 0 q={2p*V(a)} m=3"
+
+
 def test_set_value_on_an_expression_form_points_to_set_expression() -> None:
     with pytest.raises(EditError, match="is written as an expression .*use set_expression"):
         _netlist().set_value("E1", "3")

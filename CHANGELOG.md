@@ -5,6 +5,7 @@
 Fixed:
 
 - **`set_model` on an ngspice capacitor written in the charge form** (`C1 a 0 q={…}`) raised a bare `AssertionError`; it now raises `EditError`. ngspice 47 runs the charge form as a behavioural source and ignores a model written before or after `q=`, so the form takes no model; use `set_expression` to change the charge ([#28](https://github.com/xdylanm/netlistmod/issues/28)). LTspice and xyce are unchanged.
+- **`set_value`, `set_formula` and `set_param(…, "q", …)` on an ngspice capacitor written in the charge form** wrote a line ngspice runs differently from how the library reads it; they now raise `EditError`, pointing to `set_expression`. Beside `q=`, ngspice 47 ignores a plain value, runs a value in braces or quotes as the charge itself, and ignores a second `q=`, all without a warning. `set_param` no longer adds `q=` to an ngspice capacitor with a value or a model either, which ngspice then runs as a charge ([#45](https://github.com/xdylanm/netlistmod/issues/45)). LTspice and xyce, which already refused these edits, are unchanged.
 
 ## 1.1.0 — 2026-12-08
 
