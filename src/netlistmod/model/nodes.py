@@ -199,8 +199,8 @@ class _TwoTerminal(Component):
     ``value_keyword`` is the keyword as written when the value is given as ``r=1k``,
     ``capacitance={c0}`` and similar; it is ``None`` for a positional value. ``flags`` holds an
     LTspice ``noiseless``. ``value_keyword_span`` covers that keyword on xyce (decision 0027 item
-    5), where an edit removes the keyword with its value; it is ``None`` for a positional value
-    and on ngspice and LTspice.
+    5) and ngspice (decision 0036), where an edit removes the keyword with its value; it is
+    ``None`` for a positional value and on LTspice.
     """
 
     value: Value | None

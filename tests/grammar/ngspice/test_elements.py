@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from netlistmod import (
@@ -204,7 +206,7 @@ def test_a_single_comma_separates_fields(line: str) -> None:
         ("C1 15 5 cstd", None, "cstd", []),
         ("CLOAD 2 10 10P", "10P", None, []),
         ("CMOD 3 7 CMODEL L=10u W=1u", None, "CMODEL", [("L", "10u"), ("W", "1u")]),
-        ("C1 a b 1p cmod m=2", "1p", "cmod", [("m", "2")]),
+        ("C1 a b cmod 1p m=2", "1p", "cmod", [("m", "2")]),
     ],
 )
 def test_capacitor_forms(
@@ -223,7 +225,7 @@ def test_capacitor_forms(
         ("LLINK 42 69 1UH", "1UH", None, []),
         ("LSHUNT 23 51 10U IC=15.7MA", "10U", None, [("IC", "15.7MA")]),
         ("L1 15 5 indmod1", None, "indmod1", []),
-        ("L1 a b 1u lmod nt=10", "1u", "lmod", [("nt", "10")]),
+        ("L1 a b lmod 1u nt=10", "1u", "lmod", [("nt", "10")]),
     ],
 )
 def test_inductor_forms(
@@ -234,6 +236,144 @@ def test_inductor_forms(
     assert (element.value.text if element.value else None) == value
     assert (element.model.model_name if element.model else None) == model
     assert [(p.name, p.value.text) for p in element.params] == params
+
+
+@pytest.mark.parametrize(
+    ("line", "value", "keyword", "params"),
+    [
+        ("R1 a b mod 1k", "1k", None, []),
+        ("R1 a b mod {rx} l=10u w=1u", "{rx}", None, ["l", "w"]),
+        ("R1 a b mod r=1k m=2", "1k", "r", ["m"]),
+        ("R1 a b mod m=2 Resistance = 1k", "1k", "Resistance", ["m"]),
+        ("C1 a b mod 1n", "1n", None, []),
+        ("C1 a b mod '2*cx' m=2", "'2*cx'", None, ["m"]),
+        ("C1 a b mod c=1n", "1n", "c", []),
+        ("C1 a b mod m=2 capacitance={cx} ic=1", "{cx}", "capacitance", ["m", "ic"]),
+        ("C1 a b mod ; note\n+ 1n\n+ m=2", "1n", None, ["m"]),
+        ("C1 a b mod \\\\\n1n", "1n", None, []),
+        ("C1 a, b, mod 1n, m=2", "1n", None, ["m"]),
+        ("L1 a b mod 1u", "1u", None, []),
+        ("L1 a b mod INDUCTANCE=1u nt=10", "1u", "INDUCTANCE", ["nt"]),
+    ],
+)
+def test_the_model_may_stand_before_the_value(
+    line: str, value: str, keyword: str | None, params: list[str]
+) -> None:
+    # Decision 0036 items 1 and 3: the only order ngspice 47 runs on C and L, and one of the two
+    # it runs on R; a value written as its keyword fills the value slot wherever it stands.
+    element = _element(line)
+    assert isinstance(element, Resistor | Capacitor | Inductor)
+    assert element.model is not None and element.value is not None
+    assert element.model.model_name == "mod"
+    assert _slice(line, element.model.span) == "mod"
+    assert _slice(line, element.value.span) == value
+    assert element.value_keyword == keyword
+    if keyword is None:
+        assert element.value_keyword_span is None
+    else:
+        assert element.value_keyword_span is not None
+        assert _slice(line, element.value_keyword_span) == keyword
+    assert [param.name for param in element.params] == params
+
+
+@pytest.mark.parametrize(
+    ("line", "column", "reason"),
+    [
+        ("C1 a b 1n mod", 11, r"`mod` after the value: ngspice stops on it; .*`\.\.\. mod 1n`"),
+        ("C1 a b {cx} mod m=2", 13, r"`mod` after the value: .*`\.\.\. mod \{cx\}`"),
+        ("L1 a b 1u mod", 11, r"`mod` after the value: .*`\.\.\. mod 1u`"),
+        ("C1 a b 1n 2N2222", 11, r"`2N2222` after the value: .*starts with a digit.*rename the"),
+        ("R1 a b {1k} 2N2222", 13, r"after a formula value: .*starts with a digit.*rename the"),
+        ("R1 a b {rx} mod", 13, r"after a formula value: ngspice stops on it; .* mod \{rx\}`"),
+        ("R1 a b '2*rx' mod m=2", 15, r"after a formula value: ngspice stops on it; "),
+        ("C1 a,b 1n mod", 11, r"^`mod` after the value: write the model .*with blanks between"),
+        ("C1 a b 1n 2n", 11, "`2n` is in the model's place"),
+        ("C1 a b c=1n mod", 16, ""),
+        ("C1 a b mod, 1n", 15, ""),
+        ("C1 a b mod m=2 1n", 18, ""),
+        ("C1 a b mod 1n mod2", 19, ""),
+        ("R1 a b mod 1k mod2", 19, ""),
+    ],
+)
+def test_a_misplaced_model_is_refused(line: str, column: int, reason: str) -> None:
+    # Decision 0036 items 2 and 4: ngspice 47 stops on every one but the numeric model, which it
+    # reads as the value. The manual writes the value before the model on C and L.
+    error = _reject(line)
+    assert (error.line, error.column) == (2, column)
+    assert re.search(reason, error.reason)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "C1 a,b mod 1n",
+        "C1 a b,mod 1n",
+        "C1 a b ,mod 1n",
+        "C1 a b , mod 1n",
+        "C1 a , b mod 1n",
+        "C1,a b mod",
+        "C1 a,b ; x\n+ mod c=1n",
+        "C1 a b mod, m=2",
+        "C1 a b mod,m=2",
+        "L1 a,b mod 1u",
+        "R1 a,b mod 1k",
+        "R1 a b 1k,mod",
+        "R1 a b 1k , mod",
+        "R1 a b ,1k mod",
+        "R1 a , b 1k mod",
+        "R1 a b 1k mod, m=2",
+    ],
+)
+def test_a_comma_that_hides_the_model_is_refused(line: str) -> None:
+    # Decision 0036 item 7: ngspice 47 splits the line at blanks to find the model, and stops.
+    error = _reject(line)
+    assert error.line == 2 + line[: line.index("mod")].count("\n")
+    assert error.reason.startswith("a comma can keep ngspice from reading `mod` as the model")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "C1 a, b, mod 1n",
+        "C1 a ,b mod 1n , m=2",
+        "C1 a b mod ,m=2",
+        "C1 a b ; x, y\n+ mod 1n",
+        "R1 a, b, 1k, mod m=2",
+        "R1 a,b 1k mod",
+        "R1 a b \\\\\n1k mod",
+        "R1 a b 1k ; x, y\n+ mod",
+        "R1 a b 1k 2N2222",
+    ],
+)
+def test_commas_that_leave_the_model_in_its_place_load(line: str) -> None:
+    element = _element(line)
+    assert isinstance(element, Resistor | Capacitor) and element.model is not None
+    assert element.model.model_name in ("mod", "2N2222")
+
+
+@pytest.mark.parametrize(
+    ("line", "column", "reason"),
+    [
+        ("R1 a b mod 1k r=2k", 15, "given twice, the second time as `r=`"),
+        ("R1 a b mod r=1k resistance=2k", 17, "given twice, the second time as `resistance=`"),
+        ("C1 a b mod 1n m=2 C=2n", 19, "given twice, the second time as `C=`"),
+        ("C1 a b mod c=1n c=2n", 17, "given twice, the second time as `c=`"),
+        ("L1 a b mod 1u inductance=2u", 15, "given twice, the second time as `inductance=`"),
+        ("C1 a b mod cap=1n", 12, "`cap=` gives the capacitance"),
+        ("C1 a b mod 1n cap=2n", 15, "`cap=` gives the capacitance, which the line already has"),
+        ("C1 a b mod 1n q='1n*v(a)'", 15, "a capacitance and a charge `q=`"),
+        ("C1 a b mod c=1n Q={1n*v(a)}", 17, "a capacitance and a charge `Q=`"),
+        ("L1 a b mod l=1u", 12, "`l=` beside a model: ngspice stops on it"),
+        ("L1 a b mod 1u L=2u", 15, "`L=` beside a model: ngspice stops on it"),
+    ],
+)
+def test_a_second_value_beside_a_leading_model_is_refused(
+    line: str, column: int, reason: str
+) -> None:
+    # Decision 0036 item 4: ngspice 47 silently uses one of two values, and stops on L's `l=`.
+    error = _reject(line)
+    assert (error.line, error.column) == (2, column)
+    assert reason in error.reason
 
 
 @pytest.mark.parametrize(
@@ -466,7 +606,6 @@ def test_a_number_is_never_a_model_where_no_value_can_stand(
     ("line", "kind", "model"),
     [
         ("R1 a b 1k 1n4148", Resistor, "1n4148"),
-        ("C1 a b 1p 2N2222", Capacitor, "2N2222"),
         ("D1 a b 1N4148_OJ", Diode, "1N4148_OJ"),
     ],
 )

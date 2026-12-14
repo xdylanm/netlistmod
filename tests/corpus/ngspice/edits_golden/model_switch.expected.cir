@@ -3,7 +3,7 @@ Golden review round 1 (LF)
 .lib vendor.lib tt
 V1 in 0 DC 3
 R1 in out 1k
-R2 out 0  rmod l=20u w=1u ; load
+R2 out 0 rmod l=20u w=1u ; load
 D1 out 0 dz
 .model dz d()
 .model rmod r rsh=100

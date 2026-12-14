@@ -644,3 +644,15 @@ Xyce only. A Q, M, J or Z line whose model resolves to a visible `.model` with a
 ```
 
 **What to do:** write the node count the model's level takes, or a model whose level takes the nodes written; rename a node that is also a model's name.
+
+### `DIGIT_LEADING_MODEL`
+
+ngspice only. An R whose model name starts with a digit and follows the value, whether the line was loaded or written by `set_model`. ngspice uses the model there, but before the value, or without one, it reads the name as a number and ignores the model. A warning, on the model name.
+
+```python
+>>> report("t\nR1 a 0 1k 2N2222\n.model 2N2222 r tc1=1m\n.end\n", Dialect.NGSPICE)
+2 11 DIGIT_LEADING_MODEL warning
+
+```
+
+**What to do:** rename the model so it begins with a letter. On a C or L ngspice never uses such a name, and the library refuses the line.

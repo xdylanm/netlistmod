@@ -18,6 +18,9 @@ NGSPICE_ONLY_CASES = {
         "param",
         "resistor model",
         "add a model",
+        "replace a resistor model",
+        "add a value after",
+        "set a keyword value",
     ],
     "test_element_operation_errors": [
         "takes no model",
@@ -26,6 +29,10 @@ NGSPICE_ONLY_CASES = {
         "repeated",
         "type `c`",
         "has no model, so it needs its value",
+        "(set_model C1",
+        "a comma can keep",
+        "after a formula value",
+        "(set_model R1",
     ],
     "test_remove_param_refuses_a_repeated_parameter": ["bipolar area"],
 }
@@ -48,7 +55,7 @@ _CASES: list[tuple[str, str, Operation, str]] = [
         "value after nodes",
         "R1 a b rmod\n.model rmod r",
         lambda n: n.set_value("R1", "1k"),
-        "R1 a b 1k rmod\n.model rmod r",
+        "R1 a b rmod 1k\n.model rmod r",
     ),
     ("capacitor", "C1 a 0 1p", lambda n: n.set_value("c1", "2p"), "C1 a 0 2p"),
     (
@@ -133,16 +140,88 @@ _CASES: list[tuple[str, str, Operation, str]] = [
         ".subckt amp a b\nR1 a b 5k\n.ends",
     ),
     (
-        "add a model after the value",
+        "add a model to a resistor",
         "R1 a b 1k ; c\n.model rm r rsh=100",
         lambda n: n.set_model("R1", "rm"),
-        "R1 a b 1k rm ; c\n.model rm r rsh=100",
+        "R1 a b rm 1k ; c\n.model rm r rsh=100",
+    ),
+    (
+        "add a model to a resistor with a formula",
+        "R1 a b {rx} m=2\n.param rx=1k\n.model rm r",
+        lambda n: n.set_model("R1", "rm"),
+        "R1 a b rm {rx} m=2\n.param rx=1k\n.model rm r",
+    ),
+    (
+        "add a model whose name starts with a digit to a resistor",
+        "R1 a b 1k m=2\n.model 2N2 r",
+        lambda n: n.set_model("R1", "2N2"),
+        "R1 a b 1k 2N2 m=2\n.model 2N2 r",
+    ),
+    (
+        "add a value after a resistor model, as a formula",
+        "R1 a b rm m=2\n.model rm r",
+        lambda n: n.set_formula("R1", "2k"),
+        "R1 a b rm {2k} m=2\n.model rm r",
     ),
     (
         "add a model before parameters",
         "C1 a 0 1p m=2\n.model cm c",
         lambda n: n.set_model("C1", "cm"),
-        "C1 a 0 1p cm m=2\n.model cm c",
+        "C1 a 0 cm 1p m=2\n.model cm c",
+    ),
+    (
+        "add a model to a formula value",
+        "C1 a 0\n+ {2*c0} ; c\n.param c0=1p\n.model cm c",
+        lambda n: n.set_model("C1", "cm"),
+        "C1 a 0 cm\n+ {2*c0} ; c\n.param c0=1p\n.model cm c",
+    ),
+    (
+        "add a model before a keyword value",
+        "C1 a 0 c=1p m=2\n.model cm c",
+        lambda n: n.set_model("C1", "cm"),
+        "C1 a 0 cm c=1p m=2\n.model cm c",
+    ),
+    (
+        "add a model to a keyword resistor",
+        "R1 a b r=1k\n.model rm r",
+        lambda n: n.set_model("R1", "rm"),
+        "R1 a b rm r=1k\n.model rm r",
+    ),
+    (
+        "add a model to an inductor",
+        "L1 a 0 1u nt=2\n.model lm l",
+        lambda n: n.set_model("L1", "lm"),
+        "L1 a 0 lm 1u nt=2\n.model lm l",
+    ),
+    (
+        "add a model to an inductance=",
+        "L1 a 0 inductance=1u\n.model lm l",
+        lambda n: n.set_model("L1", "lm"),
+        "L1 a 0 lm inductance=1u\n.model lm l",
+    ),
+    (
+        "replace a resistor model that stands first",
+        "R1 a b rm 1k\n.model rm r\n.model rm2 r",
+        lambda n: n.set_model("R1", "rm2"),
+        "R1 a b rm2 1k\n.model rm r\n.model rm2 r",
+    ),
+    (
+        "add a value after a capacitor model",
+        "C1 a 0 cm m=2\n.model cm c",
+        lambda n: n.set_value("C1", "1p"),
+        "C1 a 0 cm 1p m=2\n.model cm c",
+    ),
+    (
+        "add a value after an inductor model",
+        "L1 a 0 lm\n.model lm l",
+        lambda n: n.set_value("L1", "1u"),
+        "L1 a 0 lm 1u\n.model lm l",
+    ),
+    (
+        "set a keyword value after a model",
+        "C1 a 0 cm c=1p\n.model cm c",
+        lambda n: n.set_param("C1", "c", "2p"),
+        "C1 a 0 cm c=2p\n.model cm c",
     ),
 ]
 
@@ -153,7 +232,11 @@ _CASES: list[tuple[str, str, Operation, str]] = [
     [
         ("R1 a b 1k rm l=20u w=1u", "R1 a b  rm l=20u w=1u"),
         ("R1 a b\n+ 1k rm", "R1 a b\n+  rm"),
-        ("C1 a b {c0} cm\n.param c0=1p", "C1 a b  cm\n.param c0=1p"),
+        ("C1 a b cm {c0}\n.param c0=1p", "C1 a b cm\n.param c0=1p"),
+        ("C1 a b cm 1p m=2", "C1 a b cm m=2"),
+        ("C1 a b cm m=2 c=1p ic=1", "C1 a b cm m=2 ic=1"),
+        ("C1 a b cm\n+ 1p m=2", "C1 a b cm\n+ m=2"),
+        ("R1 a b rm 1k l=20u w=1u", "R1 a b rm l=20u w=1u"),
     ],
 )
 def test_remove_value(body: str, expected: str) -> None:
@@ -172,9 +255,9 @@ def test_switch_a_resistor_to_its_semiconductor_model() -> None:
         batch.set_param("R2", "l", "20u")
         batch.set_param("R2", "w", "1u")
     edited = batch.result.remove_value("R2")
-    assert _body(edited) == "R2 out 0  rmod l=20u w=1u\n.model rmod r rsh=100"
+    assert _body(edited) == "R2 out 0 rmod l=20u w=1u\n.model rmod r rsh=100"
     back = edited.set_value("R2", "1k")
-    assert _body(back) == "R2 out 0 1k  rmod l=20u w=1u\n.model rmod r rsh=100"
+    assert _body(back) == "R2 out 0 rmod 1k l=20u w=1u\n.model rmod r rsh=100"
 
 
 @pytest.mark.parametrize(
@@ -189,6 +272,31 @@ def test_element_operation(body: str, operation: Operation, expected: str) -> No
     assert _body(netlist) == body  # the original is unchanged
     assert edited.signature() == netlist.signature()
     assert _body(operation(edited)) == expected  # idempotent
+
+
+@pytest.mark.ngspice_only
+@pytest.mark.parametrize("value_first", [True, False])
+@pytest.mark.parametrize("line", ["R1 a 0 mm", "C1 a 0 mm", "L1 a 0 mm"])
+def test_a_batch_sets_a_value_and_a_parameter_in_either_order(line: str, value_first: bool) -> None:
+    # Both go at the end of the model; the value leads (decision 0036 item 5).
+    netlist = _netlist(f"{line}\n.model mm {line[0]}")
+    with netlist.batch() as batch:
+        if value_first:
+            batch.set_value(line[:2], "5")
+        batch.set_param(line[:2], "m", "2")
+        if not value_first:
+            batch.set_value(line[:2], "5")
+    assert _body(batch.result).splitlines()[0] == f"{line} 5 m=2"
+
+
+@pytest.mark.ngspice_only
+def test_set_model_warns_of_a_name_that_starts_with_a_digit() -> None:
+    netlist = _netlist("R1 a 0 1k\n.model 2N2 r\n.model rm r")
+    edited = netlist.set_model("R1", "2N2")
+    (finding,) = [d for d in edited.diagnostics if d.code is DiagnosticCode.DIGIT_LEADING_MODEL]
+    assert finding.severity == "warning" and "rename the model" in finding.message
+    for other in (netlist, netlist.set_model("R1", "rm")):
+        assert DiagnosticCode.DIGIT_LEADING_MODEL not in {d.code for d in other.diagnostics}
 
 
 def test_read_back_after_an_edit() -> None:
@@ -240,7 +348,31 @@ def test_set_model_resolves_through_enclosing_scopes() -> None:
             lambda n: n.set_model("D1", "dm2"),
             "type `npn`",
         ),
-        ("R1 a b r=1k\n.model rm r", lambda n: n.set_model("R1", "rm"), "takes no model"),
+        ("L1 a b l=1u\n.model lm l", lambda n: n.set_model("L1", "lm"), "takes no model"),
+        (
+            "C1 a 0, 1p\n.model cm c",
+            lambda n: n.set_model("C1", "cm"),
+            r"does not parse \(set_model C1",
+        ),
+        ("C1 a,0 1p\n.model cm c", lambda n: n.set_model("C1", "cm"), r"a comma can keep"),
+        ("C1 a 0, c=1p\n.model cm c", lambda n: n.set_model("C1", "cm"), r"a comma can keep"),
+        ("C1 a 0 cm 1p, m=2\n.model cm c", lambda n: n.remove_value("C1"), r"a comma can keep"),
+        (
+            "C1 a 0 cm m=2, c=1p\n.model cm c",
+            lambda n: n.remove_param("C1", "m"),
+            r"a comma can keep",
+        ),
+        ("R1 a 0 1k rm\n.model rm r", lambda n: n.set_formula("R1", "2k"), "after a formula value"),
+        (
+            "R1 a 0 {2*k}\n.param k=1\n.model 2N2 r",
+            lambda n: n.set_model("R1", "2N2"),
+            r"does not parse \(set_model R1",
+        ),
+        (
+            "C1 a 0 1p\n.model 2N2 c",
+            lambda n: n.set_model("C1", "2N2"),
+            r"does not parse \(set_model C1",
+        ),
         ("R1 a b 1k\n.model rm c", lambda n: n.set_model("R1", "rm"), "type `c`"),
         ("R1 a b 1k", lambda n: n.remove_value("R1"), "has no model, so it needs its value"),
         ("D1 a k dm\n.model dm d", lambda n: n.remove_value("D1"), "only R, C and L"),

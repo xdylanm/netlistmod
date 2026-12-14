@@ -14,6 +14,9 @@ C = DiagnosticCode
 NGSPICE_ONLY_CASES = {
     "test_behaviour_table": [
         "R1 a 0 1k rm",
+        "R1 a 0 1k 2N2222",
+        "1k 1n4148",
+        "R1 a 0 1k CD4093",
         "C1 a 0 cm",
         "R1 in out {rx}",
         ".param rx=1k",
@@ -44,6 +47,13 @@ def _codes(body: str, **options: bool) -> list[tuple[DiagnosticCode, str, str]]:
             "D1 a 0 dm\n.subckt s p\nD1 p 0 dm\n.model dm npn\n.ends\n.model dm d",
             [(C.MODEL_TYPE_MISMATCH, "warning", "dm")],
         ),
+        # Decision 0036 item 8: on R, ngspice uses a digit-leading model only after a number.
+        ("R1 a 0 1k 2N2222\n.model 2N2222 r", [(C.DIGIT_LEADING_MODEL, "warning", "2N2222")]),
+        (
+            ".subckt s p\nR1 p 0 1k 1n4148\n.model 1n4148 r\n.ends",
+            [(C.DIGIT_LEADING_MODEL, "warning", "1n4148")],
+        ),
+        ("R1 a 0 1k CD4093\n.model CD4093 r\nD1 a 0 1n4148\n.model 1n4148 d", []),
         ("D1 a 0 dm", [(C.UNRESOLVED_MODEL, "warning", "dm")]),
         ("D1 a 0 dm\n.include models.lib", [(C.UNRESOLVED_MODEL, "info", "dm")]),
         ("X1 in out DIV\n.subckt div a b\nR1 a b 1\n.ends", []),

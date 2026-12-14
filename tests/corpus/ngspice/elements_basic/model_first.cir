@@ -1,0 +1,13 @@
+model before value
+* the model stands before the value, positional or written as a keyword (decision 0036)
+R1 in a rmod 1k
+R2 a 0 rmod r=1k
+R3 a 0 1k rmod
+C1 a 0 cstd 1n m=2
+C2 a 0 cstd c={cval}
+C3 a 0 cstd ; the value is on the next line
++ 1n
+L1 a b indmod1 1u
+L2 b c indmod1 m=2 inductance=1u
+R4 c 0 1k
+.end

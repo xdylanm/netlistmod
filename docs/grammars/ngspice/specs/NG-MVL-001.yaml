@@ -1,0 +1,38 @@
+id: NG-MVL-001
+dialect: ngspice
+construct: a value after the model on R, C and L
+manual_ref:
+- '[ngspice-manual] §3.3.2 "Semiconductor Resistors"'
+- '[ngspice-manual] §3.3.6 "Capacitors"'
+- '[ngspice-manual] §3.3.10 "Inductors"'
+status: observed
+validated_on:
+- solver: ngspice
+  version: '47'
+  date: '2026-12-13'
+validation_note: The manual's general forms write the value before the model and do not mention the other
+  order. ngspice 47 runs the model first on R, C and L, and on C and L it stops on the manual's order,
+  so this reading rests on the solver (decision 0036).
+grammar:
+- r_model_value
+- c_model_value
+- l_model_value
+tests:
+- tests/grammar/ngspice/test_elements.py::test_the_model_may_stand_before_the_value
+- tests/grammar/ngspice/test_elements.py::test_a_misplaced_model_is_refused
+- tests/grammar/ngspice/test_elements.py::test_a_second_value_beside_a_leading_model_is_refused
+- tests/solver/test_ngspice_model_order.py::test_the_accepted_orders_run_and_use_the_model
+- tests/solver/test_ngspice_model_order.py::test_the_refused_orders_stop_ngspice
+- tests/solver/test_ngspice_model_order.py::test_a_second_value_runs_and_is_refused
+- tests/solver/test_ngspice_model_order.py::test_a_digit_leading_model_is_read_as_a_number
+- tests/solver/test_ngspice_model_order.py::test_a_comma_can_make_ngspice_run_the_other_order
+- tests/solver/test_ngspice_model_order.py::test_set_formula_after_a_resistor_model_runs
+- tests/grammar/ngspice/test_elements.py::test_a_comma_that_hides_the_model_is_refused
+- tests/grammar/ngspice/test_elements.py::test_commas_that_leave_the_model_in_its_place_load
+- tests/solver/test_ngspice_model_order.py::test_set_model_and_set_value_write_lines_that_run
+- tests/solver/test_ngspice_solver_elements.py::test_accept_corpus_runs_in_ngspice
+notes: 'The value follows the model with no comma between them and no parameter before a positional value
+  (ngspice 47 stops on both). ngspice splits the line at blanks only, so the model must also stand
+  alone between blanks, as the fourth field (decision 0036 item 7). Written as its keyword (r=, c=, l= and the long names), it may stand among
+  the parameters and fills the value slot; l= beside a model stops ngspice and is refused. A second value,
+  cap= or q= beside the value is refused: ngspice uses one and drops the other without a word.'

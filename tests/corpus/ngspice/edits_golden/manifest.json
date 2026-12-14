@@ -63,7 +63,7 @@
     "model.expected.cir": "18e36d4950beff0abdf9c04b34ba6f2ab0148503b12e0f33807ea108ab40d6b5",
     "model_params.expected.cir": "1f4419aa4e1f2c2133c8240789bfb59af7c2f0951877d7aac6d45889f8361aeb",
     "model_switch.expected.cir": {
-      "sha256": "d718220cd14e7ac2f5f97a54c215641e3663e5a3dfec98657552fdf765577f8a",
+      "sha256": "9405a09772506e03e524aa364ce9bb8a3a6e3ac170309068ec3b1cca4c634a90",
       "solver": {
         "stubs": {
           "old_models.lib": "old_models.inc",
@@ -97,7 +97,7 @@
       }
     },
     "value.expected.cir": "88f5a27d5aa014cb39234b3df5a33c5ebec75e1a9bef1aeb5fad8740745577e9",
-    "value_before_model.expected.cir": "8d3cd2ae2aa6992e68f23b41d9d0a43175129c7cc02bd9b2f0015dac292eb768",
+    "value_before_model.expected.cir": "022ff47d4be7504a7a0eb221a26b76cddb274f41ca28d628acf11b76058b981c",
     "add_lib_block.expected.cir": {
       "sha256": "f16be5ae0ef2094685cde1e8055276788010a9c233d7547538645370898c7e7d",
       "solver": {

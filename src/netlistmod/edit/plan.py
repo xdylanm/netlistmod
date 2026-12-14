@@ -37,13 +37,15 @@ class Edit:
     """Replace ``span`` of the original text with ``text``; ``reason`` explains it in messages.
 
     ``slots`` lists the parts of ``text`` the write-time slot check verifies; a plan built by
-    hand may leave it empty.
+    hand may leave it empty. ``leads`` puts an insertion before the others at its offset,
+    whatever the submission order: an element's value comes before its parameters.
     """
 
     span: Span
     text: str
     reason: str = ""
     slots: tuple[SlotCheck, ...] = ()
+    leads: bool = False
 
 
 @dataclass(frozen=True, slots=True, init=False)
@@ -72,13 +74,19 @@ class EditPlan:
         """The edits in application order; ``EditError`` if two of them overlap.
 
         Edits are sorted by start offset; at one offset an insertion comes before a replacement,
-        and insertions keep their submission order. Two edits overlap when they share a
-        character or an insertion falls strictly inside a replacement (``Span.overlaps``), so
-        two edits of the same non-empty span are an error, never last-wins.
+        and insertions keep their submission order, those that lead first. Two
+        edits overlap when they share a character or an insertion falls strictly inside a
+        replacement (``Span.overlaps``), so two edits of the same non-empty span are an error,
+        never last-wins.
         """
         ordered = sorted(
             enumerate(self.edits),
-            key=lambda entry: (entry[1].span.start, not entry[1].span.is_empty, entry[0]),
+            key=lambda entry: (
+                entry[1].span.start,
+                not entry[1].span.is_empty,
+                not entry[1].leads,
+                entry[0],
+            ),
         )
         edits = tuple(edit for _, edit in ordered)
         replacements = sorted(
