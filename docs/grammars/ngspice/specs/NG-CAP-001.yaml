@@ -53,7 +53,7 @@ tests:
 - tests/solver/test_ngspice_behavioral_probes.py::test_ngspice_runs_one_charge_whatever_stands_beside_it
 notes: 'C n+ n- then a model, a value, or the model and then the value (NG-MVL-001), then parameters; or
   c= / capacitance= as the value. The manual (§3.3.6) writes the value before the model; ngspice 47 stops
-  on that order, its own example included, so it is a ParseError (decision 0036). A value or a model is required (§3.3.7: without a value,
+  on that order, its own example included, so it is a ParseError (manual-error, decision 0036). A value or a model is required (§3.3.7: without a value,
   the capacitance comes from mname). The charge form q=''expr'' or q={expr} loads with value None and the
   expression in charge (decision 0016 item 4).
   ngspice 47 ignores a model written before or after q= (the charge form keeps its own capacitance),

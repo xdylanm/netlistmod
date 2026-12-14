@@ -314,7 +314,7 @@ These agree: a part number such as `1n4148`, `1N4148_OJ`, `CD4093`, `74HC00`, `4
 
 | Solver behavior | Library behavior | Evidence |
 |---|---|---|
-| Stops on a model after the value of a C or L (`C1 a 0 1n cmod`), the order the manual writes (§3.3.6, §3.3.10), its own example included. Runs that order on R. | `ParseError` on C and L, which says to put the model first; loads on R. The library leaves the manual here, since the line cannot run. | `test_the_refused_orders_stop_ngspice`; `elements_rejects/c_model_after_value.cir`, `l_model_after_value.cir` |
+| Stops on a model after the value of a C or L (`C1 a 0 1n cmod`), the order the manual writes (§3.3.6, §3.3.10), its own example included. Runs that order on R. | `ParseError` on C and L, which says to put the model first; loads on R. `manual-error`: the manual is wrong, and the library follows the solver (decision 0036 item 2). | `test_the_refused_orders_stop_ngspice`; `elements_rejects/c_model_after_value.cir`, `l_model_after_value.cir` |
 | Runs the model before the value on R, C and L (`C1 a 0 cmod 1n`, `cmod c=1n`) and uses it; the manual does not mention the order. | Loads (NG-MVL-001, `observed`). | `test_the_accepted_orders_run_and_use_the_model`; `elements_basic/model_first.cir` |
 | Stops on `L1 a 0 lmod l=1u`; runs `lmod inductance=1u`. | `ParseError` at `l=`; the long name loads. | `test_the_refused_orders_stop_ngspice`; `elements_rejects/l_keyword_beside_model.cir` |
 | Runs two values beside a model (`cmod 1n c=2n`, `rmod 1k r=2k`) and uses one of them, without a warning; runs `cmod cap=1n`. | `ParseError` at the second value, or at `cap=`. | `test_a_second_value_runs_and_is_refused`; `elements_rejects/model_then_two_values.cir` |

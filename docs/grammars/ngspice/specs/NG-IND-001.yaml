@@ -36,7 +36,7 @@ tests:
 - tests/solver/test_ngspice_number_model_probes.py::test_number_model_probes
 notes: L n+ n- then a model, a value, or the model and then the value (NG-MVL-001), then parameters; or
   l= / inductance= as the value (l= not beside a model). The manual (§3.3.10) writes the value before
-  the model; ngspice 47 stops on that order, so it is a ParseError (decision 0036). nt= is an ordinary parameter. RKM is not accepted for L
+  the model; ngspice 47 stops on that order, so it is a ParseError (manual-error, decision 0036). nt= is an ordinary parameter. RKM is not accepted for L
   (4u7 is a ParseError in both modes).
   A field read as a number (digits, then letters only, as in 2, 2p or 4093) after the value is never
   the model and is a ParseError (decision 0024, extending decision 0021 item 1); ngspice 47 reads it
