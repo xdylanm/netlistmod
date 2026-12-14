@@ -91,6 +91,7 @@ class _KeywordValue:
 
     keyword: str
     value: Value
+    keyword_span: Span
 
 
 @dataclass(frozen=True, slots=True)

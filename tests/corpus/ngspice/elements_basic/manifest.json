@@ -36,6 +36,12 @@
         "harness": "elements_harness.inc"
       }
     },
-    "source_functions.cir": "94bc6a5b2dcd94158ec2fab462a88ad5a6499bac66ca453d9cad7636dd4d3f96"
+    "source_functions.cir": "94bc6a5b2dcd94158ec2fab462a88ad5a6499bac66ca453d9cad7636dd4d3f96",
+    "model_first.cir": {
+      "sha256": "a32a6a607e484a2408248c88e93fc59c28f9cfb666abecd75505c2e60ae16561",
+      "solver": {
+        "harness": "elements_harness.inc"
+      }
+    }
   }
 }

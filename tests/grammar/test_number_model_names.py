@@ -12,11 +12,9 @@ from __future__ import annotations
 import pytest
 
 from netlistmod import (
-    Capacitor,
     Component,
     Dialect,
     Diode,
-    Inductor,
     ParseError,
     Resistor,
     SourceText,
@@ -109,8 +107,6 @@ def test_a_part_number_is_a_model_name(
     ("template", "kind"),
     [
         ("R1 a 0 1k {name}", Resistor),
-        ("C1 a 0 1p {name}", Capacitor),
-        ("L1 a 0 1u {name}", Inductor),
     ],
 )
 def test_a_part_number_after_an_ngspice_value_is_a_model_name(
@@ -119,6 +115,19 @@ def test_a_part_number_after_an_ngspice_value_is_a_model_name(
     element = _parse(template.format(name=name), Dialect.NGSPICE)
     assert isinstance(element, kind)
     assert getattr(element, "model").model_name == name
+
+
+@pytest.mark.parametrize("name", _PARTS)
+@pytest.mark.parametrize("template", ["C1 a 0 1p {name}", "L1 a 0 1u {name}"])
+def test_a_part_number_after_a_c_or_l_value_is_refused_as_misplaced(
+    name: str, template: str
+) -> None:
+    # It is a model name, not a number, and on C and L the model stands before the value
+    # (decision 0036 item 2).
+    with pytest.raises(ParseError) as caught:
+        _parse(template.format(name=name), Dialect.NGSPICE)
+    assert f"`{name}` after the value" in caught.value.reason
+    assert "model's place" not in caught.value.reason
 
 
 @pytest.mark.parametrize("dialect", _BOTH, ids=lambda dialect: dialect.value)

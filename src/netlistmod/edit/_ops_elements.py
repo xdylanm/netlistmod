@@ -35,6 +35,7 @@ from netlistmod.edit._ops_common import (
     _element,
     _insert,
     _last_field_end,
+    _ngspice_model_point,
     _refuse_impedance_flag,
     _refuse_over_comment,
     _removal_edit,
@@ -102,11 +103,11 @@ def set_value(
     in_definition: bool = False,
     reason: str = "",
 ) -> list[Edit]:
-    """Replace the value of an R, C or L line, or add one after the nodes (on xyce after the
-    model, which comes first; decision 0027 item 5); replace a source's DC value (never adding
-    one or a ``DC`` keyword); or replace the gain of an E, F, G or H line (decision 0015 item
-    10). A C written with its charge (``q=``) takes no value: use ``set_expression`` (ngspice:
-    issue #45).
+    """Replace the value of an R, C or L line, or add one after the model (decision 0027 item 5
+    on xyce, decision 0036 on ngspice), or on an ngspice R after the nodes, before the model;
+    replace a source's DC value (never adding one or a ``DC`` keyword); or replace the gain of an
+    E, F, G or H line (decision 0015 item 10). A C written with its charge (``q=``) takes no
+    value: use ``set_expression`` (ngspice: issue #45).
 
     On xyce T, O and the five Y devices have no value slot (decision 0033 item 13): YLIN, like
     O, keeps its values in its model (use ``set_model_param``); T, YTRANSLINE, YDELAY, YACC and
@@ -132,7 +133,7 @@ def set_value(
                 "quotes as the charge itself; use set_expression to change the charge"
             )
         point = element.nodes[-1].span.end
-        if model_first and element.model is not None:
+        if element.model is not None and (model_first or not isinstance(element, Resistor)):
             point = element.model.span.end
         return [_insert(point, conventions.field(value), reason, _VALUE, 1)]
     if isinstance(element, _SOURCES):
@@ -540,21 +541,22 @@ def set_model(
     allow_external: bool = False,
 ) -> list[Edit]:
     """Replace the model name of an R, C, L, D, Q, M, J, Z, S, W, O, U, Y, P, ngspice A or N line,
-    or add one after the value of an R, C or L line that has none (decision 0007 item 3; review
-    round 1; decision 0019: O takes LTRA, U URC, Y TXL and P CPL; decision 0020: A and N take any
-    type that is not built in; decision 0033: on xyce O takes LTRA, YTRANSLINE TRANSLINE, YLIN LIN
-    and YMEMRISTOR MEMRISTOR, and a wrong type says that Xyce stops; YDELAY and YACC take no
-    model; decision 0034: a digital U takes DIG, and a wrong type says the same). The switch types
-    are the dialect's: on ngspice and LTspice S takes
-    an SW model and W a CSW model (decisions 0014 and 0015); on xyce every form of S and W takes
-    VSWITCH, ISWITCH or SWITCH (decision 0032 item 9). On
-    xyce the model of an R, C or L goes right after the nodes, also beside a value written ``R=``,
-    ``C=`` or ``L=`` (decision 0027 item 5). An xyce M may take the name of a set of bins
-    (``nch`` for ``nch.1``, ``nch.2``), resolved as the index resolves it; a set with a bin whose
-    type the M does not take is refused (decision 0031 item 9).
+    or add one to an R, C or L line that has none: on ngspice right after the nodes, but after a
+    positional value on R (decision 0007 item 3; review round 1; decision 0036). O takes LTRA, U
+    URC, Y TXL and P CPL (decision 0019); A and N take any type that is not built in (decision
+    0020); on xyce O takes LTRA, YTRANSLINE TRANSLINE, YLIN LIN and YMEMRISTOR MEMRISTOR, and a
+    wrong type says that Xyce stops; YDELAY and YACC take no model (decision 0033); a digital U
+    takes DIG, and a wrong type says the same (decision 0034). The switch types
+    are the dialect's: on ngspice and LTspice S takes an SW model and W a CSW model (decisions
+    0014 and 0015); on xyce every form of S and W takes VSWITCH, ISWITCH or SWITCH (decision 0032
+    item 9). On xyce the model of an R, C or L goes right after the nodes, also beside a value
+    written ``R=``, ``C=`` or ``L=`` (decision 0027 item 5). An xyce M may
+    take the name of a set of bins (``nch`` for ``nch.1``, ``nch.2``), resolved as the index
+    resolves it; a set with a bin whose type the M does not take is refused (decision 0031
+    item 9).
 
-    On ngspice a value written ``r=1k`` and a C written with its charge (``q=``; issue #28) are
-    forms that take no model."""
+    On ngspice an L whose value is written ``l=1u`` (decision 0036) and a C written with its
+    charge (``q=``; issue #28) are forms that take no model."""
     element = _element(netlist, designator, scope, in_definition)
     if isinstance(element, LosslessLine):
         raise EditError(f"`{designator}` is {_a_kind(element)} and has no model")
@@ -588,14 +590,16 @@ def set_model(
     if form.no_model is not None and isinstance(element, _TWO_TERMINAL):
         raise EditError(f"`{designator}` takes no model: {form.no_model}")
     if (
-        isinstance(element, _TWO_TERMINAL)
+        isinstance(element, Inductor)
         and element.model is None
         and element.value_keyword is not None
+        and element.value_keyword.lower() == "l"
         and not form.model_first
     ):
+        # ngspice 47 stops on `l=` beside a model, though it runs `inductance=` (decision 0036).
         raise EditError(
             f"`{designator}` writes its value as `{element.value_keyword}=…`, a form that takes "
-            "no model; use set_value to write a positional value first"
+            "no model: ngspice stops on it; write the value without its keyword by hand first"
         )
     if isinstance(element, Capacitor) and element.charge is not None and not form.model_first:
         # ngspice 47 runs the charge form as a behavioural source and ignores a model, before or
@@ -651,9 +655,9 @@ def set_model(
         assert isinstance(element, _TWO_TERMINAL)
         point = element.nodes[-1].span.end
         return [_insert(point, conventions.field(model), reason, _MODEL, 1)]
-    # Without a model the grammar requires a value; the model goes right after it.
-    assert isinstance(element, _TWO_TERMINAL) and element.value is not None
-    return [_insert(element.value.span.end, conventions.field(model), reason, _MODEL, 1)]
+    assert isinstance(element, _TWO_TERMINAL)
+    point = _ngspice_model_point(element)
+    return [_insert(point, conventions.field(model), reason, _MODEL, 1)]
 
 
 # Why an xyce Y device without a model takes none (decision 0033 item 7).
@@ -674,7 +678,9 @@ def remove_value(
     in_definition: bool = False,
 ) -> list[Edit]:
     """Remove the value of an R, C or L line that also names a model, so the model's geometry
-    applies (review round 1). The separator before the value stays.
+    applies (review round 1). On an ngspice R whose value comes before its model the separator
+    before the value stays; after the model the whole field goes with the separator before it, a
+    value written ``r=``, ``c=`` or ``inductance=`` with its keyword (decision 0036).
 
     On xyce (decision 0027 item 5; xm1-tasks 5.1 points 10 and 11) the whole field goes with the
     separator before it, a value written ``R=``, ``C=`` or ``L=`` with its keyword. It is
@@ -701,9 +707,10 @@ def remove_value(
             f"`{designator}` has no model, so it needs its value; add a model with set_model first"
         )
     reason = f"remove_value {designator}"
-    if not form.model_first:
+    if form.model_first:
+        _refuse_without_geometry(netlist, element)
+    elif element.model is not None and element.value.span.end <= element.model.span.start:
         return [Edit(element.value.span, "", reason)]
-    _refuse_without_geometry(netlist, element)
     field = element.value.span
     name = "value"
     if element.value_keyword is not None:

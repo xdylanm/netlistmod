@@ -446,6 +446,34 @@
       "column": 8,
       "error": "ParseError",
       "note": "a number as an N line's model (ngspice stops)"
+    },
+    "c_model_after_value.cir": {
+      "sha256": "4a7a9bc3829d6c79fe7fed8d9d63b54b14cf1bbf6504473e743747e3fc7a1b4d",
+      "line": 2,
+      "column": 11,
+      "error": "ParseError",
+      "note": "a C model after the value (the manual writes this order; ngspice stops; decision 0036)"
+    },
+    "l_model_after_value.cir": {
+      "sha256": "4d24a10ce60844c04500bdd767db0a36e0d99b3eb7389d30ac2ca1fd2dc4ed51",
+      "line": 2,
+      "column": 11,
+      "error": "ParseError",
+      "note": "an L model after the value (the manual writes this order; ngspice stops; decision 0036)"
+    },
+    "model_then_two_values.cir": {
+      "sha256": "0e8f88ed4b7734031d218d7883a2a042c3e08b2bf7f299db046c93261e5e7142",
+      "line": 2,
+      "column": 16,
+      "error": "ParseError",
+      "note": "two values beside a leading model (ngspice silently uses one; decision 0036)"
+    },
+    "l_keyword_beside_model.cir": {
+      "sha256": "47c88df5ba6afaa63fe740c064a5297a86a815faec34e56df1cd4058571109a6",
+      "line": 2,
+      "column": 13,
+      "error": "ParseError",
+      "note": "l= beside an L model (ngspice stops; decision 0036)"
     }
   }
 }

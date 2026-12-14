@@ -51,9 +51,10 @@ What the parser accepts (details and citations are in
   `1µ`), formulas (`{expr}` or `'expr'`), or, with `rkm=True` and for R and C only, RKM values.
   A bare expression such as `1.1*Rx` is rejected on ngspice; LTspice's values are
   [different](#ltspice).
-- **R, C, L**: a value, a model, or both, then `name=value` parameters; or a keyword value
-  (`r=1k`, `c={c0}`, `l='expr'`), recorded in `value_keyword`. Parameter names are not
-  checked.
+- **R, C, L**: a value, a model, or both, then `name=value` parameters; the value may be written
+  as a keyword (`r=1k`, `c={c0}`, `l='expr'`), recorded in `value_keyword`. With both on
+  ngspice, the model comes first (`C1 a 0 cmod 1n`); only R also takes it after the value.
+  Parameter names are not checked.
 - **K**: two or more inductor names, then the coupling value.
 - **V, I**: an optional DC value (with or without `DC`), then an optional `AC` magnitude and
   phase, and a source function in `stimulus` (`PULSE`, `SIN`, `PWL`, …), before or after them.
@@ -398,7 +399,7 @@ the library does not read, are in the [device matrix](../grammars/xyce/devices.m
 ```
 
 - **R, C and L** write the model right after the nodes, then the value (positional, or `R=`,
-  `C=`, `L=`); the ngspice order, value then model, is a `ParseError` that says so. A C may give
+  `C=`, `L=`); value then model is a `ParseError` that says so. A C may give
   its charge as `Q=`. K may name a `CORE` model.
 - **V and I** take DC and AC parts and the functions PULSE, SIN, EXP, SFFM, PAT and PWL (with
   `FILE`, `TD=` and `R=`). A bare `AC` is refused with the hint to write `AC 0`.

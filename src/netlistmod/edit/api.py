@@ -51,9 +51,9 @@ class _Operations(Generic[_R]):
     def set_value(
         self, designator: str, value: str, *, scope: ScopePath = (), in_definition: bool = False
     ) -> _R:
-        """Set the value of an R, C or L line (adding it after the nodes when the line has
-        only a model), replace the DC value of a V or I line, or replace the gain of an E, F,
-        G or H line.
+        """Set the value of an R, C or L line (adding it when the line has only a model: after
+        the model on C and L, before it on R), replace the DC value of a V or I line, or
+        replace the gain of an E, F, G or H line.
 
         ``value`` is written as given into exactly the value's span (for ``r=1k``, only
         ``1k``). ``EditError`` for a line without a value slot: D, Q, M, J, Z, S, W, X and B;
@@ -146,7 +146,10 @@ class _Operations(Generic[_R]):
         allow_external: bool = False,
     ) -> _R:
         """Replace the model name of an R, C, L, D, Q, M, J, Z, S, W, O, U, Y or P line, or add one
-        after the value of an R, C or L line that has none (``R1 a b 1k`` → ``R1 a b 1k rmod``).
+        to an R, C or L line that has none. On ngspice it goes after the value of an R
+        (``R1 a b 1k`` → ``R1 a b 1k rmod``), and right after the nodes on C and L, the only
+        order ngspice runs there (``C1 a b 1n`` → ``C1 a b cmod 1n``), and before a value
+        written ``r=1k``.
 
         The model must resolve from the element's scope with a type allowed for the element
         (R → ``R``, C → ``C``, L → ``L``, D → ``D``, Q → ``NPN`` or ``PNP``, M → ``NMOS``,
@@ -154,8 +157,8 @@ class _Operations(Generic[_R]):
         ``NIGBT`` or ``PIGBT``, S → ``SW``, W → ``CSW``, O → ``LTRA``, U → ``URC``, Y → ``TXL``,
         P → ``CPL``), otherwise ``EditError``. An unresolved model is accepted only with
         ``allow_external=True`` when an ``.include``, ``.lib`` or opaque ``.if`` or ``.lib`` block
-        is in a searched scope (decision 0007 item 3). On ngspice a value written
-        ``r=1k`` takes no model, nor does a C written with its charge (``q=``).
+        is in a searched scope (decision 0007 item 3). On ngspice an L whose
+        value is written ``l=1u`` takes no model, nor does a C written with its charge (``q=``).
         ngspice uses a given value over the model's geometry; see :meth:`remove_value`. LTspice
         has no R, C or L model, so there an R, C or L line is an ``EditError``.
 
@@ -280,7 +283,9 @@ class _Operations(Generic[_R]):
         """Remove the value of an R, C or L line that names a model, so the model's geometry
         applies (``R1 a b 1k rmod l=20u w=1u`` → ``R1 a b  rmod l=20u w=1u``).
 
-        Only the value's text is removed; the blank before it stays. ``EditError`` if the line
+        Where the value comes before the model, only its text is removed and the blank before it
+        stays; after the model the whole field goes (``C1 a b cmod 1n`` → ``C1 a b cmod``).
+        ``EditError`` if the line
         has no value or no model (it would have neither, which the grammar forbids), and always
         on LTspice, which has no R, C or L model.
         """

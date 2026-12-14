@@ -49,8 +49,10 @@ class _Line:
         self.parts.append(text)
         self.fields.append((role, start, start + len(text)))
 
-    def gap(self, rng: random.Random) -> None:
+    def gap(self, rng: random.Random, *, comma: bool = True) -> None:
         choice = rng.randrange(10)
+        if choice == 2 and not comma:
+            choice = 4
         if choice == 0:
             self.parts.append(" ; c\n+ ")
             self.comments += 1
@@ -105,8 +107,13 @@ def _element(index: int, rng: random.Random) -> _Line:
     if letter in "RCL":
         line.gap(rng)
         if rng.random() < 0.8:
+            order = rng.random()
+            if order < 0.3:
+                # The model first, with no comma before the value (decision 0036).
+                line.add("model", rng.choice(MODELS[:2]))
+                line.gap(rng, comma=False)
             line.add("value", _value(rng))
-            if rng.random() < 0.3:
+            if order >= 0.8 and letter == "R":
                 line.gap(rng)
                 line.add("model", rng.choice(MODELS[:2]))
         else:

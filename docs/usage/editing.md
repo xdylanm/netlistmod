@@ -264,6 +264,21 @@ R2 out 0  rmod l=20u w=1u
 
 ```
 
+On a C or L the model goes before the value, the only order ngspice runs there, and removing the
+value leaves no extra blank.
+
+```python
+>>> rc = Netlist.from_text(
+...     "t\nR1 in out 1k\nC1 out 0 1n m=2\n.model cmod c cj=1u\n.end\n", dialect=Dialect.NGSPICE
+... )
+>>> rc = rc.set_model("C1", "cmod")
+>>> print(rc.text.splitlines()[2])
+C1 out 0 cmod 1n m=2
+>>> print(rc.remove_value("C1").text.splitlines()[2])
+C1 out 0 cmod m=2
+
+```
+
 `set_model_param` also fills empty parentheses: `.model dz d()` becomes `.model dz d(n=1.5)`.
 
 ## Edit a transistor

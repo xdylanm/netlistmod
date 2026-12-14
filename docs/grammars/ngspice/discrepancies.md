@@ -307,3 +307,15 @@ Decision 0024, extending decision 0021 item 1: a field the grammar reads as a nu
 | Reads `R1 a 0 1k 2` with `.model 2 R` as a 2 Ω resistor and `R1 a 0 1k 4093` as 4093 Ω: a number after the value is the value, not the model. It reads `C1 a 0 1p 2p` as 2 pF and runs `L1 a 0 1u 2`. | `ParseError` at the number (before M20 the library read a model `4093`, a misread). | `test_a_number_after_a_value_is_the_value`; `r-number-after-value`, `r-4093-after-value`, `c-number-after-value`, `l-number-after-value` |
 
 These agree: a part number such as `1n4148`, `1N4148_OJ`, `CD4093`, `74HC00`, `4N25` or `2N2` is a model name on D, S and after an R value, and a subcircuit named `4093` runs and loads (`d-part-*`, `s-part`, `r-part-after-value`, `x-number-subcircuit`). A `|` in a node name (`a|b`) and a model name (`d|x`) runs and loads; the manual's excluded list does not contain it (NG-NOD-001; `test_a_bar_in_a_node_and_a_model_name_runs_and_loads`).
+
+## Model order on R, C and L (ngspice 47, 2026-12-13; issue #47)
+
+[Decision 0036](../../decisions/0036-ngspice-model-before-value.md). The tests are in `tests/solver/test_ngspice_model_order.py`; the models there double the value, so each result shows whether the model was used.
+
+| Solver behavior | Library behavior | Evidence |
+|---|---|---|
+| Stops on a model after the value of a C or L (`C1 a 0 1n cmod`), the order the manual writes (§3.3.6, §3.3.10), its own example included. Runs that order on R. | `ParseError` on C and L, which says to put the model first; loads on R. The library leaves the manual here, since the line cannot run. | `test_the_refused_orders_stop_ngspice`; `elements_rejects/c_model_after_value.cir`, `l_model_after_value.cir` |
+| Runs the model before the value on R, C and L (`C1 a 0 cmod 1n`, `cmod c=1n`) and uses it; the manual does not mention the order. | Loads (NG-MVL-001, `observed`). | `test_the_accepted_orders_run_and_use_the_model`; `elements_basic/model_first.cir` |
+| Stops on `L1 a 0 lmod l=1u`; runs `lmod inductance=1u`. | `ParseError` at `l=`; the long name loads. | `test_the_refused_orders_stop_ngspice`; `elements_rejects/l_keyword_beside_model.cir` |
+| Runs two values beside a model (`cmod 1n c=2n`, `rmod 1k r=2k`) and uses one of them, without a warning; runs `cmod cap=1n`. | `ParseError` at the second value, or at `cap=`. | `test_a_second_value_runs_and_is_refused`; `elements_rejects/model_then_two_values.cir` |
+| Runs `C1 a 0 2N2 1n` with `.model 2N2 C`, and ignores the model: its name starts with a digit. | `ParseError`, in this order and the other. Rename the model, or leave the value out. | `test_a_digit_leading_model_beside_a_value_is_ignored` |

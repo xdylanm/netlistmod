@@ -1731,6 +1731,16 @@
    "nodes": 24
   }
  },
+ "elements_basic/model_first.cir": {
+  "rkm": {
+   "digest": "a6f30275fed78673ff5b69f20e9e32dd91ebda7f16c1f27f836b259ecd3f6107",
+   "nodes": 51
+  },
+  "standard": {
+   "digest": "a6f30275fed78673ff5b69f20e9e32dd91ebda7f16c1f27f836b259ecd3f6107",
+   "nodes": 51
+  }
+ },
  "elements_basic/resistors.cir": {
   "rkm": {
    "digest": "a1ed3d8f33f69d0d4ccd75345b585718ac4b9a5d4d6a318b69f22399477ace0a",
@@ -1920,6 +1930,20 @@
     "field separator",
     "trailing comment (`;`, `$` or `//`)"
    ],
+   "line": 2
+  }
+ },
+ "elements_rejects/c_model_after_value.cir": {
+  "rkm": {
+   "column": 11,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  },
+  "standard": {
+   "column": 11,
+   "error": "ParseError",
+   "expected": [],
    "line": 2
   }
  },
@@ -2289,6 +2313,34 @@
    "line": 9
   }
  },
+ "elements_rejects/l_keyword_beside_model.cir": {
+  "rkm": {
+   "column": 13,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  },
+  "standard": {
+   "column": 13,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  }
+ },
+ "elements_rejects/l_model_after_value.cir": {
+  "rkm": {
+   "column": 11,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  },
+  "standard": {
+   "column": 11,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  }
+ },
  "elements_rejects/missing_node.cir": {
   "rkm": {
    "column": 5,
@@ -2298,6 +2350,20 @@
   },
   "standard": {
    "column": 5,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  }
+ },
+ "elements_rejects/model_then_two_values.cir": {
+  "rkm": {
+   "column": 16,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  },
+  "standard": {
+   "column": 16,
    "error": "ParseError",
    "expected": [],
    "line": 2

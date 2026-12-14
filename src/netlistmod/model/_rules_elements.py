@@ -109,6 +109,12 @@ class ElementsRules(_Rules):
 
     value = r_value
 
+    r_model_value = r_value
+
+    c_model_value = r_value
+
+    l_model_value = r_value
+
     def param(self, children: list[Any]) -> _Field:
         def build(name: Token) -> ParamAssignment:
             # [gap] WORD EQ value: the value is the last token.
@@ -185,7 +191,7 @@ class ElementsRules(_Rules):
 
     def r_keyword_value(self, children: list[Any]) -> _Field:
         def build(keyword: Token) -> _KeywordValue:
-            return _KeywordValue(str(keyword), self._value(children[-1]))
+            return _KeywordValue(str(keyword), self._value(children[-1]), _span(keyword))
 
         return self._field(children, build)
 
@@ -480,27 +486,84 @@ class ElementsRules(_Rules):
     def _two_terminal(
         self, kind: type[Resistor | Capacitor | Inductor], element: _Element, **extra: Any
     ) -> _Item:
-        keyword_value = element.optional(_KeywordValue)
-        value: Value | None
-        keyword: str | None
-        if keyword_value is not None:
-            value, keyword = keyword_value.value, keyword_value.keyword
-        else:
-            value = next(iter(element.values()), None)
-            keyword = None
+        keyword_value = next(iter(element.all(_KeywordValue)), None)
+        positional = next(iter(element.values()), None)
+        value = keyword_value.value if keyword_value is not None else positional
         model = element.optional(ModelReference)
         if model is not None:
             # Only an ngspice R, C or L has a model (decision 0024).
-            place = "the name after the value" if value is not None else "the name after the nodes"
+            after_value = positional is not None and positional.span.end <= model.span.start
+            place = "the name after the value" if after_value else "the name after the nodes"
             model = self._model_not_number(model, place)
+            if not after_value:
+                self._refuse_a_second_value(kind, element, positional)
+            elif kind is not Resistor:
+                assert positional is not None
+                name = model.model_name
+                value_text = self._source.text[positional.span.start : positional.span.end]
+                # Beside a value, ngspice 47 ignores a model whose name starts with a digit.
+                hint = (
+                    "a model whose name starts with a digit cannot stand beside a value, so "
+                    "rename the model or leave the value out"
+                    if name[0].isdigit()
+                    else "write the model before the value, right after the nodes "
+                    f"(`... {name} {value_text}`)"
+                )
+                raise self._error_at(
+                    model.span.start, f"`{name}` after the value: ngspice stops on it; {hint}"
+                )
         return _Item(
             element.end,
             lambda span: kind(
                 **_common(element, span),
                 value=value,
-                value_keyword=keyword,
+                value_keyword=keyword_value.keyword if keyword_value is not None else None,
+                value_keyword_span=(
+                    keyword_value.keyword_span if keyword_value is not None else None
+                ),
                 model=model,
                 flags=element.all(Flag),
                 **extra,
             ),
         )
+
+    def _refuse_a_second_value(
+        self,
+        kind: type[Resistor | Capacitor | Inductor],
+        element: _Element,
+        positional: Value | None,
+    ) -> None:
+        """Refuse an ngspice R, C or L with its model first that gives its value in a way the
+        library would misread (decision 0036 item 4): twice, beside a charge ``q=``, as ``cap=``,
+        or as ``l=`` on an L, on which ngspice 47 stops."""
+        keywords = element.all(_KeywordValue)
+        if kind is Inductor:
+            for found in keywords:
+                if found.keyword.lower() == "l":
+                    raise self._error_at(
+                        found.keyword_span.start,
+                        f"`{found.keyword}=` beside a model: ngspice stops on it; write the "
+                        "inductance right after the model, without its keyword",
+                    )
+        if len(keywords) > (0 if positional is not None else 1):
+            raise self._error_at(
+                keywords[-1].keyword_span.start,
+                f"the value is given twice, the second time as `{keywords[-1].keyword}=`; ngspice "
+                "silently uses one of them, so write only one",
+            )
+        if kind is not Capacitor:
+            return
+        for param in element.all(ParamAssignment):
+            name = param.name.lower()
+            if name == "cap":
+                raise self._error_at(
+                    param.name_span.start,
+                    f"`{param.name}=` gives the capacitance; write it right after the model, or "
+                    "as `c=`",
+                )
+            if name == "q" and (positional is not None or keywords):
+                raise self._error_at(
+                    param.name_span.start,
+                    f"a capacitance and a charge `{param.name}=` on one line; ngspice silently "
+                    "uses one of them, so write only one",
+                )

@@ -57,6 +57,8 @@ M18 D1 gave five refusals their own message, so their entries lost their expecte
 and ``y_param.cir``. No node, position or error class changed, and no other entry changed.
 M18 D5 added ``structure_basic/nested_if.cir`` (A2-19: a line after an inner ``.endif``), and no
 other entry changed.
+Decision 0036 (issue #47) added ``elements_basic/model_first.cir`` and four ``elements_rejects``
+files; no other entry changed.
 """
 
 from __future__ import annotations

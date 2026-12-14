@@ -18,6 +18,9 @@ NGSPICE_ONLY_CASES = {
         "param",
         "resistor model",
         "add a model",
+        "replace a resistor model",
+        "add a value after",
+        "set a keyword value",
     ],
     "test_element_operation_errors": [
         "takes no model",
@@ -26,6 +29,7 @@ NGSPICE_ONLY_CASES = {
         "repeated",
         "type `c`",
         "has no model, so it needs its value",
+        "(set_model C1",
     ],
     "test_remove_param_refuses_a_repeated_parameter": ["bipolar area"],
 }
@@ -142,7 +146,61 @@ _CASES: list[tuple[str, str, Operation, str]] = [
         "add a model before parameters",
         "C1 a 0 1p m=2\n.model cm c",
         lambda n: n.set_model("C1", "cm"),
-        "C1 a 0 1p cm m=2\n.model cm c",
+        "C1 a 0 cm 1p m=2\n.model cm c",
+    ),
+    (
+        "add a model to a formula value",
+        "C1 a 0\n+ {2*c0} ; c\n.param c0=1p\n.model cm c",
+        lambda n: n.set_model("C1", "cm"),
+        "C1 a 0 cm\n+ {2*c0} ; c\n.param c0=1p\n.model cm c",
+    ),
+    (
+        "add a model before a keyword value",
+        "C1 a 0 c=1p m=2\n.model cm c",
+        lambda n: n.set_model("C1", "cm"),
+        "C1 a 0 cm c=1p m=2\n.model cm c",
+    ),
+    (
+        "add a model to a keyword resistor",
+        "R1 a b r=1k\n.model rm r",
+        lambda n: n.set_model("R1", "rm"),
+        "R1 a b rm r=1k\n.model rm r",
+    ),
+    (
+        "add a model to an inductor",
+        "L1 a 0 1u nt=2\n.model lm l",
+        lambda n: n.set_model("L1", "lm"),
+        "L1 a 0 lm 1u nt=2\n.model lm l",
+    ),
+    (
+        "add a model to an inductance=",
+        "L1 a 0 inductance=1u\n.model lm l",
+        lambda n: n.set_model("L1", "lm"),
+        "L1 a 0 lm inductance=1u\n.model lm l",
+    ),
+    (
+        "replace a resistor model that stands first",
+        "R1 a b rm 1k\n.model rm r\n.model rm2 r",
+        lambda n: n.set_model("R1", "rm2"),
+        "R1 a b rm2 1k\n.model rm r\n.model rm2 r",
+    ),
+    (
+        "add a value after a capacitor model",
+        "C1 a 0 cm m=2\n.model cm c",
+        lambda n: n.set_value("C1", "1p"),
+        "C1 a 0 cm 1p m=2\n.model cm c",
+    ),
+    (
+        "add a value after an inductor model",
+        "L1 a 0 lm\n.model lm l",
+        lambda n: n.set_value("L1", "1u"),
+        "L1 a 0 lm 1u\n.model lm l",
+    ),
+    (
+        "set a keyword value after a model",
+        "C1 a 0 cm c=1p\n.model cm c",
+        lambda n: n.set_param("C1", "c", "2p"),
+        "C1 a 0 cm c=2p\n.model cm c",
     ),
 ]
 
@@ -153,7 +211,11 @@ _CASES: list[tuple[str, str, Operation, str]] = [
     [
         ("R1 a b 1k rm l=20u w=1u", "R1 a b  rm l=20u w=1u"),
         ("R1 a b\n+ 1k rm", "R1 a b\n+  rm"),
-        ("C1 a b {c0} cm\n.param c0=1p", "C1 a b  cm\n.param c0=1p"),
+        ("C1 a b cm {c0}\n.param c0=1p", "C1 a b cm\n.param c0=1p"),
+        ("C1 a b cm 1p m=2", "C1 a b cm m=2"),
+        ("C1 a b cm m=2 c=1p ic=1", "C1 a b cm m=2 ic=1"),
+        ("C1 a b cm\n+ 1p m=2", "C1 a b cm\n+ m=2"),
+        ("R1 a b rm 1k l=20u w=1u", "R1 a b rm l=20u w=1u"),
     ],
 )
 def test_remove_value(body: str, expected: str) -> None:
@@ -240,7 +302,17 @@ def test_set_model_resolves_through_enclosing_scopes() -> None:
             lambda n: n.set_model("D1", "dm2"),
             "type `npn`",
         ),
-        ("R1 a b r=1k\n.model rm r", lambda n: n.set_model("R1", "rm"), "takes no model"),
+        ("L1 a b l=1u\n.model lm l", lambda n: n.set_model("L1", "lm"), "takes no model"),
+        (
+            "C1 a 0, 1p\n.model cm c",
+            lambda n: n.set_model("C1", "cm"),
+            r"does not parse \(set_model C1",
+        ),
+        (
+            "C1 a 0 1p\n.model 2N2 c",
+            lambda n: n.set_model("C1", "2N2"),
+            r"does not parse \(set_model C1",
+        ),
         ("R1 a b 1k\n.model rm c", lambda n: n.set_model("R1", "rm"), "type `c`"),
         ("R1 a b 1k", lambda n: n.remove_value("R1"), "has no model, so it needs its value"),
         ("D1 a k dm\n.model dm d", lambda n: n.remove_value("D1"), "only R, C and L"),

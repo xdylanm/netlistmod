@@ -38,3 +38,4 @@ them. Use [the decision record template](TEMPLATE.md).
 - [0033 — xyce transmission lines and Y-types: T, O, the Y designator (X-D4) and five Y devices](0033-xyce-lines-and-y-types.md)
 - [0034 — xyce digital devices and exclusions: U, the DIG model and X-D6](0034-xyce-digital-devices-and-exclusions.md)
 - [0035 — The xyce dialect goes public: `Dialect.XYCE`, its names and the X-M8 amendments](0035-xyce-public-dialect.md)
+- [0036 — ngspice R, C and L: the model before the value](0036-ngspice-model-before-value.md)

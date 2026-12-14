@@ -145,8 +145,9 @@ class _RclForm:
 
     # Why R, C and L take no model, or None if they take one.
     no_model: str | None
-    # Whether the model comes right after the nodes, before the value (xyce), rather than after
-    # the value (ngspice); a value written `R=`, `C=` or `L=` may then stand beside a model.
+    # Whether the line follows xyce's rules: the model always right after the nodes, before the
+    # value, and a value needed unless the geometry gives it. ngspice has its own places for the
+    # model (`_ngspice_model_point`; decision 0036).
     model_first: bool
 
 
@@ -157,6 +158,16 @@ _RCL_FORMS: dict[Dialect, _RclForm] = {
     Dialect.LTSPICE: _RclForm(no_model=_NO_LTSPICE_MODEL, model_first=False),
     _XYCE: _RclForm(no_model=None, model_first=True),
 }
+
+
+def _ngspice_model_point(element: Resistor | Capacitor | Inductor) -> int:
+    """Where an ngspice R, C or L without a model takes one (decision 0036 item 5): right after
+    the nodes, before the value, which is the only order ngspice 47 runs on C and L; after a
+    positional value on R, where it runs both."""
+    if isinstance(element, Resistor) and element.value_keyword is None:
+        assert element.value is not None
+        return element.value.span.end
+    return element.nodes[-1].span.end
 
 
 # The expression forms of a G that take `M=`, and of an E that take RCCONST and SMOOTHBSRC.

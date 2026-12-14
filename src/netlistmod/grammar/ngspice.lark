@@ -171,10 +171,23 @@ RKM_C_FARAD.4: /[0-9]+[fF][0-9]+/
 %extend flag: (CSEP | BS_CONT) OFF_KW
             | BS_CONT flag
 
+// R, C and L: the model right after the nodes, then the value, positional or as its keyword
+// (decision 0036). No comma may stand between the model and a positional value. On R the model
+// may also follow a positional value; on C and L that order is recognised only to be rejected.
+
+// The value after the model on R, C and L. The manual is silent on this order (observed).
+// spec: NG-MVL-001
+r_model_value: (SEP | BS_CONT) (NUMBER | RKM_R | RKM_R_MEGA | RKM_R_MILLI | BRACE_FORMULA | QUOTE_FORMULA)
+             | (SEP | TRAILING_COMMENT | BS_CONT) r_model_value
+c_model_value: (SEP | BS_CONT) (NUMBER | RKM_C | RKM_C_FARAD | BRACE_FORMULA | QUOTE_FORMULA)
+             | (SEP | TRAILING_COMMENT | BS_CONT) c_model_value
+l_model_value: (SEP | BS_CONT) (NUMBER | BRACE_FORMULA | QUOTE_FORMULA)
+             | (SEP | TRAILING_COMMENT | BS_CONT) l_model_value
+
 // spec: NG-RES-001
 %override R_NAME.4: /[Rr]/ _NG_UNIT*
 %extend resistor: R_NAME node node r_value model param* (NL | eol)
-                | R_NAME node node model param* (NL | eol)
+                | R_NAME node node model r_model_value? (param | r_keyword_value)* (NL | eol)
                 | R_NAME node node r_keyword_value param* (NL | eol)
 r_keyword_value: (SEP | CSEP | BS_CONT) (R_KW | RESISTANCE_KW) EQ (NUMBER | BRACE_FORMULA | QUOTE_FORMULA)
                | (SEP | TRAILING_COMMENT | BS_CONT) r_keyword_value
@@ -184,7 +197,7 @@ RESISTANCE_KW.2: "resistance"i
 // spec: NG-CAP-001
 %override C_NAME.4: /[Cc]/ _NG_UNIT*
 %extend capacitor: C_NAME node node c_value model param* (NL | eol)
-                 | C_NAME node node model param* (NL | eol)
+                 | C_NAME node node model c_model_value? (param | c_keyword_value)* (NL | eol)
                  | C_NAME node node c_keyword_value param* (NL | eol)
 c_keyword_value: (SEP | CSEP | BS_CONT) (C_KW | CAPACITANCE_KW) EQ (NUMBER | BRACE_FORMULA | QUOTE_FORMULA)
                | (SEP | TRAILING_COMMENT | BS_CONT) c_keyword_value
@@ -194,7 +207,7 @@ CAPACITANCE_KW.2: "capacitance"i
 // spec: NG-IND-001
 %override L_NAME.4: /[Ll]/ _NG_UNIT*
 %extend inductor: L_NAME node node value model param* (NL | eol)
-                | L_NAME node node model param* (NL | eol)
+                | L_NAME node node model l_model_value? (param | l_keyword_value)* (NL | eol)
                 | L_NAME node node l_keyword_value param* (NL | eol)
 l_keyword_value: (SEP | CSEP | BS_CONT) (L_KW | INDUCTANCE_KW) EQ (NUMBER | BRACE_FORMULA | QUOTE_FORMULA)
                | (SEP | TRAILING_COMMENT | BS_CONT) l_keyword_value
