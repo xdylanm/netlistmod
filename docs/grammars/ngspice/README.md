@@ -61,7 +61,7 @@ which run only where the solver is installed. The table and its totals line are 
 | [NG-MOD-001](./specs/NG-MOD-001.yaml) | .model statements | validated | 16 + 5 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-11-05, 2026-11-09, 2026-11-10) |
 | [NG-MOS-001](./specs/NG-MOS-001.yaml) | MOSFET and VDMOS (M) lines | validated | 3 + 3 solver | ngspice 47 (2026-11-05) |
 | [NG-MUT-001](./specs/NG-MUT-001.yaml) | mutual coupling (K) lines | validated | 2 + 1 solver | ngspice 47 (2026-10-30, 2026-10-31) |
-| [NG-MVL-001](./specs/NG-MVL-001.yaml) | a value after the model on R, C and L | observed | 3 + 6 solver | ngspice 47 (2026-12-13) |
+| [NG-MVL-001](./specs/NG-MVL-001.yaml) | a value after the model on R, C and L | observed | 5 + 8 solver | ngspice 47 (2026-12-13) |
 | [NG-NLS-001](./specs/NG-NLS-001.yaml) | expression forms of the dependent sources (E vol= and value, G cur= and value) | validated | 8 + 1 solver | ngspice 47 (2026-11-06) |
 | [NG-NOD-001](./specs/NG-NOD-001.yaml) | node, model, subcircuit and parameter names | validated | 6 + 6 solver | ngspice 47 (2026-10-31, 2026-11-14) |
 | [NG-NUM-001](./specs/NG-NUM-001.yaml) | numbers: sign, mantissa, exponent and scale factor | validated | 4 + 3 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-11-11) |
@@ -76,7 +76,7 @@ which run only where the solver is installed. The table and its totals line are 
 | [NG-PAR-001](./specs/NG-PAR-001.yaml) | instance parameters, model references and the off flag | validated | 4 + 4 solver | ngspice 47 (2026-10-31) |
 | [NG-PLY-001](./specs/NG-PLY-001.yaml) | POLY on E, F, G and H | validated | 10 + 3 solver | ngspice 47 (2026-11-08) |
 | [NG-PRM-001](./specs/NG-PRM-001.yaml) | .param assignments | validated | 6 + 4 solver | ngspice 47 (2026-10-30, 2026-10-31) |
-| [NG-RES-001](./specs/NG-RES-001.yaml) | resistor (R) lines | validated | 7 + 6 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-11-14, 2026-12-13) |
+| [NG-RES-001](./specs/NG-RES-001.yaml) | resistor (R) lines | validated | 8 + 7 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-11-14, 2026-12-13) |
 | [NG-SAV-001](./specs/NG-SAV-001.yaml) | .save output vectors | validated | 7 + 3 solver | ngspice 47 (2026-10-31) |
 | [NG-SBD-001](./specs/NG-SBD-001.yaml) | .subckt ... .ends definitions and their bodies | validated | 13 + 5 solver | ngspice 47 (2026-10-30, 2026-10-31) |
 | [NG-SRC-001](./specs/NG-SRC-001.yaml) | independent sources (V, I): DC value and AC magnitude and phase | validated | 4 + 3 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-11-10) |

@@ -122,6 +122,7 @@ class DiagnosticCode(StrEnum):
     CONDITION_IGNORED = "CONDITION_IGNORED"
     PRINT_TYPE_MISMATCH = "PRINT_TYPE_MISMATCH"
     NODE_COUNT_MISMATCH = "NODE_COUNT_MISMATCH"
+    DIGIT_LEADING_MODEL = "DIGIT_LEADING_MODEL"
 
 
 @dataclass(frozen=True, slots=True)
@@ -474,6 +475,25 @@ def _reference_findings(
                 f"`{owner.designator}` refers to {named} `{model.model_type}`, but "
                 f"{element_phrase(owner)} takes {model_type_requirement(owner, index.dialect)}"
                 f"{cited}{model_type_outcome(owner, index.dialect)}",
+                reference.span,
+            )
+        )
+    if (
+        index.dialect is Dialect.NGSPICE
+        and reference.kind == "model"
+        and isinstance(owner, Resistor)
+        and owner.value is not None
+        and owner.value.span.end <= reference.span.start
+        and reference.name[:1].isdigit()
+    ):
+        findings.append(
+            (
+                DiagnosticCode.DIGIT_LEADING_MODEL,
+                "warning",
+                f"`{owner.designator}` names the model `{reference.name}`, which starts with a "
+                f"digit: {_SOLVER[index.dialect]} uses it only here, after a plain number; before "
+                "the value or without one it reads the name as a number and ignores the model; "
+                "rename the model so it begins with a letter",
                 reference.span,
             )
         )

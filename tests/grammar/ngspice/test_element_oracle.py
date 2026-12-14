@@ -101,23 +101,26 @@ def _element(index: int, rng: random.Random) -> _Line:
         line.add("value", _value(rng))
         return line
     node_count = rng.randrange(1, 4) if letter == "X" else 2
+    # The model's place on R, C and L: none, first (alone or before the value), or on an R after a
+    # plain number. ngspice finds it by blanks, so no comma stands before it (decision 0036).
+    place = rng.choice(("none", "first", "alone", "late")) if letter in "RCL" else "none"
+    if place == "late" and letter != "R":
+        place = "first"
+    comma = place == "none"
     for _ in range(node_count):
-        line.gap(rng)
+        line.gap(rng, comma=comma)
         line.add("node", rng.choice(NAMES))
     if letter in "RCL":
-        line.gap(rng)
-        if rng.random() < 0.8:
-            order = rng.random()
-            if order < 0.3:
-                # The model first, with no comma before the value (decision 0036).
-                line.add("model", rng.choice(MODELS[:2]))
-                line.gap(rng, comma=False)
-            line.add("value", _value(rng))
-            if order >= 0.8 and letter == "R":
-                line.gap(rng)
-                line.add("model", rng.choice(MODELS[:2]))
-        else:
+        line.gap(rng, comma=comma)
+        if place in ("first", "alone"):
             line.add("model", rng.choice(MODELS[:2]))
+        if place == "first":
+            line.gap(rng, comma=False)
+        if place != "alone":
+            line.add("value", rng.choice(NUMBERS) if place == "late" else _value(rng))
+        if place == "late":
+            line.gap(rng, comma=False)
+            line.add("model", rng.choice(MODELS))
         _params(line, rng)
     elif letter in "VI":
         if rng.random() < 0.7:

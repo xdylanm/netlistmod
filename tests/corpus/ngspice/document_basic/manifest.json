@@ -892,6 +892,61 @@
           11
         ]
       ]
+    },
+    "digit_leading_model.cir": {
+      "sha256": "79332685f0e380e9a75837f4c091b6fac047c5cb53cb33df13ca0010266fbfd1",
+      "nets": {
+        "": [
+          [
+            "in",
+            ""
+          ],
+          [
+            "0",
+            ""
+          ],
+          [
+            "a",
+            ""
+          ]
+        ]
+      },
+      "connections": {
+        "V1": [
+          "in",
+          "0"
+        ],
+        "R1": [
+          "in",
+          "a"
+        ],
+        "R2": [
+          "a",
+          "0"
+        ]
+      },
+      "references": [
+        [
+          "model",
+          "2N2222",
+          "",
+          true
+        ],
+        [
+          "model",
+          "rmod",
+          "",
+          true
+        ]
+      ],
+      "diagnostics": [
+        [
+          "DIGIT_LEADING_MODEL",
+          "warning",
+          3,
+          12
+        ]
+      ]
     }
   }
 }

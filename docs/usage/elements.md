@@ -53,7 +53,9 @@ What the parser accepts (details and citations are in
   [different](#ltspice).
 - **R, C, L**: a value, a model, or both, then `name=value` parameters; the value may be written
   as a keyword (`r=1k`, `c={c0}`, `l='expr'`), recorded in `value_keyword`. With both on
-  ngspice, the model comes first (`C1 a 0 cmod 1n`); only R also takes it after the value.
+  ngspice, the model comes first (`C1 a 0 cmod 1n`); only an R with a plain
+  number also takes it after the value. Separate the fields with blanks, not only commas, up to
+  the model: ngspice does not find it in `C1 a,0 cmod 1n`, which is a `ParseError`.
   Parameter names are not checked.
 - **K**: two or more inductor names, then the coupling value.
 - **V, I**: an optional DC value (with or without `DC`), then an optional `AC` magnitude and

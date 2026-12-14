@@ -6,7 +6,7 @@ V1 in 0 DC 1 AC 1
 Vbias vb 0 5
 R1 in mid 1k
 R2	mid out	r=2k	$ tabbed
-R3 out 0 1k rmod
+R3 out 0 rmod 1k
 + w=2u l=10u
 R4 out 0 \\
 4.7k ; continued with backslashes

@@ -44,6 +44,7 @@ from netlistmod.model.values import (
     Flag,
     Formula,
     ModelReference,
+    NumericValue,
     ParamAssignment,
     SubcktReference,
     Value,
@@ -497,21 +498,9 @@ class ElementsRules(_Rules):
             model = self._model_not_number(model, place)
             if not after_value:
                 self._refuse_a_second_value(kind, element, positional)
-            elif kind is not Resistor:
-                assert positional is not None
-                name = model.model_name
-                value_text = self._source.text[positional.span.start : positional.span.end]
-                # Beside a value, ngspice 47 ignores a model whose name starts with a digit.
-                hint = (
-                    "a model whose name starts with a digit cannot stand beside a value, so "
-                    "rename the model or leave the value out"
-                    if name[0].isdigit()
-                    else "write the model before the value, right after the nodes "
-                    f"(`... {name} {value_text}`)"
-                )
-                raise self._error_at(
-                    model.span.start, f"`{name}` after the value: ngspice stops on it; {hint}"
-                )
+            self._refuse_a_misplaced_model(
+                kind, element, model, positional if after_value else None
+            )
         return _Item(
             element.end,
             lambda span: kind(
@@ -526,6 +515,75 @@ class ElementsRules(_Rules):
                 **extra,
             ),
         )
+
+    def _refuse_a_misplaced_model(
+        self,
+        kind: type[Resistor | Capacitor | Inductor],
+        element: _Element,
+        model: ModelReference,
+        before: Value | None,
+    ) -> None:
+        """Refuse an ngspice R, C or L on which ngspice 47 does not find the model (decision 0036
+        items 2 and 7); ``before`` is the value that stands before it.
+
+        ngspice looks for the model in the line split at blanks, not at commas: alone in the
+        fourth field, or on an R in the fifth, after a plain number.
+        """
+        name = model.model_name
+        fields = self._blank_fields(element, model, before)
+        after_number = kind is Resistor and isinstance(before, NumericValue)
+        if before is not None and not after_number:
+            written = self._source.text[before.span.start : before.span.end]
+            order = (
+                f"write the model before the value, right after the nodes (`... {name} {written}`)"
+            )
+            if name[0].isdigit():
+                reason = (
+                    "ngspice does not use a model whose name starts with a digit there, nor "
+                    "before the value; rename the model"
+                )
+            elif "," not in "".join(fields):
+                reason = f"ngspice stops on it; {order}"
+            else:  # commas without a blank, with which ngspice may run this order
+                reason = f"{order}, with blanks between the fields, not only commas"
+            place = "a formula value" if kind is Resistor else "the value"
+            raise self._error_at(model.span.start, f"`{name}` after {place}: {reason}")
+        text = self._source.text
+        alone = (
+            text[model.span.start - 1] != "," and text[model.span.end : model.span.end + 1] != ","
+        )
+        in_place = len(fields) == 3 or (
+            after_number and len(fields) == 4 and not fields[3].startswith(",")
+        )
+        if not (alone and in_place):
+            raise self._error_at(
+                model.span.start,
+                f"a comma can keep ngspice from reading `{name}` as the model: it splits the line "
+                "at blanks, not at commas; write blanks, not commas, before the model and right "
+                "after it",
+            )
+
+    def _blank_fields(
+        self, element: _Element, model: ModelReference, before: Value | None
+    ) -> list[str]:
+        """The text before the model split at blanks, as ngspice splits it: a comment and a
+        ``+`` or ``\\\\`` continuation are blanks, and the value is one field."""
+        start = _span(element.designator).start
+        text = self._source.text[start : model.span.start]
+        blanked = [(comment, " ") for comment in element.comments]
+        if before is not None:
+            blanked.append((before.span, "v"))
+        for span, fill in blanked:
+            if span.end <= model.span.start:
+                first, last = span.start - start, span.end - start
+                text = text[:first] + fill * (last - first) + text[last:]
+        fields: list[str] = []
+        for number, line in enumerate(text.splitlines()):
+            line = line.strip()
+            if number:
+                line = line.removeprefix("+")
+            fields += line.removesuffix("\\\\").split()
+        return fields
 
     def _refuse_a_second_value(
         self,
@@ -558,8 +616,12 @@ class ElementsRules(_Rules):
             if name == "cap":
                 raise self._error_at(
                     param.name_span.start,
-                    f"`{param.name}=` gives the capacitance; write it right after the model, or "
-                    "as `c=`",
+                    f"`{param.name}=` gives the capacitance, "
+                    + (
+                        "which the line already has; write only one"
+                        if positional is not None or keywords
+                        else "so write it right after the model, or as `c=`"
+                    ),
                 )
             if name == "q" and (positional is not None or keywords):
                 raise self._error_at(

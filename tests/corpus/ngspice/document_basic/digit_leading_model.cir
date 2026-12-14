@@ -1,0 +1,8 @@
+A model name that starts with a digit (decision 0036 item 8)
+V1 in 0 DC 1
+R1 in a 1k 2N2222
+R2 a 0 rmod 1k
+.model 2N2222 R (tc1=0.001)
+.model rmod R (tc1=0.001)
+.op
+.end

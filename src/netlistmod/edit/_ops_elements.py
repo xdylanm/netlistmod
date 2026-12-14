@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 
 from netlistmod.dialects import Dialect
 from netlistmod.document import ScopePath
@@ -104,7 +105,7 @@ def set_value(
     reason: str = "",
 ) -> list[Edit]:
     """Replace the value of an R, C or L line, or add one after the model (decision 0027 item 5
-    on xyce, decision 0036 on ngspice), or on an ngspice R after the nodes, before the model;
+    on xyce, decision 0036 on ngspice), or after the nodes when the line has no model;
     replace a source's DC value (never adding one or a ``DC`` keyword); or replace the gain of an
     E, F, G or H line (decision 0015 item 10). A C written with its charge (``q=``) takes no
     value: use ``set_expression`` (ngspice: issue #45).
@@ -132,10 +133,10 @@ def set_value(
                 "ngspice silently ignores a plain value beside it, and runs one in braces or "
                 "quotes as the charge itself; use set_expression to change the charge"
             )
-        point = element.nodes[-1].span.end
-        if element.model is not None and (model_first or not isinstance(element, Resistor)):
-            point = element.model.span.end
-        return [_insert(point, conventions.field(value), reason, _VALUE, 1)]
+        last = element.model if element.model is not None else element.nodes[-1]
+        # Before a parameter that the same batch adds (decision 0036 item 5).
+        edit = _insert(last.span.end, conventions.field(value), reason, _VALUE, 1)
+        return [replace(edit, leads=True)]
     if isinstance(element, _SOURCES):
         if element.dc is None:
             raise EditError(f"`{designator}` has no DC value to replace; use set_dc to add one")
@@ -541,8 +542,9 @@ def set_model(
     allow_external: bool = False,
 ) -> list[Edit]:
     """Replace the model name of an R, C, L, D, Q, M, J, Z, S, W, O, U, Y, P, ngspice A or N line,
-    or add one to an R, C or L line that has none: on ngspice right after the nodes, but after a
-    positional value on R (decision 0007 item 3; review round 1; decision 0036). O takes LTRA, U
+    or add one to an R, C or L line that has none: right after the nodes, but on an ngspice R
+    with a plain number after it when the name starts with a digit (decision 0007 item 3; review
+    round 1; decision 0036 items 5 and 8). O takes LTRA, U
     URC, Y TXL and P CPL (decision 0019); A and N take any type that is not built in (decision
     0020); on xyce O takes LTRA, YTRANSLINE TRANSLINE, YLIN LIN and YMEMRISTOR MEMRISTOR, and a
     wrong type says that Xyce stops; YDELAY and YACC take no model (decision 0033); a digital U
@@ -656,7 +658,7 @@ def set_model(
         point = element.nodes[-1].span.end
         return [_insert(point, conventions.field(model), reason, _MODEL, 1)]
     assert isinstance(element, _TWO_TERMINAL)
-    point = _ngspice_model_point(element)
+    point = _ngspice_model_point(element, model)
     return [_insert(point, conventions.field(model), reason, _MODEL, 1)]
 
 

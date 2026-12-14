@@ -246,7 +246,7 @@ X2 out o2 amp g=3
 ## Switch a resistor to its semiconductor model
 
 ngspice uses a given value over the model's geometry, so the switch adds the model and its
-`l`/`w`, then removes the value (only the value text goes; the blank before it stays).
+`l`/`w`, then removes the value.
 
 ```python
 >>> div = Netlist.from_text(
@@ -258,14 +258,16 @@ ngspice uses a given value over the model's geometry, so the switch adds the mod
 ...     batch.set_param("R2", "l", "20u")
 ...     batch.set_param("R2", "w", "1u")
 >>> print(batch.result.text.splitlines()[3])
-R2 out 0 1k rmod l=20u w=1u
+R2 out 0 rmod 1k l=20u w=1u
 >>> print(batch.result.remove_value("R2").text.splitlines()[3])
-R2 out 0  rmod l=20u w=1u
+R2 out 0 rmod l=20u w=1u
 
 ```
 
-On a C or L the model goes before the value, the only order ngspice runs there, and removing the
-value leaves no extra blank.
+The model goes right after the nodes, before the value: the only order ngspice runs on a C or L, and
+on an R whose value is a formula. A model name that starts with a digit, such as `2N2222`, goes after
+an R's plain number, the only place ngspice uses it, with the warning
+[`DIGIT_LEADING_MODEL`](./errors.md#digit_leading_model).
 
 ```python
 >>> rc = Netlist.from_text(

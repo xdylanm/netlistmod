@@ -51,9 +51,9 @@ class _Operations(Generic[_R]):
     def set_value(
         self, designator: str, value: str, *, scope: ScopePath = (), in_definition: bool = False
     ) -> _R:
-        """Set the value of an R, C or L line (adding it when the line has only a model: after
-        the model on C and L, before it on R), replace the DC value of a V or I line, or
-        replace the gain of an E, F, G or H line.
+        """Set the value of an R, C or L line (adding it after the model when the line has only a
+        model), replace the DC value of a V or I line, or replace the gain of an E, F, G or H
+        line.
 
         ``value`` is written as given into exactly the value's span (for ``r=1k``, only
         ``1k``). ``EditError`` for a line without a value slot: D, Q, M, J, Z, S, W, X and B;
@@ -146,10 +146,10 @@ class _Operations(Generic[_R]):
         allow_external: bool = False,
     ) -> _R:
         """Replace the model name of an R, C, L, D, Q, M, J, Z, S, W, O, U, Y or P line, or add one
-        to an R, C or L line that has none. On ngspice it goes after the value of an R
-        (``R1 a b 1k`` → ``R1 a b 1k rmod``), and right after the nodes on C and L, the only
-        order ngspice runs there (``C1 a b 1n`` → ``C1 a b cmod 1n``), and before a value
-        written ``r=1k``.
+        to an R, C or L line that has none. On ngspice it goes right after the nodes, before the
+        value (``C1 a b 1n`` → ``C1 a b cmod 1n``). A name that starts with a digit goes after
+        the plain number of an R (``R1 a b 1k`` → ``R1 a b 1k 2N2222``), the only place ngspice
+        uses it, and the result has a ``DIGIT_LEADING_MODEL`` warning.
 
         The model must resolve from the element's scope with a type allowed for the element
         (R → ``R``, C → ``C``, L → ``L``, D → ``D``, Q → ``NPN`` or ``PNP``, M → ``NMOS``,

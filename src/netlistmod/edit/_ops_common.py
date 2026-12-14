@@ -160,12 +160,16 @@ _RCL_FORMS: dict[Dialect, _RclForm] = {
 }
 
 
-def _ngspice_model_point(element: Resistor | Capacitor | Inductor) -> int:
-    """Where an ngspice R, C or L without a model takes one (decision 0036 item 5): right after
-    the nodes, before the value, which is the only order ngspice 47 runs on C and L; after a
-    positional value on R, where it runs both."""
-    if isinstance(element, Resistor) and element.value_keyword is None:
-        assert element.value is not None
+def _ngspice_model_point(element: Resistor | Capacitor | Inductor, model: str) -> int:
+    """Where an ngspice R, C or L without a model takes ``model``: right after the nodes, before
+    the value (decision 0036 item 5). The exception is a name that starts with a digit on an R
+    with a plain number: ngspice 47 uses that model only after the number."""
+    if (
+        isinstance(element, Resistor)
+        and element.value_keyword is None
+        and isinstance(element.value, NumericValue)
+        and model[:1].isdigit()
+    ):
         return element.value.span.end
     return element.nodes[-1].span.end
 

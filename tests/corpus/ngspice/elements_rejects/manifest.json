@@ -474,6 +474,20 @@
       "column": 13,
       "error": "ParseError",
       "note": "l= beside an L model (ngspice stops; decision 0036)"
+    },
+    "r_model_after_formula.cir": {
+      "sha256": "e75fb08f6fded7938ec0683bc0a15c0818ce8f3190127c56e209220e866e3fb2",
+      "line": 2,
+      "column": 15,
+      "error": "ParseError",
+      "note": "an R model after a formula value (ngspice stops; after a plain number it runs; decision 0036)"
+    },
+    "comma_hides_model.cir": {
+      "sha256": "de9d382bce4b10eaa06600ccc89519cbed117a6aa1b7a0295586e376819656ae",
+      "line": 2,
+      "column": 8,
+      "error": "ParseError",
+      "note": "a comma with no blank before the model (ngspice does not find the model and stops; decision 0036)"
     }
   }
 }
