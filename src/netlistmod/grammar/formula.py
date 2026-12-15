@@ -17,6 +17,7 @@ from lark import Lark, Token, Tree
 from lark.exceptions import LarkError
 
 from netlistmod.dialects import _XYCE, Dialect
+from netlistmod.grammar._parser_cache import load_parser
 
 _RESERVED = "formula-reserved.json"
 # The formula grammar of each dialect; a dialect without one fails loudly instead of scanning with
@@ -52,14 +53,7 @@ def build_formula_parser(dialect: Dialect) -> Lark:
     grammar = _GRAMMARS.get(dialect)
     if grammar is None:
         raise ValueError(f"No formula grammar is defined for {dialect.display_name}")
-    return Lark.open_from_package(
-        "netlistmod.grammar",
-        grammar,
-        parser="lalr",
-        lexer="contextual",
-        propagate_positions=True,
-        strict=True,
-    )
+    return load_parser(grammar)
 
 
 @lru_cache(maxsize=None)

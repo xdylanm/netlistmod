@@ -23,6 +23,31 @@ Examples you can run:
 
 See [the architecture](../architecture.md) for the design and its constraints.
 
+## The parser cache
+
+netlistmod builds a dialect's parser the first time it is used, and saves it. The first use of each
+dialect after an install or upgrade is therefore slow: about 7 s for ngspice and 3 s each for LTspice
+and Xyce. Later processes load the saved parser in 0.1–0.3 s, until the grammar, Lark or the Python
+version changes.
+
+To pay that cost at install time instead of on first use, parse a small netlist in every dialect
+right after `pip install` (or in a Dockerfile, a CI setup step or an environment's post-install
+hook):
+
+```bash
+python -c "from netlistmod import Dialect, Netlist; [Netlist.from_text('warm-up\nR1 a 0 {r}\n.end\n', dialect=d).references for d in Dialect]"
+```
+
+This takes about 15 s and builds the parsers of the three dialects and of their formulas. Run it as
+the user, and with the same `NETLISTMOD_CACHE_DIR`, that will use netlistmod: the parsers are saved
+per user. Run it again after upgrading netlistmod, Lark or Python.
+
+The parsers are saved in `%LOCALAPPDATA%\netlistmod\Cache` on Windows,
+`~/Library/Caches/netlistmod` on macOS and `~/.cache/netlistmod` (or `$XDG_CACHE_HOME/netlistmod`)
+elsewhere, about 1–2 MB for each dialect. Set `NETLISTMOD_CACHE_DIR` to use another folder, or to
+an empty value to turn the cache off. A folder that cannot be written only means that each process
+builds its parsers ([decision 0039](../decisions/0039-per-user-parser-cache.md)).
+
 ## Related tools
 
 netlistmod edits a netlist in its own dialect and does not translate between dialects. These third-party tools may help with tasks outside its scope. They are listed for reference only: netlistmod does not use or test them, so check each tool's documentation and licence yourself.

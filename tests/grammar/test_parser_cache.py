@@ -1,0 +1,175 @@
+"""The per-user cache of built parsers (decision 0039)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import lark
+import pytest
+from lark import Lark
+
+from netlistmod import Dialect
+from netlistmod.grammar import _parser_cache
+from netlistmod.grammar._parser_cache import CACHE_ENV, cache_dir, cache_key, load_parser
+from netlistmod.grammar.loader import build_parser
+
+# The formula grammar builds in well under a second, so the mechanics are tested on it.
+GRAMMAR = "formula.lark"
+
+
+def _saved(folder: Path) -> list[Path]:
+    return sorted(folder.glob("*.lark-parser"))
+
+
+def _no_build(grammar: str) -> Lark:
+    raise AssertionError(f"{grammar} was built instead of loaded")
+
+
+@pytest.fixture
+def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setenv(CACHE_ENV, str(tmp_path))
+    return tmp_path
+
+
+def test_a_built_parser_is_saved_and_then_loaded(
+    folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    built = load_parser(GRAMMAR)
+    (saved,) = _saved(folder)
+    assert saved.name.startswith("formula-py")
+    assert cache_key(GRAMMAR) in saved.name
+    assert not list(folder.glob("*.tmp"))
+
+    monkeypatch.setattr(_parser_cache, "_build", _no_build)
+    loaded = load_parser(GRAMMAR)
+    assert loaded is not built
+    assert loaded.options.strict is True
+    assert loaded.options.propagate_positions is True
+    assert loaded.parse("a + b*2") == built.parse("a + b*2")
+
+
+def test_a_loaded_dialect_parser_reads_as_a_built_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    # build_parser saved its parser into the run's fresh cache (tests/conftest.py).
+    built = build_parser(Dialect.NGSPICE)
+    monkeypatch.setattr(_parser_cache, "_build", _no_build)
+    loaded = load_parser("ngspice.lark")
+    text = "title\nR1 a 0 {rx} m=2\n+ tc1=1\nC1 a 0 1n ; c\n.end\n"
+
+    def positioned(parser: Lark) -> list[tuple[str, int | None, int | None]]:
+        return [
+            (str(tree.data), tree.meta.start_pos, tree.meta.end_pos)
+            for tree in parser.parse(text).iter_subtrees()
+            if not tree.meta.empty
+        ]
+
+    assert loaded.parse(text) == built.parse(text)
+    assert positioned(loaded) == positioned(built)
+
+
+def test_the_key_covers_lark_python_options_and_every_grammar_file(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    key = cache_key(GRAMMAR)
+    assert cache_key(GRAMMAR) == key
+    assert cache_key("formula_xyce.lark") != key
+
+    with monkeypatch.context() as patch:
+        patch.setattr(lark, "__version__", "0.0.0")
+        assert cache_key(GRAMMAR) != key
+    with monkeypatch.context() as patch:
+        patch.setattr(_parser_cache, "_python", lambda: "99")
+        assert cache_key(GRAMMAR) != key
+    with monkeypatch.context() as patch:
+        patch.setitem(_parser_cache.PARSER_OPTIONS, "strict", False)
+        assert cache_key(GRAMMAR) != key
+    assert cache_key(GRAMMAR) == key
+
+
+def test_an_edited_grammar_file_changes_every_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package = tmp_path / "package"
+    package.mkdir()
+    for name in ("formula.lark", "core.lark"):
+        (package / name).write_bytes(b'start: "a"\n')
+    monkeypatch.setattr(_parser_cache, "files", lambda _package: package)
+    before = cache_key(GRAMMAR)
+    # core.lark is not imported by formula.lark; any .lark file of the package counts.
+    (package / "core.lark").write_bytes(b'start: "b"\n')
+    assert cache_key(GRAMMAR) != before
+
+
+def test_a_file_that_does_not_load_is_rebuilt_and_replaced(folder: Path) -> None:
+    load_parser(GRAMMAR)
+    (saved,) = _saved(folder)
+    saved.write_bytes(b"not a parser")
+
+    parser = load_parser(GRAMMAR)
+    assert parser.parse("x") is not None
+    assert _saved(folder) == [saved]
+    assert saved.read_bytes() != b"not a parser"
+
+
+def test_saving_removes_older_files_of_the_same_grammar_only(folder: Path) -> None:
+    prefix = f"formula-py{_parser_cache._python()}-"
+    stale = folder / f"{prefix}{'0' * 64}.lark-parser"
+    stale.write_bytes(b"old")
+    other_python = folder / f"formula-py00-{'0' * 64}.lark-parser"
+    other_python.write_bytes(b"old")
+    other_grammar = folder / f"formula_xyce-py{_parser_cache._python()}-{'0' * 64}.lark-parser"
+    other_grammar.write_bytes(b"old")
+
+    load_parser(GRAMMAR)
+    assert not stale.exists()
+    assert other_python.exists()
+    assert other_grammar.exists()
+
+
+def test_an_empty_variable_turns_the_cache_off(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(CACHE_ENV, "")
+    monkeypatch.chdir(tmp_path)
+    assert cache_dir() is None
+    assert load_parser(GRAMMAR).parse("x") is not None
+    assert not list(tmp_path.iterdir())
+
+
+def test_a_folder_that_cannot_be_written_still_gives_a_parser(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    blocker = tmp_path / "a-file"
+    blocker.write_bytes(b"")
+    monkeypatch.setenv(CACHE_ENV, str(blocker / "cache"))
+    assert load_parser(GRAMMAR).parse("x") is not None
+    assert list(tmp_path.iterdir()) == [blocker]
+
+
+@pytest.mark.parametrize(
+    ("platform", "environment", "expected"),
+    [
+        ("win32", {"LOCALAPPDATA": "L"}, Path("L") / "netlistmod" / "Cache"),
+        ("win32", {}, Path("H") / "AppData" / "Local" / "netlistmod" / "Cache"),
+        ("darwin", {}, Path("H") / "Library" / "Caches" / "netlistmod"),
+        ("linux", {"XDG_CACHE_HOME": "X"}, Path("X") / "netlistmod"),
+        ("linux", {}, Path("H") / ".cache" / "netlistmod"),
+    ],
+)
+def test_the_default_folder_belongs_to_the_user(
+    monkeypatch: pytest.MonkeyPatch,
+    platform: str,
+    environment: dict[str, str],
+    expected: Path,
+) -> None:
+    for name in (CACHE_ENV, "LOCALAPPDATA", "XDG_CACHE_HOME"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in environment.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(_parser_cache.sys, "platform", platform)
+    monkeypatch.setattr(_parser_cache.Path, "home", lambda: Path("H"))
+    assert cache_dir() == expected
+
+
+def test_the_variable_names_the_folder(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(CACHE_ENV, "somewhere")
+    assert cache_dir() == Path("somewhere")

@@ -14,6 +14,7 @@ from lark.exceptions import UnexpectedCharacters, UnexpectedToken
 
 from netlistmod.dialects import _XYCE, Dialect
 from netlistmod.errors import ParseError, UnsupportedConstruct
+from netlistmod.grammar._parser_cache import load_parser
 from netlistmod.source import SourceText
 
 GRAMMARS: Final[dict[Dialect, tuple[str, ...]]] = {
@@ -597,21 +598,14 @@ _TOO_DEEP = (
 
 @lru_cache(maxsize=None)
 def build_parser(dialect: Dialect) -> Lark:
-    """Build or retrieve the strict LALR parser for ``dialect``."""
+    """Build or retrieve the strict LALR parser for ``dialect`` (saved per user: decision 0039)."""
     if not isinstance(dialect, Dialect):
         raise ValueError(f"Unknown dialect {dialect!r}")
     try:
         grammar_files = GRAMMARS[dialect]
     except KeyError as error:
         raise ValueError(f"No grammar registered for dialect {dialect.value}") from error
-    return Lark.open_from_package(
-        "netlistmod.grammar",
-        grammar_files[-1],
-        parser="lalr",
-        lexer="contextual",
-        propagate_positions=True,
-        strict=True,
-    )
+    return load_parser(grammar_files[-1])
 
 
 def parse_tree(source: SourceText, dialect: Dialect) -> Tree[Token]:
