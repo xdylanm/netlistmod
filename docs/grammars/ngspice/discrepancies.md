@@ -341,7 +341,9 @@ The tests are in `tests/solver/test_ngspice_value_twice.py`.
 
 | Solver behavior | Library behavior | Evidence |
 |---|---|---|
-| Uses the last of two values: `R1 a 0 1k r=2k`, `r=1k resistance=2k`, `C1 a 0 1n cap=2n`, `L1 a 0 1u l=2u`, two positional values (`R1 a 0 1k {2k}`), and a value after a model and its value (`R1 a 0 1k rmod r=2k`, with the model). | `ParseError` at the second value, which says that ngspice uses the last one. The library read the first, and the second as a parameter. | `test_ngspice_uses_the_last_value_and_the_line_is_refused`; `elements_rejects/r_value_then_keyword.cir`, `c_keyword_twice.cir`, `r_two_formulas.cir` |
-| Stops on `l=` after an L's keyword value (`l=1u l=2u`, `inductance=1u l=2u`). | `ParseError`. | `test_l_after_a_keyword_value_stops_ngspice`; `elements_rejects/l_keyword_then_l.cir` |
+| Uses the last of two values: `R1 a 0 1k r=2k`, `r=1k resistance=2k`, `C1 a 0 1n cap=2n`, `L1 a 0 1u l=2u`, and a value after a model and its value (`R1 a 0 1k rmod r=2k`, with the model). | `ParseError` at the second value, which says that ngspice uses the last one. The library read the first, and the second as a parameter. |
+| Uses the last of two positional values (`R1 a 0 1k {2k}`, `r=1k 2k`). | `ParseError`, as before; the message now says that the value is given twice. | `test_ngspice_uses_the_last_value_and_the_line_is_refused` |
+| Stops on a positional value after a parameter or a long keyword value (`R1 a 0 1k m=1 2k`, `resistance=1k 2k`), and reads one after `tc=` as its second coefficient (`1k tc=0.01 0`). | `ParseError`, as before, with a message for each. | `test_ngspice_stops_on_these_and_the_line_is_refused`, `test_a_value_after_tc_is_its_second_coefficient` | `test_ngspice_uses_the_last_value_and_the_line_is_refused`; `elements_rejects/r_value_then_keyword.cir`, `c_keyword_twice.cir`, `r_two_formulas.cir` |
+| Stops on `l=` after an L's keyword value (`l=1u l=2u`, `inductance=1u l=2u`). | `ParseError`. | `test_ngspice_stops_on_these_and_the_line_is_refused`; `elements_rejects/l_keyword_then_l.cir` |
 
 These agree: `l=` on R and C is a length, beside the value (`test_a_length_is_not_a_second_value`).

@@ -31,6 +31,7 @@ NGSPICE_ONLY_CASES = {
         "has no model, so it needs its value",
         "(set_model C1",
         "write a blank instead",
+        "which the line already has",
         "after a formula value",
         "(set_model R1",
     ],
@@ -372,6 +373,7 @@ def test_set_model_resolves_through_enclosing_scopes() -> None:
             lambda n: n.remove_param("M1", "w"),
             "write a blank instead",
         ),
+        ("C1 a 0 1n", lambda n: n.set_param("C1", "cap", "2n"), "which the line already has"),
         ("R1 a 0 1k rm\n.model rm r", lambda n: n.set_formula("R1", "2k"), "after a formula value"),
         (
             "R1 a 0 {2*k}\n.param k=1\n.model 2N2 r",

@@ -322,6 +322,18 @@ def set_param(
         return [Edit(element.value.span, value, reason, (_VALUE,))]
     if (
         isinstance(element, Capacitor)
+        and netlist.dialect is Dialect.NGSPICE
+        and folded == "cap"
+        and element.value is not None
+    ):
+        # ngspice reads `cap=` as the capacitance, so beside a value it is the value given twice
+        # (#48).
+        raise EditError(
+            f"`{name}` gives the capacitance of `{designator}`, which the line already has; use "
+            "set_value"
+        )
+    if (
+        isinstance(element, Capacitor)
         and _RCL_FORMS[netlist.dialect].model_first
         and folded == found_fold("q")
     ):

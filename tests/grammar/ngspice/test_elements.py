@@ -452,7 +452,7 @@ def test_a_second_value_beside_a_leading_model_is_refused(
         ("R1 a b 1k r=2k", 11, "given twice, positionally and as `r=`: ngspice uses the last"),
         ("R1 a b 1k tc1=0 R={2k}", 17, "positionally and as `R=`"),
         ("R1 a b 1k resistance=2k", 11, "positionally and as `resistance=`"),
-        ("R1 a b r=1k r=2k", 13, "as `r=` and as `r=`: ngspice uses the last"),
+        ("R1 a b r=1k r=2k", 13, "`r=` is written twice on this line: ngspice uses the last"),
         ("R1 a b resistance=1k r=2k r=3k", 22, "as `resistance=` and as `r=`"),
         ("R1 a b 1k mod r=2k", 15, "positionally and as `r=`"),
         ("C1 a b 1n c=2n", 11, "positionally and as `c=`"),
@@ -460,7 +460,12 @@ def test_a_second_value_beside_a_leading_model_is_refused(
         ("C1 a b c=1n capacitance=2n", 13, "as `c=` and as `capacitance=`"),
         ("L1 a b 1u l=2u", 11, "positionally and as `l=`: ngspice uses the last"),
         ("L1 a b 1u inductance=2u", 11, "positionally and as `inductance=`"),
-        ("L1 a b l=1u l=2u", 13, "as `l=` and as `l=`: ngspice stops on `l=` after a keyword"),
+        ("L1 a b l=1u l=2u", 13, "`l=` is written twice on this line: ngspice stops on `l=`"),
+        (
+            "L1 a b inductance=1u inductance=2u l=3u",
+            36,
+            "as `inductance=` and as `l=`: ngspice stops",
+        ),
         ("L1 a b inductance=1u L=2u", 22, "ngspice stops on `l=` after a keyword value"),
         ("L1 a b l=1u inductance=2u", 13, "as `l=` and as `inductance=`: ngspice uses the last"),
         ("R1 a b 1k 2k", 11, "`2k` gives the value a second time: ngspice uses the last one"),
@@ -468,10 +473,17 @@ def test_a_second_value_beside_a_leading_model_is_refused(
         ("R1 a b 1k {2k}", 11, "`{2k}` gives the value a second time"),
         ("C1 a b 1n '2n'", 11, "`'2n'` gives the value a second time"),
         ("L1 a b 1u ; note\n+ 2u", 3, "`2u` gives the value a second time"),
-        ("R1 a b 1k m=2 2k", 15, "`2k` gives the value a second time"),
         ("R1 a b r=1k 2k", 13, "`2k` gives the value a second time"),
+        ("C1 a b c=1n {2n}", 13, "`{2n}` gives the value a second time"),
         ("R1 a b 1k mod 2k", 15, "`2k` gives the value a second time"),
-        ("C1 a b c=1n m=2 {2n}", 17, "`{2n}` gives the value a second time"),
+        ("R1 a b 1k m=2 2k", 15, "`2k` after the parameter `m=`: ngspice stops on a value there"),
+        ("C1 a b c=1n m=2 {2n}", 17, "`{2n}` after the parameter `m=`: ngspice stops"),
+        ("R1 a b 1k mod m=2 2k", 19, "`2k` after the parameter `m=`: ngspice stops"),
+        ("R1 a b resistance=1k 2k", 22, "`2k` after `resistance=`: ngspice stops on a value there"),
+        ("L1 a b inductance=1u {2u}", 22, "`{2u}` after `inductance=`: ngspice stops"),
+        ("R1 a b 1k m=2 2N2222", 15, "`2N2222` after the parameter `m=`"),
+        ("C1 a b c=1n 1n4148", 13, "`1n4148` gives the value a second time"),
+        ("R1 a b 1k tc=0.01 0", 19, "`0` after `tc=`: ngspice reads it as the second temperature"),
     ],
 )
 def test_a_value_given_twice_is_refused(line: str, column: int, reason: str) -> None:
@@ -483,7 +495,7 @@ def test_a_value_given_twice_is_refused(line: str, column: int, reason: str) -> 
 
 
 @pytest.mark.parametrize(
-    "line", ["R1 a b 1k l=2u w=1u", "C1 a b 1n l=2u", "R1 a b 1k 2N2222", "L1 a b 1u m=2"]
+    "line", ["R1 a b 1k l=2u w=1u", "C1 a b 1n l=2u", "R1 a b 1k 2N2222", "R1 a b 1k rmod"]
 )
 def test_a_length_or_a_model_is_not_a_second_value(line: str) -> None:
     # `l=` is a length on R and C, and a name that starts with a digit is a model (decision 0036).

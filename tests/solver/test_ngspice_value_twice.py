@@ -54,9 +54,34 @@ def test_ngspice_uses_the_last_value_and_the_line_is_refused(
     assert not _loads(line)
 
 
-@pytest.mark.parametrize("line", ["L1 a 0 l=1u l=2u", "L1 a 0 inductance=1u l=2u"])
-def test_l_after_a_keyword_value_stops_ngspice(solver: Solver, tmp_path: Path, line: str) -> None:
+@pytest.mark.parametrize(
+    "line",
+    [
+        "L1 a 0 l=1u l=2u",
+        "L1 a 0 inductance=1u l=2u",
+        "R1 a 0 1k m=1 2k",
+        "R1 a 0 1k tc1=0 2k",
+        "C1 a 0 1n m=1 2n",
+        "L1 a 0 1u m=1 {2u}",
+        "R1 a 0 1k rmod m=1 2k",
+        "R1 a 0 r=1k m=1 2k",
+        "R1 a 0 resistance=1k 2k",
+        "C1 a 0 capacitance=1n 2n",
+        "L1 a 0 inductance=1u 2u",
+    ],
+)
+def test_ngspice_stops_on_these_and_the_line_is_refused(
+    solver: Solver, tmp_path: Path, line: str
+) -> None:
+    # `l=` after an L's keyword value, and a positional value after a parameter or a long keyword.
     assert not run(solver, tmp_path, _text(line)).ok
+    assert not _loads(line)
+
+
+def test_a_value_after_tc_is_its_second_coefficient(solver: Solver, tmp_path: Path) -> None:
+    # ngspice reads `tc=0.01 0` as tc1 and tc2; the library does not read the list.
+    line = "R1 a 0 1k tc=0.01 0"
+    assert _value(solver, tmp_path, _text(line), "R") == pytest.approx(2e3)
     assert not _loads(line)
 
 

@@ -224,11 +224,13 @@ l_keyword_value: (SEP | CSEP | BS_CONT) (L_KW | INDUCTANCE_KW) EQ (NUMBER | BRAC
 L_KW.2: "l"i
 INDUCTANCE_KW.2: "inductance"i
 
-// A second positional value on R, C or L, recognised only to be refused (#48): ngspice 47 uses the
-// last one. A number right after the value would be lexed as a model name there (2N2222), so
-// twice_formula takes a formula only, and the transformer refuses a number in the model's place;
-// after a model, a parameter or a keyword value, twice_value takes a number too. On R a model may
-// stand before it (ngspice uses the model); on C and L a model after the value is refused anyway.
+// A second positional value on R, C or L, recognised only to be refused (#48). ngspice 47 uses the
+// last one right after the value, after an R's value and model, and after r=, c= and l=; it stops
+// on one after a parameter or a long keyword value, and the transformer says which. A number right
+// after the value would be lexed as a model name there (2N2222), so twice_formula takes a formula
+// only, and the transformer refuses a number in the model's place; elsewhere twice_value takes a
+// number too. On C and L a model after the value is refused anyway. The rules serve C and L too:
+// NG-CAP-001 and NG-IND-001 list their tests.
 // spec: NG-RES-001
 twice_value: (SEP | CSEP | BS_CONT) (NUMBER | BRACE_FORMULA | QUOTE_FORMULA) rest NL
            | (SEP | TRAILING_COMMENT | BS_CONT) twice_value
