@@ -22,6 +22,7 @@ from netlistmod import (
     Switch,
     parse,
 )
+from netlistmod.model._numbers import is_scaled_number
 
 _BOTH = [Dialect.NGSPICE, Dialect.LTSPICE]
 _NUMBERS = ["2", "4093", "1k", "4093B", "1e3", "+2", ".5", "2.5", "1kohm", "2meg", "1N"]
@@ -71,9 +72,14 @@ def test_a_number_is_not_a_model_name_on_d_s_and_w(
 @pytest.mark.parametrize("template", ["R1 a 0 1k {name}", "C1 a 0 1p {name}", "L1 a 0 1u {name}"])
 def test_a_number_after_an_ngspice_value_is_not_a_model_name(name: str, template: str) -> None:
     # ngspice reads `R1 a 0 1k 4093` as a 4093 ohm resistor; the library refuses it rather than
-    # reading a model 4093.
+    # reading a model 4093. A number with a scale factor at most is the value given twice (#48).
     line = template.format(name=name)
-    _check(_reject(line, Dialect.NGSPICE), line, name, "the name after the value")
+    error = _reject(line, Dialect.NGSPICE)
+    if is_scaled_number(name):
+        assert (error.line, error.column) == (2, line.rindex(f" {name}") + 2)
+        assert error.reason.startswith(f"`{name}` gives the value a second time")
+    else:
+        _check(error, line, name, "the name after the value")
 
 
 @pytest.mark.parametrize("line", ["R1 a 0 1k 2", "C1 a 0 1p 2p", "L1 a 0 1u 2"])

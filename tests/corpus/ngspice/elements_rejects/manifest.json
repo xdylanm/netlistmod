@@ -523,6 +523,34 @@
       "column": 7,
       "error": "ParseError",
       "note": "a comma touching vol= (ngspice stops) (decision 0037)"
+    },
+    "r_value_then_keyword.cir": {
+      "sha256": "0cbc027c861391a42341cbbc3a3251bc64bd2f0b38ab178dd93ff3f067769049",
+      "line": 2,
+      "column": 11,
+      "error": "ParseError",
+      "note": "a value, then the same value as r= (ngspice uses the last one) (issue #48)"
+    },
+    "c_keyword_twice.cir": {
+      "sha256": "99176e61de5bfc52ed89d1b5998157b0833c4dbe3545bb3d8f01b9adf59cdfa4",
+      "line": 2,
+      "column": 13,
+      "error": "ParseError",
+      "note": "two keyword values on a C (ngspice uses the last one) (issue #48)"
+    },
+    "l_keyword_then_l.cir": {
+      "sha256": "43c45f5020307a5e4e21aea82b947e107a81a3e7fdc398fb09381d32b07c75ee",
+      "line": 2,
+      "column": 22,
+      "error": "ParseError",
+      "note": "l= after a keyword value on an L (ngspice stops) (issue #48)"
+    },
+    "r_two_formulas.cir": {
+      "sha256": "93edb1454f97fd7589ccf375659015043ba6ff8c22a7d69dcbcd6b8e80ef0cc0",
+      "line": 2,
+      "column": 13,
+      "error": "ParseError",
+      "note": "two positional values (ngspice uses the last one) (issue #48)"
     }
   }
 }

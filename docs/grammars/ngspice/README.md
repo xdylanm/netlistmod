@@ -25,7 +25,7 @@ which run only where the solver is installed. The table and its totals line are 
 | [NG-ACA-001](./specs/NG-ACA-001.yaml) | .ac small-signal analysis | validated | 6 + 2 solver | ngspice 47 (2026-10-30, 2026-10-31) |
 | [NG-BEH-001](./specs/NG-BEH-001.yaml) | behavioral source (B) lines | validated | 7 + 4 solver | ngspice 47 (2026-11-06, 2026-12-14) |
 | [NG-BJT-001](./specs/NG-BJT-001.yaml) | bipolar transistor (Q) lines | validated | 6 + 5 solver | ngspice 47 (2026-11-05, 2026-12-14) |
-| [NG-CAP-001](./specs/NG-CAP-001.yaml) | capacitor (C) lines | validated | 12 + 8 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-11-06, 2026-11-14, 2026-12-13) |
+| [NG-CAP-001](./specs/NG-CAP-001.yaml) | capacitor (C) lines | validated | 14 + 11 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-11-06, 2026-11-14, 2026-12-13, 2026-12-14) |
 | [NG-CCC-001](./specs/NG-CCC-001.yaml) | current-controlled current source (F) lines | validated | 2 + 3 solver | ngspice 47 (2026-11-06) |
 | [NG-CCV-001](./specs/NG-CCV-001.yaml) | current-controlled voltage source (H) lines | validated | 2 + 3 solver | ngspice 47 (2026-11-06) |
 | [NG-CNT-001](./specs/NG-CNT-001.yaml) | immediately adjacent continuation lines (+ and trailing \\) | validated | 7 + 5 solver | ngspice 47 (2026-10-30, 2026-10-31) |
@@ -53,7 +53,7 @@ which run only where the solver is installed. The table and its totals line are 
 | [NG-FUN-012](./specs/NG-FUN-012.yaml) | RF port parameters | validated | 2 + 1 solver | ngspice 47 (2026-11-04) |
 | [NG-GLB-001](./specs/NG-GLB-001.yaml) | .global node declarations | validated | 4 + 1 solver | ngspice 47 (2026-10-31) |
 | [NG-ICN-001](./specs/NG-ICN-001.yaml) | .ic and .nodeset | validated | 6 + 4 solver | ngspice 47 (2026-10-30, 2026-10-31) |
-| [NG-IND-001](./specs/NG-IND-001.yaml) | inductor (L) lines | validated | 6 + 3 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-11-14, 2026-12-13) |
+| [NG-IND-001](./specs/NG-IND-001.yaml) | inductor (L) lines | validated | 8 + 6 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-11-14, 2026-12-13, 2026-12-14) |
 | [NG-JFT-001](./specs/NG-JFT-001.yaml) | junction FET (J) lines | validated | 2 + 2 solver | ngspice 47 (2026-11-05) |
 | [NG-LTR-001](./specs/NG-LTR-001.yaml) | lossy transmission line (O) lines | validated | 4 + 3 solver | ngspice 47 (2026-11-09) |
 | [NG-MEA-001](./specs/NG-MEA-001.yaml) | .meas / .measure (shallow) | validated | 6 + 2 solver | ngspice 47 (2026-10-30, 2026-10-31) |
@@ -76,7 +76,7 @@ which run only where the solver is installed. The table and its totals line are 
 | [NG-PAR-001](./specs/NG-PAR-001.yaml) | instance parameters, model references and the off flag | validated | 4 + 4 solver | ngspice 47 (2026-10-31) |
 | [NG-PLY-001](./specs/NG-PLY-001.yaml) | POLY on E, F, G and H | validated | 10 + 3 solver | ngspice 47 (2026-11-08) |
 | [NG-PRM-001](./specs/NG-PRM-001.yaml) | .param assignments | validated | 6 + 4 solver | ngspice 47 (2026-10-30, 2026-10-31) |
-| [NG-RES-001](./specs/NG-RES-001.yaml) | resistor (R) lines | validated | 8 + 7 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-11-14, 2026-12-13) |
+| [NG-RES-001](./specs/NG-RES-001.yaml) | resistor (R) lines | validated | 10 + 10 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-11-14, 2026-12-13, 2026-12-14) |
 | [NG-SAV-001](./specs/NG-SAV-001.yaml) | .save output vectors | validated | 7 + 3 solver | ngspice 47 (2026-10-31) |
 | [NG-SBD-001](./specs/NG-SBD-001.yaml) | .subckt ... .ends definitions and their bodies | validated | 15 + 6 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-12-14) |
 | [NG-SRC-001](./specs/NG-SRC-001.yaml) | independent sources (V, I): DC value and AC magnitude and phase | validated | 4 + 3 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-11-10) |

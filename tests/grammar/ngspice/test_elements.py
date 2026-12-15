@@ -86,7 +86,7 @@ def _names(element: Component) -> list[str]:
         ("R1 a b -1k", ["a", "b"], "-1k", None, []),
         ("R1 dc off 1", ["dc", "off"], "1", None, []),
         ("R1 n+ n- 1 tc1 = 2m", ["n+", "n-"], "1", None, [("tc1", "2m")]),
-        ("R1 x1.n gnd 1 r=2", ["x1.n", "gnd"], "1", None, [("r", "2")]),
+        ("R1 x1.n gnd 1 w=2", ["x1.n", "gnd"], "1", None, [("w", "2")]),
     ],
 )
 def test_resistor_value_model_and_parameters(
@@ -289,7 +289,7 @@ def test_the_model_may_stand_before_the_value(
         ("R1 a b {rx} mod", 13, r"after a formula value: ngspice stops on it; .* mod \{rx\}`"),
         ("R1 a b '2*rx' mod m=2", 15, r"after a formula value: ngspice stops on it; "),
         ("C1 a,b 1n mod", 5, "^a comma before the model `mod`"),
-        ("C1 a b 1n 2n", 11, "`2n` is in the model's place"),
+        ("C1 a b 1n 2n", 11, "`2n` gives the value a second time"),
         ("C1 a b c=1n mod", 16, ""),
         ("C1 a b mod, 1n", 11, "^a comma right after the model `mod`"),
         ("C1 a b mod m=2 1n", 18, ""),
@@ -444,6 +444,50 @@ def test_a_second_value_beside_a_leading_model_is_refused(
     error = _reject(line)
     assert (error.line, error.column) == (2, column)
     assert reason in error.reason
+
+
+@pytest.mark.parametrize(
+    ("line", "column", "reason"),
+    [
+        ("R1 a b 1k r=2k", 11, "given twice, positionally and as `r=`: ngspice uses the last"),
+        ("R1 a b 1k tc1=0 R={2k}", 17, "positionally and as `R=`"),
+        ("R1 a b 1k resistance=2k", 11, "positionally and as `resistance=`"),
+        ("R1 a b r=1k r=2k", 13, "as `r=` and as `r=`: ngspice uses the last"),
+        ("R1 a b resistance=1k r=2k r=3k", 22, "as `resistance=` and as `r=`"),
+        ("R1 a b 1k mod r=2k", 15, "positionally and as `r=`"),
+        ("C1 a b 1n c=2n", 11, "positionally and as `c=`"),
+        ("C1 a b 1n cap=2n", 11, "positionally and as `cap=`"),
+        ("C1 a b c=1n capacitance=2n", 13, "as `c=` and as `capacitance=`"),
+        ("L1 a b 1u l=2u", 11, "positionally and as `l=`: ngspice uses the last"),
+        ("L1 a b 1u inductance=2u", 11, "positionally and as `inductance=`"),
+        ("L1 a b l=1u l=2u", 13, "as `l=` and as `l=`: ngspice stops on `l=` after a keyword"),
+        ("L1 a b inductance=1u L=2u", 22, "ngspice stops on `l=` after a keyword value"),
+        ("L1 a b l=1u inductance=2u", 13, "as `l=` and as `inductance=`: ngspice uses the last"),
+        ("R1 a b 1k 2k", 11, "`2k` gives the value a second time: ngspice uses the last one"),
+        ("R1 a b {1k} 2", 13, "`2` gives the value a second time"),
+        ("R1 a b 1k {2k}", 11, "`{2k}` gives the value a second time"),
+        ("C1 a b 1n '2n'", 11, "`'2n'` gives the value a second time"),
+        ("L1 a b 1u ; note\n+ 2u", 3, "`2u` gives the value a second time"),
+        ("R1 a b 1k m=2 2k", 15, "`2k` gives the value a second time"),
+        ("R1 a b r=1k 2k", 13, "`2k` gives the value a second time"),
+        ("R1 a b 1k mod 2k", 15, "`2k` gives the value a second time"),
+        ("C1 a b c=1n m=2 {2n}", 17, "`{2n}` gives the value a second time"),
+    ],
+)
+def test_a_value_given_twice_is_refused(line: str, column: int, reason: str) -> None:
+    # Issue #48: ngspice 47 uses the last value (and stops on `l=` after an L's keyword value);
+    # the library read the first.
+    error = _reject(line)
+    assert (error.line, error.column) == (2 + line.count("\n"), column)
+    assert reason in error.reason
+
+
+@pytest.mark.parametrize(
+    "line", ["R1 a b 1k l=2u w=1u", "C1 a b 1n l=2u", "R1 a b 1k 2N2222", "L1 a b 1u m=2"]
+)
+def test_a_length_or_a_model_is_not_a_second_value(line: str) -> None:
+    # `l=` is a length on R and C, and a name that starts with a digit is a model (decision 0036).
+    assert _element(line).value is not None
 
 
 @pytest.mark.parametrize(
@@ -656,8 +700,6 @@ def test_subcircuit_call_nodes_name_and_parameters(
 @pytest.mark.parametrize(
     ("line", "column", "place"),
     [
-        ("R1 a b 1k 2k", 11, "the name after the value"),
-        ("C1 a b 1p 2p", 11, "the name after the value"),
         ("D1 a b 1n", 8, "the name after the two nodes"),
     ],
 )
@@ -666,7 +708,8 @@ def test_a_number_is_never_a_model_where_no_value_can_stand(
 ) -> None:
     # Decision 0024 (amending decisions 0004 item 5 and 0021 item 1): after a value, and in the
     # diode's model slot, the lexer reads a number as a name, and the transformer refuses it as
-    # the model. ngspice reads `R1 a b 1k 2k` as a 2k resistor and stops on `D1 a b 1n`.
+    # the model. ngspice stops on `D1 a b 1n`. A number right after
+    # the value is a second value (`test_a_value_given_twice_is_refused`).
     error = _reject(line)
     assert (error.line, error.column) == (2, column)
     assert f"is in the model's place ({place}), and a model name cannot be" in error.reason
