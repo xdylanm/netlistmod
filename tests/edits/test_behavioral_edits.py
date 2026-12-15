@@ -168,12 +168,22 @@ def test_a_charge_is_not_added_to_a_plain_capacitor(line: str, name: str) -> Non
 
 
 @pytest.mark.ngspice_only
-def test_a_charge_loaded_beside_a_value_is_edited_in_place() -> None:
-    # How the library reads such a line is issue #43; until then set_param adds nothing to it.
+def test_the_charge_form_with_a_model_edits_as_the_charge_form() -> None:
+    # Issue #43 (decision 0038): the line loads as the charge form, its model kept. Its
+    # expression is set, and `q` is not a parameter to set or remove, nor is a model added.
     netlist = Netlist.from_text(
-        "t\nV1 a 0 1\nC1 a 0 1p q={1p*V(a)}\n.end\n", dialect=Dialect.NGSPICE
+        "t\nV1 a 0 1\nC1 a 0 cmod q={1p*V(a)} m=2\n.model cmod C\n.model c2 C\n.end\n",
+        dialect=Dialect.NGSPICE,
     )
-    assert _line(netlist.set_param("C1", "q", "{2p*V(a)}"), "C1") == "C1 a 0 1p q={2p*V(a)}"
+    edited = netlist.set_expression("C1", "2p*V(a)").set_param("C1", "m", "3")
+    assert _line(edited, "C1") == "C1 a 0 cmod q={2p*V(a)} m=3"
+    with pytest.raises(EditError, match="names the charge of `C1`"):
+        netlist.set_param("C1", "q", "{2p*V(a)}")
+    with pytest.raises(EditError, match="has no parameter `q`"):
+        netlist.remove_param("C1", "q")
+    with pytest.raises(EditError, match="a form that takes no model"):
+        netlist.set_model("C1", "c2")
+    assert _line(netlist.remove_model("C1"), "C1") == "C1 a 0 q={1p*V(a)} m=2"
 
 
 @pytest.mark.ngspice_only

@@ -551,6 +551,20 @@
       "column": 13,
       "error": "ParseError",
       "note": "two positional values (ngspice uses the last one) (issue #48)"
+    },
+    "c_value_beside_charge.cir": {
+      "sha256": "a553fe10aaa79be165552b63cc95ad78ae39d5447414e561aec5d040e8c14790",
+      "line": 2,
+      "column": 16,
+      "error": "ParseError",
+      "note": "a value beside the charge form (ngspice silently uses one of them; decision 0038 item 2)"
+    },
+    "c_number_charge.cir": {
+      "sha256": "58c237c0ebdf5c7c1743ff141e7b7c6a951d932cba717567a2ab941037fb98d1",
+      "line": 2,
+      "column": 15,
+      "error": "ParseError",
+      "note": "a number as the charge (ngspice stops; decision 0038 item 2)"
     }
   }
 }

@@ -4,6 +4,8 @@
 
 Fixed:
 
+- **A model beside the charge form of an ngspice C** (`C1 a 0 cmod q={…}`) loaded as a model-only C with a parameter `q`, and a model after `q=` was a `ParseError`. ngspice 47 runs both as the charge form and ignores the model; the line now loads that way, with the model kept and the warning `MODEL_IGNORED` (#43). `set_param(…, "q", …)` no longer edits such a `q=` in place: use `set_expression`.
+
 - **`set_model` on an ngspice capacitor written in the charge form** (`C1 a 0 q={…}`) raised a bare `AssertionError`; it now raises `EditError`. ngspice 47 runs the charge form as a behavioural source and ignores a model written before or after `q=`, so the form takes no model; use `set_expression` to change the charge ([#28](https://github.com/xdylanm/netlistmod/issues/28)). LTspice and xyce are unchanged.
 - **`set_value`, `set_formula` and `set_param(…, "q", …)` on an ngspice capacitor written in the charge form** wrote a line ngspice runs differently from how the library reads it; they now raise `EditError`, pointing to `set_expression`. Beside `q=`, ngspice 47 ignores a plain value, runs a value in braces or quotes as the charge itself, and ignores a second `q=`, all without a warning. `set_param` no longer adds `q=` to an ngspice capacitor with a value or a model either, which ngspice then runs as a charge ([#45](https://github.com/xdylanm/netlistmod/issues/45)). LTspice and xyce, which already refused these edits, are unchanged.
 - **`set_model` on an ngspice C or L with a value, or an R with a formula,** wrote the model after the value, which ngspice 47 stops on; it now writes it right after the nodes (`C1 a 0 cmod 1n`), on every R too, and `set_value` and `set_formula` add a value after the model. A model name that starts with a digit still goes after an R's plain number, the only place ngspice uses it. `set_model` also takes an R, C or L whose value is written as a keyword (`r=1k`), except `l=` ([#47](https://github.com/xdylanm/netlistmod/issues/47)).
@@ -14,8 +16,12 @@ Added:
 
 - **`DIGIT_LEADING_MODEL`**, a warning on an ngspice R whose model name starts with a digit and follows the value (`R1 a 0 1k 2N2222`): ngspice ignores such a model anywhere else on the line ([#47](https://github.com/xdylanm/netlistmod/issues/47)).
 - **`Edit.leads`** puts an insertion before the others at its offset.
+- **`remove_model(designator)`**, on `Netlist` and in a batch: removes the model name of an R, C or L line that has a value or a charge, the inverse of `set_model` adding one. `l=` and `w=` stay, which ngspice 47 and Xyce 7.10 ignore without a model ([#43](https://github.com/xdylanm/netlistmod/issues/43), [decision 0038](docs/decisions/0038-ngspice-model-beside-the-charge.md)).
+- **`MODEL_IGNORED`**, a warning on a model beside an ngspice C's charge `q=`, which ngspice 47 runs without the model (#43).
 
 Refused:
+
+- **A value beside the charge form of an ngspice C** (`C1 a 0 1u q={…}`, `{1u} q={…}`, `c=1u q={…}`, `q={…} 1u`), which loaded as a capacitor with a parameter `q`, and a number as the charge (`cmod q=1n`). ngspice 47 runs the charge and ignores a plain value, runs a braced one as a constant charge, and stops on a number (#43).
 
 - **A model after the value on an ngspice C or L** (`C1 a 0 1n cmod`), **or after a formula value on an R** (`R1 a 0 {rx} rmod`), is now a `ParseError` that says to write the model first. The manual shows this order, but ngspice 47 stops on it. An R with a plain number still loads in both orders ([decision 0036](docs/decisions/0036-ngspice-model-before-value.md), [#47](https://github.com/xdylanm/netlistmod/issues/47)).
 - **A second value beside a leading model** (`C1 a 0 cmod c=1n c=2n`), `cap=`, or `q=` beside a capacitance there, and `l=` beside an L's model, which loaded as parameters. ngspice 47 silently uses one of two values, and stops on `l=` ([#47](https://github.com/xdylanm/netlistmod/issues/47)).

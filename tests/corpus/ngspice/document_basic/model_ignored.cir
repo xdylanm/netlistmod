@@ -1,0 +1,8 @@
+A model beside the charge form, which ngspice ignores (decision 0038 item 1)
+V1 in 0 DC 1
+R1 in a 1k
+C1 a 0 cmod q={1n*V(a)}
+C2 a 0 q={1n*V(a)} cmod m=2
+.model cmod C (cj=1e-3)
+.op
+.end

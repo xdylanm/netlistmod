@@ -656,3 +656,15 @@ ngspice only. An R whose model name starts with a digit and follows the value, w
 ```
 
 **What to do:** rename the model so it begins with a letter. On a C or L ngspice never uses such a name, and the library refuses the line.
+
+### `MODEL_IGNORED`
+
+ngspice only. A C written with its charge `q=` that also names a model, before or after the charge. ngspice runs the charge and ignores the model without a word, even one that is not defined or has another type, so no other diagnostic is reported for it ([decision 0038](../decisions/0038-ngspice-model-beside-the-charge.md)). A warning, on the model name.
+
+```python
+>>> report("t\nV1 a 0 1\nC1 a 0 cmod q={1p*V(a)}\n.model cmod C\n.end\n", Dialect.NGSPICE)
+3 8 MODEL_IGNORED warning
+
+```
+
+**What to do:** remove the model with `remove_model`. A value beside `q=` is a `ParseError`.

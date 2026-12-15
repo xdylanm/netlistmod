@@ -196,6 +196,7 @@ def test_names_address_elements_by_the_dialect_fold() -> None:
         ("L1 a 0 Flux={1m*x}", lambda n: n.set_param("L1", "flux", "1"), "does not parse"),
         ("L1 a 0 1m", lambda n: n.set_param("L1", "Flux", "1m*x"), "does not parse"),
         ("R1 a 0 1k", lambda n: n.remove_value("R1"), "LTspice has no R, C or L"),
+        ("R1 a 0 1k", lambda n: n.remove_model("R1"), "LTspice has no R, C or L"),
         ("D1 a 0 dm\n.model dm D", lambda n: n.remove_value("D1"), "only R, C and L"),
         ("X1 a s", lambda n: n.set_param("X1", "r", "1"), "set_instance_param"),
         ("K1 L1 L2 1", lambda n: n.set_param("K1", "m", "1"), "takes no parameters"),

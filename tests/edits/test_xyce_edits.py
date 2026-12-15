@@ -143,6 +143,15 @@ GOLDEN: list[tuple[str, str, Op, str]] = [
         lambda n: n.remove_value("C1"),
         "C1 a 0 cmod L=1u ; was 1p\n",
     ),
+    # remove_model (decision 0038 item 3): the name and the separator before it; Xyce 7.10 then
+    # ignores `L=` and `W=`, as ngspice does.
+    (
+        "remove-model",
+        "R1 a 0 rmod 2k L=30u W=1u\n",
+        lambda n: n.remove_model("R1"),
+        "R1 a 0 2k L=30u W=1u\n",
+    ),
+    ("remove-c-model", "C1 a 0 cmod C=1p\n", lambda n: n.remove_model("C1"), "C1 a 0 C=1p\n"),
     # set_param: R=, C= and L= are the value; D's area is positional.
     ("param-keyword", "L1 a 0 L=1u\n", lambda n: n.set_param("L1", "L", "2u"), "L1 a 0 L=2u\n"),
     (
@@ -533,6 +542,13 @@ REFUSED: list[tuple[str, str, Op, type[Exception], str]] = [
         "`L=`",
     ),
     ("remove-without-model", "R1 a 0 R=1k\n", lambda n: n.remove_value("R1"), EditError, "model"),
+    (
+        "remove-model-of-geometry",
+        "R1 a 0 rmod L=30u\n",
+        lambda n: n.remove_model("R1"),
+        EditError,
+        "the line has no value",
+    ),
     (
         "remove-geometry-param",
         "R1 a 0 rmod L=30u W=1u\n",

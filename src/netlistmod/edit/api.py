@@ -295,6 +295,30 @@ class _Operations(Generic[_R]):
             )
         )
 
+    def remove_model(
+        self, designator: str, *, scope: ScopePath = (), in_definition: bool = False
+    ) -> _R:
+        """Remove the model name of an R, C or L line that is complete without it, one with a
+        value or a charge: the inverse of :meth:`set_model` adding a model (decision 0038 item 3).
+        The name goes with the separator before it (``C1 a b cmod q={1p*V(a)}`` →
+        ``C1 a b q={1p*V(a)}``).
+
+        On the ngspice charge form, which ngspice 47 runs without the model (the warning
+        ``MODEL_IGNORED``), this changes nothing in the simulation. On a plain R, C or L it can:
+        the model's parameters, a temperature coefficient say, no longer apply. ``l=`` and ``w=``
+        stay on the line, where ngspice 47 ignores them without a model; :meth:`remove_param`
+        removes them.
+
+        ``EditError`` on a line that needs its model (D, the transistors, an R or C whose value
+        the model gives, and so on) or names none, and always on LTspice, which has no R, C or L
+        model.
+        """
+        return self._submit(
+            operations.remove_model(
+                self._target(), designator, scope=scope, in_definition=in_definition
+            )
+        )
+
     def remove_param(
         self,
         designator: str,

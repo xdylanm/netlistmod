@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from netlistmod import (
+    Capacitor,
     DiagnosticCode,
     Dialect,
     End,
@@ -305,4 +306,11 @@ def test_document_basic_circuits_run(solver: Solver, tmp_path: Path) -> None:
         netlist = Netlist.load(path, dialect=Dialect.NGSPICE)
         assert all(ref.target is not None for ref in netlist.references), path.name
         library = {net.name for net in netlist.nets() if net.name != "0"}
-        assert _ngspice_nodes(solver, tmp_path, netlist) == library, path.name
+        # ngspice runs a C written with its charge as a B source and an inductor, joined at a
+        # node it names after the line (`c1_int1`), which is not a net of the netlist.
+        internal = {
+            f"{c.item.designator.lower()}_int1"
+            for c in netlist.lines.find_all(Capacitor)
+            if isinstance(c.item, Capacitor) and c.item.charge is not None
+        }
+        assert _ngspice_nodes(solver, tmp_path, netlist) - internal == library, path.name

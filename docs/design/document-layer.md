@@ -177,6 +177,7 @@ separators=(",", ":"))` encoded as UTF-8.
 | `PRINT_TYPE_MISMATCH` | warning | the print type | an xyce `.PRINT` type that does not agree with the first analysis, or whose analysis does not run (section 9) |
 | `NODE_COUNT_MISMATCH` | warning | the model name (too few nodes), the extra nodes (too many), or the node taken as the model | an xyce Q, M, J or Z line whose node count the LEVEL of its visible model does not take, or a node before the model that names a visible model whose level takes the count so far (section 9) |
 | `DIGIT_LEADING_MODEL` | warning | the model name | an ngspice R whose model starts with a digit and follows the value; ngspice ignores such a model anywhere else on the line (decision 0036 item 8) |
+| `MODEL_IGNORED` | warning | the model name | a model beside an ngspice C's charge `q=`: ngspice runs the charge and never looks the model up, so no `UNRESOLVED_MODEL` or `MODEL_TYPE_MISMATCH` is reported for it (decision 0038 item 1) |
 
 Order: by span start, then span end, then code order. `MODEL_TYPE_MISMATCH` (warning, at
 the model name) is specified with the edit layer ([edit-layer.md](./edit-layer.md) §6), because

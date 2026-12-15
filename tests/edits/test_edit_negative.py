@@ -306,6 +306,7 @@ _IN_DEFINITION: dict[str, Callable[..., object]] = {
     "set_poly_coefficients": lambda n, **k: n.set_poly_coefficients("R1", ["0", "1"], **k),
     "set_switch_state": lambda n, **k: n.set_switch_state("R1", "on", **k),
     "remove_value": lambda n, **k: n.remove_value("R1", **k),
+    "remove_model": lambda n, **k: n.remove_model("R1", **k),
     "remove_param": lambda n, **k: n.remove_param("R1", "tc1", **k),
     "remove_model_param": lambda n, **k: n.remove_model_param("dm", "is", **k),
     "set_dc": lambda n, **k: n.set_dc("R1", "1", **k),

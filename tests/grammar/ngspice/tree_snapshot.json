@@ -681,6 +681,16 @@
    "nodes": 45
   }
  },
+ "document_basic/model_ignored.cir": {
+  "rkm": {
+   "digest": "8353c29ac36bbb40ed7b4036429e485e210398e3ee2fc6f5181f32dbb162ef08",
+   "nodes": 26
+  },
+  "standard": {
+   "digest": "8353c29ac36bbb40ed7b4036429e485e210398e3ee2fc6f5181f32dbb162ef08",
+   "nodes": 26
+  }
+ },
  "document_basic/node_read.cir": {
   "rkm": {
    "digest": "b35cfc10646eea20fb2f381908f6c187b68f14dfb37cb3b577f22cd5ec3de7d0",
@@ -1966,6 +1976,34 @@
   },
   "standard": {
    "column": 11,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  }
+ },
+ "elements_rejects/c_number_charge.cir": {
+  "rkm": {
+   "column": 15,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  },
+  "standard": {
+   "column": 15,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  }
+ },
+ "elements_rejects/c_value_beside_charge.cir": {
+  "rkm": {
+   "column": 16,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  },
+  "standard": {
+   "column": 16,
    "error": "ParseError",
    "expected": [],
    "line": 2

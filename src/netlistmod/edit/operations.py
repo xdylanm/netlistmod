@@ -27,6 +27,7 @@ from netlistmod.edit._ops_directives import (
     set_directive,
 )
 from netlistmod.edit._ops_elements import (
+    remove_model,
     remove_value,
     set_coupling,
     set_instance_param,
@@ -57,6 +58,7 @@ __all__ = [
     "directive_target",
     "include_target",
     "remove_directive",
+    "remove_model",
     "remove_model_param",
     "remove_param",
     "remove_stimulus",
