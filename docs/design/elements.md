@@ -118,7 +118,8 @@ W's model, ngspice's model after an R, C or L value, the last name of Q, M, J, Z
 model of O, U, Y and A), the lexer reads `2` or `4093` as a `WORD`, so the transformer refuses a
 model that reads as `FIELD_NUMBER` (digits, then letters only: `2`, `4093`, `1k`, `4093B`, `1e3`,
 `.5`, and with any Unicode letter, as `1μ`) with a `ParseError` at the model: "`2` is in the model's place
-(…), and a model name cannot be a number". A digit-leading part number with digits after its
+(…), and a model name cannot be a number". After an ngspice R, C or L value, a number with at most a
+scale factor (`2`, `1k`, `1e3`) is the value given twice instead, and says so (#48). A digit-leading part number with digits after its
 letters (`1n4148`, `2N2222`, `1N4148_OJ`, `4N25`) stays a model, and a subcircuit name is not
 checked (`X1 a 4093` loads). ngspice reads a number after an R or C value as the value, and LTspice
 runs a number as a D, S or W model; `discrepancies.md` of each dialect records both.

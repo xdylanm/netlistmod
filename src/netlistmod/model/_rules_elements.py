@@ -9,7 +9,7 @@ from typing import Any, NoReturn
 from lark import Token
 
 from netlistmod.dialects import _XYCE, Dialect, fold_name
-from netlistmod.model._numbers import reads_as_number
+from netlistmod.model._numbers import is_scaled_number, reads_as_number
 from netlistmod.model._rules_base import _Rules
 from netlistmod.model._tree import (
     _comment_spans,
@@ -65,6 +65,22 @@ _POSITIONAL_Q_AREA: dict[Dialect, bool] = {
     Dialect.NGSPICE: False,
     Dialect.LTSPICE: False,
     _XYCE: True,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class _Twice:
+    """A second positional value on an ngspice R, C or L (#48): where it starts, and its field."""
+
+    start: int
+    text: str
+
+
+# The keywords an ngspice R, C or L takes its value with; `l=` on R and C is a length (#48).
+_VALUE_KEYWORDS: dict[type, frozenset[str]] = {
+    Resistor: frozenset({"r", "resistance"}),
+    Capacitor: frozenset({"c", "capacitance", "cap"}),
+    Inductor: frozenset({"l", "inductance"}),
 }
 # The keywords a transistor's model name cannot be, by dialect and kind; a kind not listed takes
 # `off` only (decision 0014 item 4; decision 0031 item 2: `tnodeout` on a Xyce M).
@@ -521,6 +537,12 @@ class ElementsRules(_Rules):
         self, kind: type[Resistor | Capacitor | Inductor], element: _Element, **extra: Any
     ) -> _Item:
         keyword_value = next(iter(element.all(_KeywordValue)), None)
+        for twice in element.all(_Twice):
+            before = element.fields[element.fields.index(twice) - 1]
+            short = isinstance(before, _KeywordValue) and before.keyword.lower() in ("r", "c", "l")
+            if isinstance(before, NumericValue | Formula | ModelReference) or short:
+                self._refuse_a_value_given_twice(twice.start, twice.text)
+            self._refuse_a_value_after_the_parameters(element, twice)
         positional = next(iter(element.values()), None)
         value = keyword_value.value if keyword_value is not None else positional
         model = element.optional(ModelReference)
@@ -528,12 +550,16 @@ class ElementsRules(_Rules):
             # Only an ngspice R, C or L has a model (decision 0024).
             after_value = positional is not None and positional.span.end <= model.span.start
             place = "the name after the value" if after_value else "the name after the nodes"
+            if after_value and is_scaled_number(model.model_name):
+                self._refuse_a_value_given_twice(model.span.start, model.model_name)
             model = self._model_not_number(model, place)
             self._refuse_commas_to_the_name(element, model.span, "the model")
             if positional is not None and after_value:
                 self._refuse_a_model_after_the_value(kind, model, positional)
             else:
                 self._refuse_a_second_value(kind, element, positional)
+        if self._dialect is Dialect.NGSPICE and (model is None or positional is not None):
+            self._refuse_a_keyword_value_twice(kind, element, keyword_value, positional)
         return _Item(
             element.end,
             lambda span: kind(
@@ -548,6 +574,81 @@ class ElementsRules(_Rules):
                 **extra,
             ),
         )
+
+    def twice_value(self, children: list[Any]) -> _Field:
+        # The line's rule says what stands before it, and so what ngspice does (#48).
+        start = _span(_field_token(children)).start
+        text = self._source.text
+        end = start
+        while end < len(text) and text[end] not in " \t\r\n;$":
+            end += 1
+        return _Field(_Twice(start, text[start:end]), ())
+
+    twice_formula = twice_value
+
+    def _refuse_a_value_given_twice(self, offset: int, written: str) -> NoReturn:
+        """Refuse a second positional value on an ngspice R, C or L where ngspice 47 uses the last
+        one (#48): right after the value, or after an R's value and model, or after `r=`, `c=` or
+        `l=`. The grammar reads a formula there; a number stands in the model's place."""
+        raise self._error_at(
+            offset,
+            f"`{written}` gives the value a second time: ngspice uses the last one, so write only "
+            "one",
+        )
+
+    def _refuse_a_value_after_the_parameters(self, element: _Element, twice: _Twice) -> NoReturn:
+        """Refuse a positional value after a parameter or a long keyword value of an ngspice R, C
+        or L: ngspice 47 stops on it, except after `tc=`, whose list it reads it into (#48)."""
+        before = element.fields[element.fields.index(twice) - 1]
+        if isinstance(before, ParamAssignment) and before.name.lower() == "tc":
+            raise self._error_at(
+                twice.start,
+                f"`{twice.text}` after `{before.name}=`: ngspice reads it as the second "
+                "temperature coefficient, a list the library does not read; write `tc1=` and "
+                "`tc2=`",
+            )
+        written = (
+            f"`{before.keyword}=`"
+            if isinstance(before, _KeywordValue)
+            else f"the parameter `{before.name}=`"
+            if isinstance(before, ParamAssignment)
+            else "a parameter"
+        )
+        raise self._error_at(
+            twice.start,
+            f"`{twice.text}` after {written}: ngspice stops on a value there; write the value "
+            "once, before the parameters",
+        )
+
+    def _refuse_a_keyword_value_twice(
+        self,
+        kind: type[Resistor | Capacitor | Inductor],
+        element: _Element,
+        keyword_value: _KeywordValue | None,
+        positional: Value | None,
+    ) -> None:
+        """Refuse an ngspice R, C or L without a leading model whose value is given again as a
+        keyword among its parameters (`1k r=2k`, `c=1n cap=2n`). ngspice 47 uses the last one, or
+        on an L stops on `l=` after a keyword value; the library read the first (#48). With the
+        model first, `_refuse_a_second_value` refuses it."""
+        if keyword_value is None and positional is None:
+            return
+        keywords = _VALUE_KEYWORDS[kind]
+        again = [p for p in element.all(ParamAssignment) if p.name.lower() in keywords]
+        if not again:
+            return
+        cited = again[0]
+        outcome = "ngspice uses the last one"
+        if kind is Inductor and keyword_value is not None:
+            stops = [param for param in again if param.name.lower() == "l"]
+            if stops:
+                cited, outcome = stops[0], "ngspice stops on `l=` after a keyword value"
+        if keyword_value is not None and keyword_value.keyword.lower() == cited.name.lower():
+            given = f"`{cited.name}=` is written twice on this line"
+        else:
+            first = "positionally" if keyword_value is None else f"as `{keyword_value.keyword}=`"
+            given = f"the value is given twice, {first} and as `{cited.name}=`"
+        raise self._error_at(cited.name_span.start, f"{given}: {outcome}, so write only one")
 
     def _refuse_a_model_after_the_value(
         self, kind: type[Resistor | Capacitor | Inductor], model: ModelReference, before: Value

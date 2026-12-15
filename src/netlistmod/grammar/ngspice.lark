@@ -190,6 +190,9 @@ l_model_value: (SEP | CSEP | BS_CONT) (NUMBER | BRACE_FORMULA | QUOTE_FORMULA)
 %extend resistor: R_NAME node node r_value model param* (NL | eol)
                 | R_NAME node node model r_model_value? (param | r_keyword_value)* (NL | eol)
                 | R_NAME node node r_keyword_value param* (NL | eol)
+                | R_NAME node node r_value (model param* | param+) twice_value
+                | R_NAME node node r_value twice_formula
+                | R_NAME node node r_keyword_value param* twice_value
 r_keyword_value: (SEP | CSEP | BS_CONT) (R_KW | RESISTANCE_KW) EQ (NUMBER | BRACE_FORMULA | QUOTE_FORMULA)
                | (SEP | TRAILING_COMMENT | BS_CONT) r_keyword_value
 R_KW.2: "r"i
@@ -200,6 +203,9 @@ RESISTANCE_KW.2: "resistance"i
 %extend capacitor: C_NAME node node c_value model param* (NL | eol)
                  | C_NAME node node model c_model_value? (param | c_keyword_value)* (NL | eol)
                  | C_NAME node node c_keyword_value param* (NL | eol)
+                 | C_NAME node node c_value param+ twice_value
+                 | C_NAME node node c_value twice_formula
+                 | C_NAME node node c_keyword_value param* twice_value
 c_keyword_value: (SEP | CSEP | BS_CONT) (C_KW | CAPACITANCE_KW) EQ (NUMBER | BRACE_FORMULA | QUOTE_FORMULA)
                | (SEP | TRAILING_COMMENT | BS_CONT) c_keyword_value
 C_KW.2: "c"i
@@ -210,10 +216,26 @@ CAPACITANCE_KW.2: "capacitance"i
 %extend inductor: L_NAME node node value model param* (NL | eol)
                 | L_NAME node node model l_model_value? (param | l_keyword_value)* (NL | eol)
                 | L_NAME node node l_keyword_value param* (NL | eol)
+                | L_NAME node node value param+ twice_value
+                | L_NAME node node value twice_formula
+                | L_NAME node node l_keyword_value param* twice_value
 l_keyword_value: (SEP | CSEP | BS_CONT) (L_KW | INDUCTANCE_KW) EQ (NUMBER | BRACE_FORMULA | QUOTE_FORMULA)
                | (SEP | TRAILING_COMMENT | BS_CONT) l_keyword_value
 L_KW.2: "l"i
 INDUCTANCE_KW.2: "inductance"i
+
+// A second positional value on R, C or L, recognised only to be refused (#48). ngspice 47 uses the
+// last one right after the value, after an R's value and model, and after r=, c= and l=; it stops
+// on one after a parameter or a long keyword value, and the transformer says which. A number right
+// after the value would be lexed as a model name there (2N2222), so twice_formula takes a formula
+// only, and the transformer refuses a number in the model's place; elsewhere twice_value takes a
+// number too. On C and L a model after the value is refused anyway. The rules serve C and L too:
+// NG-CAP-001 and NG-IND-001 list their tests.
+// spec: NG-RES-001
+twice_value: (SEP | CSEP | BS_CONT) (NUMBER | BRACE_FORMULA | QUOTE_FORMULA) rest NL
+           | (SEP | TRAILING_COMMENT | BS_CONT) twice_value
+twice_formula: (SEP | CSEP | BS_CONT) (BRACE_FORMULA | QUOTE_FORMULA) rest NL
+             | (SEP | TRAILING_COMMENT | BS_CONT) twice_formula
 
 // spec: NG-MUT-001
 %override K_NAME.4: /[Kk]/ _NG_UNIT*

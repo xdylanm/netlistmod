@@ -1943,6 +1943,20 @@
    "line": 2
   }
  },
+ "elements_rejects/c_keyword_twice.cir": {
+  "rkm": {
+   "column": 13,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  },
+  "standard": {
+   "column": 13,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  }
+ },
  "elements_rejects/c_model_after_value.cir": {
   "rkm": {
    "column": 11,
@@ -2365,6 +2379,20 @@
    "line": 2
   }
  },
+ "elements_rejects/l_keyword_then_l.cir": {
+  "rkm": {
+   "column": 22,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  },
+  "standard": {
+   "column": 22,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  }
+ },
  "elements_rejects/l_model_after_value.cir": {
   "rkm": {
    "column": 11,
@@ -2630,6 +2658,34 @@
   },
   "standard": {
    "column": 15,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  }
+ },
+ "elements_rejects/r_two_formulas.cir": {
+  "rkm": {
+   "column": 13,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  },
+  "standard": {
+   "column": 13,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  }
+ },
+ "elements_rejects/r_value_then_keyword.cir": {
+  "rkm": {
+   "column": 11,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  },
+  "standard": {
+   "column": 11,
    "error": "ParseError",
    "expected": [],
    "line": 2
