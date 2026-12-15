@@ -41,3 +41,4 @@ them. Use [the decision record template](TEMPLATE.md).
 - [0036 — ngspice R, C and L: the model before the value](0036-ngspice-model-before-value.md)
 - [0037 — ngspice: blanks, not commas, up to the model](0037-ngspice-commas-near-the-model.md)
 - [0038 — ngspice C: a model beside the charge form, and `remove_model`](0038-ngspice-model-beside-the-charge.md)
+- [0039 — A per-user cache of the built parsers](0039-per-user-parser-cache.md)

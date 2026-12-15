@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Changed:
+
+- **The parsers are built once per machine.** A process used to spend about 7 s building the ngspice parser, and about 3 s each for LTspice and xyce, the first time it parsed a netlist of that dialect. The built parser is now saved in a per-user cache folder and loaded in 0.1–0.3 s by later processes, until the grammar, Lark or the Python version changes. `NETLISTMOD_CACHE_DIR` names another folder, or turns the cache off when empty. The usage guide gives a command that builds every parser right after installing ([#40](https://github.com/xdylanm/netlistmod/issues/40), [decision 0039](docs/decisions/0039-per-user-parser-cache.md)).
+
 Fixed:
 
 - **A model beside the charge form of an ngspice C** (`C1 a 0 cmod q={…}`) loaded as a model-only C with a parameter `q`, and a model after `q=` was a `ParseError`. ngspice 47 runs both as the charge form and ignores the model; the line now loads that way, with the model kept and the warning `MODEL_IGNORED` (#43). `set_param(…, "q", …)` no longer edits such a `q=` in place: use `set_expression`.

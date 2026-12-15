@@ -177,6 +177,7 @@ repo/
       ltspice.lark
       xyce.lark
       loader.py              # dialect registry and strict parser builder
+      _parser_cache.py       # the per-user cache of built parsers (decision 0039)
       formula.lark           # formula expression syntax, for reference scans (decision 0006)
       formula.py             # parse_formula: the names a formula refers to
       formula_ltspice.lark   # the LTspice overlay of the formula grammar
@@ -291,6 +292,7 @@ A `Line` is one **logical** item: a statement with all its continuation lines an
 
 - **Lark, LALR, contextual lexer, `propagate_positions=True`, `strict=True`.**
 - `strict=True` turns shift/reduce, reduce/reduce and terminal-collision problems into build errors. A grammar that only works because Lark resolves a conflict silently is a bug.
+- A parser is saved in a per-user cache once its strict build succeeds, and later processes load it while the grammar files, options, Lark version and Python version are unchanged. CI and the test suite start from an empty cache, so they build every parser with every check ([decision 0039](decisions/0039-per-user-parser-cache.md)).
 - Earley MAY be used for grammar exploration but MUST NOT ship. Lesson from the prototype: Earley parsed an input that LALR rejected because its dynamic lexer tolerates terminal overlap. That is not evidence the grammar is correct.
 
 ### 6.3 Lexical rules (learned in the prototype)

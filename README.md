@@ -29,6 +29,16 @@ What the xyce dialect reads, and where it is stricter than Xyce, is in the
 pip install netlistmod
 ```
 
+The first use of each dialect builds its parser, which takes a few seconds (about 7 s for ngspice);
+netlistmod saves it and later processes load it in a fraction of a second. To build all the parsers
+right after installing instead:
+
+```bash
+python -c "from netlistmod import Dialect, Netlist; [Netlist.from_text('warm-up\nR1 a 0 {r}\n.end\n', dialect=d).references for d in Dialect]"
+```
+
+See [the parser cache](https://github.com/xdylanm/netlistmod/blob/main/docs/usage/README.md#the-parser-cache) for where the parsers are saved and how to turn the cache off.
+
 To work on the library itself, clone it and run `uv sync`.
 
 ```python
