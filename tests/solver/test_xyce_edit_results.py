@@ -70,6 +70,18 @@ def test_remove_value_leaves_the_geometry(solver: Solver, tmp_path: Path) -> Non
     assert _current(solver, tmp_path / "after", edited) == pytest.approx(1 / 3e3, rel=LINEAR)
 
 
+def test_remove_model_drops_its_scale_and_leaves_the_geometry_unused(
+    solver: Solver, tmp_path: Path
+) -> None:
+    # Decision 0038 item 3: the model's `R` scales the value (0.5 x 2k), and without the model
+    # Xyce ignores the `L=` and `W=` that stay, which would make RSH x L / W = 3k.
+    netlist = _netlist(".model rmod R R=0.5 RSH=100\nR1 1 0 rmod 2k L=30u W=1u\n")
+    assert _current(solver, tmp_path / "before", netlist) == pytest.approx(1e-3, rel=LINEAR)
+    edited = netlist.remove_model("R1")
+    assert "R1 1 0 2k L=30u W=1u\n" in edited.text
+    assert _current(solver, tmp_path / "after", edited) == pytest.approx(0.5e-3, rel=LINEAR)
+
+
 def test_set_param_of_a_value_keyword(solver: Solver, tmp_path: Path) -> None:
     netlist = _netlist("R1 1 0 R=1k\n")
     edited = netlist.set_param("R1", "R", "4k")

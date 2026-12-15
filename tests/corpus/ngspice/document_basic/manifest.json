@@ -947,6 +947,83 @@
           12
         ]
       ]
+    },
+    "model_ignored.cir": {
+      "sha256": "83f809be64fc53cfe1bb15066461e6ad4b258b07b90dead1cb3da42b1a83e326",
+      "nets": {
+        "": [
+          [
+            "in",
+            ""
+          ],
+          [
+            "0",
+            ""
+          ],
+          [
+            "a",
+            ""
+          ]
+        ]
+      },
+      "connections": {
+        "V1": [
+          "in",
+          "0"
+        ],
+        "R1": [
+          "in",
+          "a"
+        ],
+        "C1": [
+          "a",
+          "0"
+        ],
+        "C2": [
+          "a",
+          "0"
+        ]
+      },
+      "references": [
+        [
+          "model",
+          "cmod",
+          "",
+          true
+        ],
+        [
+          "node",
+          "a",
+          "",
+          true
+        ],
+        [
+          "node",
+          "a",
+          "",
+          true
+        ],
+        [
+          "model",
+          "cmod",
+          "",
+          true
+        ]
+      ],
+      "diagnostics": [
+        [
+          "MODEL_IGNORED",
+          "warning",
+          4,
+          8
+        ],
+        [
+          "MODEL_IGNORED",
+          "warning",
+          5,
+          20
+        ]
+      ]
     }
   }
 }

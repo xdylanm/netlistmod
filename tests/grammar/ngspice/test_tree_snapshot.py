@@ -23,7 +23,8 @@ among them, as rejected files), the behavioural golden files, six ``elements_rej
 ``document_basic/node_read.cir``, and removed ``elements_rejects/charge_capacitor.cir``, which
 now loads. The same 17 rejected files gained the B letter among their expected terminals; no
 other entry changed. M15 review R2 added ``elements_rejects/e_value_node.cir``, and no other
-entry changed.
+entry changed. Decision 0038 (issue #43) added ``document_basic/model_ignored.cir`` and three
+``elements_rejects`` files, and no other entry changed.
 M15b (decision 0017) loaded the ten ``controlled_sources`` files of its forms that M15 had
 written as rejected files, so their entries changed from an error to a parse; it changed
 ``elements_rejects/e_poly_too_few.cir`` from ``UnsupportedConstruct`` to a ``ParseError`` at the
@@ -63,7 +64,8 @@ files, and changed two ``edits_golden`` results whose R model now stands first; 
 changed. Decision 0037 (issue #50) added five ``elements_rejects`` and three
 ``statements_rejects`` files, and moved the error of ``elements_rejects/comma_hides_model.cir`` to
 its comma; no other entry changed. Issue #48 added four ``elements_rejects`` files, and no other
-entry changed.
+entry changed. Decision 0038 (issue #43) added ``document_basic/model_ignored.cir`` and three
+``elements_rejects`` files, and no other entry changed.
 """
 
 from __future__ import annotations

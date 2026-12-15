@@ -68,6 +68,14 @@ _POSITIONAL_Q_AREA: dict[Dialect, bool] = {
 }
 
 
+def _value_and_charge(keyword: str) -> str:
+    """Why a charge ``q=`` beside a value on an ngspice C is refused (decision 0038 item 2)."""
+    return (
+        f"a capacitance and a charge `{keyword}=` on one line; ngspice silently uses one of them, "
+        "so write only one"
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class _Twice:
     """A second positional value on an ngspice R, C or L (#48): where it starts, and its field."""
@@ -252,9 +260,60 @@ class ElementsRules(_Rules):
 
     def capacitor(self, children: list[Any]) -> _Item:
         element = _Element(children)
-        if element.optional(_Charge) is None:
+        if self._dialect is Dialect.NGSPICE:
+            self._refuse_a_value_beside_the_charge(element, children)
+        charge = element.optional(_Charge)
+        if charge is None:
             return self._two_terminal(Capacitor, element)
-        return self._two_terminal(Capacitor, element, charge=self._expression(children))
+        return self._two_terminal(
+            Capacitor,
+            element,
+            charge=self._expression(children),
+            charge_keyword_span=_span(charge.token),
+        )
+
+    def _refuse_a_value_beside_the_charge(self, element: _Element, children: list[Any]) -> None:
+        """Refuse an ngspice C whose charge form ``q=`` stands beside a value, a number as the
+        charge, or two models (decision 0038 item 2). ngspice 47 runs the charge and ignores a
+        plain value, runs a braced one as a constant charge, and stops on a number; a model it
+        ignores, which loads with a warning (item 1)."""
+        charge = element.optional(_Charge)
+        if charge is None:
+            charges = [p for p in element.all(ParamAssignment) if p.name.lower() == "q"]
+            if charges and (bool(element.values()) or bool(element.all(_KeywordValue))):
+                raise self._error_at(charges[0].name_span.start, _value_and_charge(charges[0].name))
+            return
+        number = next(
+            (c for c in children if isinstance(c, Token) and c.type in _NUMBER_NAMES), None
+        )
+        if number is not None:
+            raise self._parse_error(
+                number,
+                f"`{charge.token}={number}`: the charge form takes an expression in braces or "
+                f"quotes (`{charge.token}={{...}}`), and ngspice stops on a number",
+            )
+        given = [
+            *(value.span.start for value in element.values()),
+            *(found.keyword_span.start for found in element.all(_KeywordValue)),
+            *(
+                param.name_span.start
+                for param in element.all(ParamAssignment)
+                if param.name.lower() == "cap"
+            ),
+            *(twice.start for twice in element.all(_Twice)),
+        ]
+        if given:
+            # At whichever of the two comes second, as for a `q=` after a value.
+            raise self._error_at(
+                max(min(given), _span(charge.token).start), _value_and_charge(str(charge.token))
+            )
+        models = element.all(ModelReference)
+        if len(models) > 1:
+            raise self._error_at(
+                models[1].span.start,
+                f"`{models[1].model_name}` is a second model name; write at most one, which "
+                "ngspice ignores beside a charge",
+            )
 
     def inductor(self, children: list[Any]) -> _Item:
         element = _Element(children)
@@ -577,6 +636,9 @@ class ElementsRules(_Rules):
 
     def twice_value(self, children: list[Any]) -> _Field:
         # The line's rule says what stands before it, and so what ngspice does (#48).
+        inner = children[-1]
+        if isinstance(inner, _Field):
+            return inner  # the gap before the field, a comment and a `+` line say, around it
         start = _span(_field_token(children)).start
         text = self._source.text
         end = start
@@ -712,8 +774,4 @@ class ElementsRules(_Rules):
                     ),
                 )
             if name == "q" and (positional is not None or keywords):
-                raise self._error_at(
-                    param.name_span.start,
-                    f"a capacitance and a charge `{param.name}=` on one line; ngspice silently "
-                    "uses one of them, so write only one",
-                )
+                raise self._error_at(param.name_span.start, _value_and_charge(param.name))

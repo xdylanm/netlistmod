@@ -206,6 +206,15 @@ RESISTANCE_KW.2: "resistance"i
                  | C_NAME node node c_value param+ twice_value
                  | C_NAME node node c_value twice_formula
                  | C_NAME node node c_keyword_value param* twice_value
+                 | C_NAME node node model c_model_value? (param | c_keyword_value)* c_charge _c_charged
+                 | C_NAME node node c_charge (BRACE_FORMULA | QUOTE_FORMULA) param* _c_charge_tail
+                 | C_NAME node node c_charge NUMBER rest NL
+// The charge form with a model (#43): ngspice 47 runs `q=` and ignores the model, before or after
+// it. A value beside `q=` and a number as the charge are recognised only to be refused.
+_c_charged: (BRACE_FORMULA | QUOTE_FORMULA | NUMBER) (param | c_keyword_value | model)* (NL | eol)
+          | (BRACE_FORMULA | QUOTE_FORMULA) (param | c_keyword_value | model)* twice_value
+_c_charge_tail: (model | c_keyword_value) (param | model | c_keyword_value)* (NL | eol | twice_value)
+              | twice_value
 c_keyword_value: (SEP | CSEP | BS_CONT) (C_KW | CAPACITANCE_KW) EQ (NUMBER | BRACE_FORMULA | QUOTE_FORMULA)
                | (SEP | TRAILING_COMMENT | BS_CONT) c_keyword_value
 C_KW.2: "c"i

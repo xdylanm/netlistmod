@@ -13,8 +13,10 @@ import pytest
 
 from netlistmod import (
     BehavioralSource,
+    Capacitor,
     ControlledSource,
     Dialect,
+    EditError,
     Netlist,
     ParseError,
     UnsupportedConstruct,
@@ -148,6 +150,90 @@ def test_ngspice_ignores_a_model_on_the_charge_form(
     # set_model refuses the charge form rather than add a model ngspice ignores.
     out = ac(solver, tmp_path, _CHARGE_AC.format(line=line))["v(out)"][0]
     assert abs(out) == pytest.approx(magnitude, rel=1e-4)
+
+
+@pytest.mark.parametrize(
+    ("line", "magnitude"),
+    [
+        ("C9 out 0 cmod q='1n*v(out)' m=2", 5**-0.5),
+        ("C9 out 0 q='1n*v(out)' cmod m=2", 5**-0.5),
+        ("C9 out 0 q='1n*v(out)' m=2 cmod", 5**-0.5),
+        ("C9 out 0 nomod q='1n*v(out)'", 2**-0.5),
+        ("C9 out 0 dmod q='1n*v(out)'\n.model dmod D", 2**-0.5),
+        ("C9 out 0\n+ cmod q='1n*v(out)'", 2**-0.5),
+        ("C9 out 0 q='1n*v(out)' l=10u w=10u", 2**-0.5),
+    ],
+)
+def test_a_model_beside_the_charge_form_loads_with_it_and_a_warning(
+    solver: Solver, tmp_path: Path, line: str, magnitude: float
+) -> None:
+    # Issue #43 (decision 0038 item 1): ngspice runs the charge (m=2 makes it 2n) and ignores the
+    # model, undefined or not, and the geometry; the library reads the charge form, keeps the
+    # model and warns. Without the model the line runs the same.
+    text = _CHARGE_AC.format(line=line)
+    out = ac(solver, tmp_path / "with", text)["v(out)"][0]
+    assert abs(out) == pytest.approx(magnitude, rel=1e-4)
+    netlist = Netlist.from_text(text, dialect=Dialect.NGSPICE)
+    capacitor = netlist.element("C9")
+    assert isinstance(capacitor, Capacitor) and capacitor.charge is not None
+    if capacitor.model is None:
+        return
+    assert [d.code.value for d in netlist.diagnostics] == ["MODEL_IGNORED"]
+    without = netlist.remove_model("C9")
+    assert abs(ac(solver, tmp_path / "without", without.text)["v(out)"][0]) == pytest.approx(
+        magnitude, rel=1e-4
+    )
+
+
+@pytest.mark.parametrize(
+    ("line", "magnitude"),
+    [
+        ("C9 out 0 1u q='1n*v(out)'", 2**-0.5),
+        ("C9 out 0 {1u} q='1n*v(out)'", 1.0),
+        ("C9 out 0 1u cmod q='1n*v(out)'", 2**-0.5),
+        ("C9 out 0 cmod 1u q='1n*v(out)'", 2**-0.5),
+        ("C9 out 0 c=1u q='1n*v(out)'", 2**-0.5),
+        ("C9 out 0 q='1n*v(out)' 1u", 2**-0.5),
+        ("C9 out 0 q='1n*v(out)' c=1u", 2**-0.5),
+        ("C9 out 0 q='1n*v(out)' cmod 1u", 2**-0.5),
+    ],
+)
+def test_a_value_beside_the_charge_form_runs_one_of_them_and_is_refused(
+    solver: Solver, tmp_path: Path, line: str, magnitude: float
+) -> None:
+    # Issue #43 (decision 0038 item 2): ngspice ignores a plain value beside `q=` and runs a
+    # braced one as a constant charge (|v(out)| is 1), without a word; the line is refused.
+    text = _CHARGE_AC.format(line=line)
+    assert abs(ac(solver, tmp_path, text)["v(out)"][0]) == pytest.approx(magnitude, rel=1e-4)
+    assert _reading(text) == "refused"
+
+
+def test_a_parameter_before_the_charge_counts_only_after_a_model(
+    solver: Solver, tmp_path: Path
+) -> None:
+    # Decision 0038 item 3: `m=2` before `q=` makes the charge 2n after a model, and is ignored
+    # without one, so remove_model refuses such a line, and the library refuses the line without
+    # its model.
+    text = _CHARGE_AC.format(line="C9 out 0 cmod m=2 q='1n*v(out)'")
+    assert abs(ac(solver, tmp_path / "model", text)["v(out)"][0]) == pytest.approx(
+        5**-0.5, rel=1e-4
+    )
+    alone = _CHARGE_AC.format(line="C9 out 0 m=2 q='1n*v(out)'")
+    assert abs(ac(solver, tmp_path / "alone", alone)["v(out)"][0]) == pytest.approx(
+        2**-0.5, rel=1e-4
+    )
+    assert _reading(alone) == "refused"
+    with pytest.raises(EditError, match="parameters between its model and its charge"):
+        Netlist.from_text(text, dialect=Dialect.NGSPICE).remove_model("C9")
+
+
+@pytest.mark.parametrize("line", ["C9 out 0 q=1n", "C9 out 0 cmod q=1n"])
+def test_a_number_as_the_charge_stops_ngspice_and_is_refused(
+    solver: Solver, tmp_path: Path, line: str
+) -> None:
+    text = _CHARGE_AC.format(line=line)
+    assert not run(solver, tmp_path, text).ok
+    assert _reading(text) == "refused"
 
 
 @pytest.mark.parametrize(

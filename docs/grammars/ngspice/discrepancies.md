@@ -347,3 +347,14 @@ The tests are in `tests/solver/test_ngspice_value_twice.py`.
 | Stops on `l=` after an L's keyword value (`l=1u l=2u`, `inductance=1u l=2u`). | `ParseError`. | `test_ngspice_stops_on_these_and_the_line_is_refused`; `elements_rejects/l_keyword_then_l.cir` |
 
 These agree: `l=` on R and C is a length, beside the value (`test_a_length_is_not_a_second_value`).
+
+## A model or a value beside the charge form of C (ngspice 47, 2026-12-14; issue #43)
+
+The tests are in `tests/solver/test_ngspice_behavioral_probes.py`.
+
+| Solver behavior | Library behavior | Evidence |
+|---|---|---|
+| Runs the charge and ignores a model before or after `q=` (`C1 a 0 cmod q={…}`, `q={…} cmod m=2`), also an undefined one or one of another type, without a word; parameters on either side take effect. | Loads as the charge form with its model kept, and the warning `MODEL_IGNORED`. It read a model-only C with a parameter `q`, and refused a model after `q=`. | `test_a_model_beside_the_charge_form_loads_with_it_and_a_warning`; `document_basic/model_ignored.cir` |
+| Ignores a plain value beside `q=` and runs a braced one as a constant charge (`C1 a 0 1u q={…}`, `{1u} q={…}`, `c=1u q={…}`, `q={…} 1u`, `q={…} c=1u`, with or without a model). | `ParseError`. It read the value, with `q` as a parameter. | `test_a_value_beside_the_charge_form_runs_one_of_them_and_is_refused`; `elements_rejects/c_value_beside_charge.cir` |
+| Stops on a number as the charge (`q=1n`, `cmod q=1n`). | `ParseError`. It read `cmod q=1n` as a model-only C with a parameter `q`. | `test_a_number_as_the_charge_stops_ngspice_and_is_refused`; `elements_rejects/c_number_charge.cir` |
+| Uses `m=` before `q=` after a model (`cmod m=2 q={…}` is 2n), and ignores it without one (`m=2 q={…}` is 1n). | Loads the first; refuses the second, and so `remove_model` on the first. | `test_a_parameter_before_the_charge_counts_only_after_a_model` |

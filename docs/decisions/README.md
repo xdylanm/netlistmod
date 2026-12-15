@@ -40,3 +40,4 @@ them. Use [the decision record template](TEMPLATE.md).
 - [0035 — The xyce dialect goes public: `Dialect.XYCE`, its names and the X-M8 amendments](0035-xyce-public-dialect.md)
 - [0036 — ngspice R, C and L: the model before the value](0036-ngspice-model-before-value.md)
 - [0037 — ngspice: blanks, not commas, up to the model](0037-ngspice-commas-near-the-model.md)
+- [0038 — ngspice C: a model beside the charge form, and `remove_model`](0038-ngspice-model-beside-the-charge.md)

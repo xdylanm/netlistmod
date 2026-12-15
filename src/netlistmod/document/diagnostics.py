@@ -123,6 +123,7 @@ class DiagnosticCode(StrEnum):
     PRINT_TYPE_MISMATCH = "PRINT_TYPE_MISMATCH"
     NODE_COUNT_MISMATCH = "NODE_COUNT_MISMATCH"
     DIGIT_LEADING_MODEL = "DIGIT_LEADING_MODEL"
+    MODEL_IGNORED = "MODEL_IGNORED"
 
 
 @dataclass(frozen=True, slots=True)
@@ -373,6 +374,25 @@ def _reference_findings(
         judged = _read_findings(index, scope, reference, control=control_path)
         if judged is not None:
             return judged
+    owner = reference.owner
+    if (
+        index.dialect is Dialect.NGSPICE
+        and reference.kind == "model"
+        and isinstance(owner, Capacitor)
+        and owner.charge is not None
+    ):
+        # ngspice 47 runs the charge form and never looks the model up, so neither a missing
+        # model nor its type matters (decision 0038 item 1).
+        return [
+            (
+                DiagnosticCode.MODEL_IGNORED,
+                "warning",
+                f"`{owner.designator}` names the model `{reference.name}` beside its charge "
+                f"`q=`: {_SOLVER[index.dialect]} runs the charge and ignores the model, without "
+                f"a word; remove it with remove_model",
+                reference.span,
+            )
+        ]
     if (
         _ACCESSOR_STOPS[index.dialect]
         and reference.kind == "param"
@@ -451,7 +471,6 @@ def _reference_findings(
                 reference.span,
             )
         )
-    owner = reference.owner
     target = reference.target
     bins = index.model_bins.get(reference)
     checked = bins or ((target,) if isinstance(target, ModelStatement) else ())

@@ -32,6 +32,8 @@ NGSPICE_ONLY_CASES = {
         "(set_model C1",
         "write a blank instead",
         "which the line already has",
+        "the line has no value",
+        "parameters between its model",
         "after a formula value",
         "(set_model R1",
     ],
@@ -249,6 +251,43 @@ def test_remove_value(body: str, expected: str) -> None:
 
 
 @pytest.mark.ngspice_only
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ("R1 a b 1k rm", "R1 a b 1k"),
+        ("R1 a b rm 1k l=20u w=1u", "R1 a b 1k l=20u w=1u"),
+        ("R1 a b 1k 2N2222 tc1=0", "R1 a b 1k tc1=0"),
+        ("C1 a b cm 1p m=2", "C1 a b 1p m=2"),
+        ("C1 a b cm c=1p", "C1 a b c=1p"),
+        ("L1 a b lm 1u", "L1 a b 1u"),
+        ("C1 a b cm q={1p*V(a)}", "C1 a b q={1p*V(a)}"),
+        ("C1 a b q={1p*V(a)} cm m=2", "C1 a b q={1p*V(a)} m=2"),
+        ("C1 a b q={1p*V(a)} m=2 cm", "C1 a b q={1p*V(a)} m=2"),
+        ("C1 a b cm ; the model\n+ q={1p*V(a)}", "C1 a b ; the model\n+ q={1p*V(a)}"),
+        ("C1 a b\n+ cm q={1p*V(a)} m=2", "C1 a b\n+ q={1p*V(a)} m=2"),
+        ("C1 a b\n+ cm Q = '1p*V(a)'", "C1 a b\n+ Q = '1p*V(a)'"),
+    ],
+)
+def test_remove_model(body: str, expected: str) -> None:
+    # Decision 0038 item 3: the inverse of set_model adding a model; `l=` and `w=` stay.
+    models = "\n.model rm r rsh=100\n.model 2N2222 r\n.model cm c\n.model lm l"
+    edited = _netlist(body + models).remove_model(body[:2])
+    assert _body(edited) == expected + models
+    assert not edited.diagnostics
+    with pytest.raises(EditError, match="has no model to remove"):
+        edited.remove_model(body[:2])
+
+
+@pytest.mark.ngspice_only
+def test_remove_model_in_a_batch() -> None:
+    netlist = _netlist("C1 a b cm q={1p*V(a)}\nR1 a b rm 1k\n.model cm c\n.model rm r")
+    with netlist.batch() as batch:
+        batch.remove_model("C1")
+        batch.remove_model("R1")
+    assert _body(batch.result) == "C1 a b q={1p*V(a)}\nR1 a b 1k\n.model cm c\n.model rm r"
+
+
+@pytest.mark.ngspice_only
 def test_switch_a_resistor_to_its_semiconductor_model() -> None:
     netlist = _netlist("R2 out 0 1k\n.model rmod r rsh=100")
     with netlist.batch() as batch:
@@ -387,6 +426,19 @@ def test_set_model_resolves_through_enclosing_scopes() -> None:
         ),
         ("R1 a b 1k\n.model rm c", lambda n: n.set_model("R1", "rm"), "type `c`"),
         ("R1 a b 1k", lambda n: n.remove_value("R1"), "has no model, so it needs its value"),
+        ("C1 a b cm\n.model cm c", lambda n: n.remove_model("C1"), "the line has no value"),
+        ("D1 a k dm\n.model dm d", lambda n: n.remove_model("D1"), "a diode line has no form"),
+        ("V1 a 0 1", lambda n: n.remove_model("V1"), "names no model"),
+        (
+            "C1 a b cm m=2 q={1p}\n.model cm c",
+            lambda n: n.remove_model("C1"),
+            "parameters between its model and its charge",
+        ),
+        (
+            "C1 a b cm m=2 c=1p\n.model cm c",
+            lambda n: n.remove_model("C1"),
+            "parameters between its model and `c=`",
+        ),
         ("D1 a k dm\n.model dm d", lambda n: n.remove_value("D1"), "only R, C and L"),
         ("V1 a 0 1", lambda n: n.set_model("V1", "x"), "voltage source line and has no model"),
         ("D1 a k dm\n.model dm d", lambda n: n.set_value("D1", "1"), "diode line and has no value"),

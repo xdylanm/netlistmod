@@ -482,6 +482,8 @@ def test_a_second_value_beside_a_leading_model_is_refused(
         ("R1 a b resistance=1k 2k", 22, "`2k` after `resistance=`: ngspice stops on a value there"),
         ("L1 a b inductance=1u {2u}", 22, "`{2u}` after `inductance=`: ngspice stops"),
         ("R1 a b 1k m=2 2N2222", 15, "`2N2222` after the parameter `m=`"),
+        ("C1 a b c=1n ; c\n+ 2n", 3, "`2n` gives the value a second time"),
+        ("R1 a b 1k m=1 $ c\n+ 2k", 3, "`2k` after the parameter `m=`"),
         ("C1 a b c=1n 1n4148", 13, "`1n4148` gives the value a second time"),
         ("R1 a b 1k tc=0.01 0", 19, "`0` after `tc=`: ngspice reads it as the second temperature"),
     ],
@@ -526,6 +528,61 @@ def test_charge_form_of_a_capacitor_loads(line: str, column: int) -> None:
     assert capacitor.value is None and capacitor.charge is not None
     start = f"title\n{line}".index("'", column - 1)
     assert capacitor.charge.span.start == start
+
+
+@pytest.mark.parametrize(
+    ("line", "params"),
+    [
+        ("C1 a b cmod q={1p*V(a)}", []),
+        ("C1 a b q={1p*V(a)} cmod", []),
+        ("C1 a b cmod Q='1n*v(a)' m=2", ["m"]),
+        ("C1 a b q='1n*v(a)' cmod m=2", ["m"]),
+        ("C1 a b q='1n*v(a)' m=2 cmod", ["m"]),
+        ("C1 a b cmod m=2 q='1n*v(a)'", ["m"]),
+        ("C1 a b cmod l=10u w=1u q='1n*v(a)'", ["l", "w"]),
+        ("C1 a b cmod\n+ q='1n*v(a)' ; c", []),
+    ],
+)
+def test_a_model_beside_the_charge_form_loads_with_it(line: str, params: list[str]) -> None:
+    # Issue #43 (decision 0038 item 1): ngspice 47 runs the charge and ignores the model, so the
+    # line is the charge form with its model kept, not a model-only C with a parameter `q`.
+    capacitor = _parse(f"title\n{line}\n.end\n").items[1]
+    assert isinstance(capacitor, Capacitor)
+    assert capacitor.charge is not None and capacitor.value is None
+    assert capacitor.model is not None and capacitor.model.model_name == "cmod"
+    assert [param.name for param in capacitor.params] == params
+
+
+@pytest.mark.parametrize(
+    ("line", "column", "reason"),
+    [
+        ("C1 a b 1u q='1n*v(a)'", 11, "a capacitance and a charge `q=`"),
+        ("C1 a b {1u} Q='1n*v(a)'", 13, "a capacitance and a charge `Q=`"),
+        ("C1 a b c=1u q='1n*v(a)'", 13, "a capacitance and a charge `q=`"),
+        ("C1 a b 1u cmod q='1n*v(a)'", 16, "a capacitance and a charge `q=`"),
+        ("C1 a b cmod 1u q='1n*v(a)'", 16, "a capacitance and a charge `q=`"),
+        ("C1 a b q='1n*v(a)' 1u", 20, "a capacitance and a charge `q=`"),
+        ("C1 a b q='1n*v(a)' m=2 {1u}", 24, "a capacitance and a charge `q=`"),
+        ("C1 a b q='1n*v(a)' c=1u", 20, "a capacitance and a charge `q=`"),
+        ("C1 a b q='1n*v(a)' cap=1u", 20, "a capacitance and a charge `q=`"),
+        ("C1 a b q='1n*v(a)' cmod 1u", 25, "a capacitance and a charge `q=`"),
+        ("C1 a b cmod q='1n*v(a)' 1u", 25, "a capacitance and a charge `q=`"),
+        ("C1 a b cmod q='1n*v(a)' c=1u", 25, "a capacitance and a charge `q=`"),
+        ("C1 a b q=1n", 10, "`q=1n`: the charge form takes an expression in braces or quotes"),
+        ("C1 a b cmod Q=2", 15, "`Q=2`: the charge form takes an expression"),
+        ("C1 a b q='1n*v(a)' cmod dmod", 25, "`dmod` is a second model name"),
+        ("C1 a b cmod q='1n*v(a)' dmod", 25, "`dmod` is a second model name"),
+        ("C1 a b q='1n*v(a)' $ c\n+ 1n", 3, "a capacitance and a charge `q=`"),
+        ("C1 a b cmod q='1n*v(a)' ; c\n+ {1n}", 3, "a capacitance and a charge `q=`"),
+        ("C1 a b q='1n*v(a)' cmod ; c\n+ 1n", 3, "a capacitance and a charge `q=`"),
+    ],
+)
+def test_a_value_beside_the_charge_form_is_refused(line: str, column: int, reason: str) -> None:
+    # Issue #43 (decision 0038 item 2): ngspice 47 runs the charge and ignores a plain value or
+    # runs a braced one as a constant charge, without a word; it stops on a number as the charge.
+    error = _reject(line)
+    assert (error.line, error.column) == (2 + line.count("\n"), column)
+    assert reason in error.reason
 
 
 # --- K -----------------------------------------------------------------------------------------

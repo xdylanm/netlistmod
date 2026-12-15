@@ -33,6 +33,8 @@ grammar:
 - CAPACITANCE_KW
 - c_charge
 - Q_KW
+- _c_charged
+- _c_charge_tail
 tests:
 - tests/grammar/ngspice/test_elements.py::test_capacitor_forms
 - tests/grammar/ngspice/test_elements.py::test_keyword_value_forms_fill_the_value_slot
@@ -60,18 +62,28 @@ tests:
 - tests/solver/test_ngspice_value_twice.py::test_ngspice_stops_on_these_and_the_line_is_refused
 - tests/solver/test_ngspice_value_twice.py::test_a_length_is_not_a_second_value
 - tests/solver/test_ngspice_value_twice.py::test_a_value_after_tc_is_its_second_coefficient
+- tests/grammar/ngspice/test_elements.py::test_a_model_beside_the_charge_form_loads_with_it
+- tests/grammar/ngspice/test_elements.py::test_a_value_beside_the_charge_form_is_refused
+- tests/solver/test_ngspice_behavioral_probes.py::test_a_model_beside_the_charge_form_loads_with_it_and_a_warning
+- tests/solver/test_ngspice_behavioral_probes.py::test_a_value_beside_the_charge_form_runs_one_of_them_and_is_refused
+- tests/solver/test_ngspice_behavioral_probes.py::test_a_number_as_the_charge_stops_ngspice_and_is_refused
+- tests/solver/test_ngspice_behavioral_probes.py::test_a_parameter_before_the_charge_counts_only_after_a_model
+- tests/edits/test_behavioral_edits.py::test_the_charge_form_with_a_model_edits_as_the_charge_form
 notes: 'C n+ n- then a model, a value, or the model and then the value (NG-MVL-001), then parameters; or
   c= / capacitance= as the value. The manual (§3.3.6) writes the value before the model; ngspice 47 stops
   on that order, its own example included, so it is a ParseError (manual-error, decision 0036). A value or a model is required (§3.3.7: without a value,
   the capacitance comes from mname). The charge form q=''expr'' or q={expr} loads with value None and the
   expression in charge (decision 0016 item 4).
   ngspice 47 ignores a model written before or after q= (the charge form keeps its own capacitance),
-  so set_model on the charge form is an EditError (issue #28); how the library reads a model before
-  q= is issue #43.
+  so set_model on the charge form is an EditError (issue #28). Such a line loads as the charge form
+  with its model kept and the warning MODEL_IGNORED (decision 0038 item 1), with parameters on either
+  side; ngspice uses m= before q= only after a model.
   Beside q=, ngspice 47 also ignores a plain value (C1 a 0 1u q=... keeps the charge), runs a value in
   braces or quotes as the charge itself (a constant, so an open circuit) and ignores a second q=, each
   without a warning. So set_value and set_formula on the charge form, set_param q on it and set_param q
-  on a C with a value or a model are EditErrors (issue #45).
+  on a C with a value or a model are EditErrors (issue #45). A value beside q=, before or after it, with
+  or without a model, a number as the charge (on which ngspice stops) and two models beside it are
+  ParseErrors (decision 0038 item 2).
   A field read as a number (digits, then letters only, as in 2, 2p or 4093) after the value is never
   the model and is a ParseError (decision 0024, extending decision 0021 item 1); ngspice 47 reads it
   as the value (R1 a 0 1k 4093 is 4093 ohms), which the library read as a model before 1.0

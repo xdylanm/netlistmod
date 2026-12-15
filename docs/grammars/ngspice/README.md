@@ -25,7 +25,7 @@ which run only where the solver is installed. The table and its totals line are 
 | [NG-ACA-001](./specs/NG-ACA-001.yaml) | .ac small-signal analysis | validated | 6 + 2 solver | ngspice 47 (2026-10-30, 2026-10-31) |
 | [NG-BEH-001](./specs/NG-BEH-001.yaml) | behavioral source (B) lines | validated | 7 + 4 solver | ngspice 47 (2026-11-06, 2026-12-14) |
 | [NG-BJT-001](./specs/NG-BJT-001.yaml) | bipolar transistor (Q) lines | validated | 6 + 5 solver | ngspice 47 (2026-11-05, 2026-12-14) |
-| [NG-CAP-001](./specs/NG-CAP-001.yaml) | capacitor (C) lines | validated | 14 + 12 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-11-06, 2026-11-14, 2026-12-13, 2026-12-14) |
+| [NG-CAP-001](./specs/NG-CAP-001.yaml) | capacitor (C) lines | validated | 17 + 16 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-11-06, 2026-11-14, 2026-12-13, 2026-12-14) |
 | [NG-CCC-001](./specs/NG-CCC-001.yaml) | current-controlled current source (F) lines | validated | 2 + 3 solver | ngspice 47 (2026-11-06) |
 | [NG-CCV-001](./specs/NG-CCV-001.yaml) | current-controlled voltage source (H) lines | validated | 2 + 3 solver | ngspice 47 (2026-11-06) |
 | [NG-CNT-001](./specs/NG-CNT-001.yaml) | immediately adjacent continuation lines (+ and trailing \\) | validated | 7 + 5 solver | ngspice 47 (2026-10-30, 2026-10-31) |

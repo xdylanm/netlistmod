@@ -670,7 +670,12 @@ class XyceRules(StatementsRules, XyceSourcesRules):
             formula = charge.value
         if value is None and formula is None:
             self._require_value(kind, model, names, element)
-        extra: dict[str, Any] = {"charge": formula} if kind is Capacitor else {}
+        extra: dict[str, Any] = {}
+        if kind is Capacitor:
+            extra = {
+                "charge": formula,
+                "charge_keyword_span": charge.name_span if charge is not None else None,
+            }
         return _Item(
             element.end,
             lambda span: kind(

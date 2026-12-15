@@ -281,6 +281,21 @@ C1 out 0 cmod m=2
 
 ```
 
+`remove_model` takes the model out of an R, C or L line that has a value or a charge, the inverse of
+`set_model` adding one ([decision 0038](../decisions/0038-ngspice-model-beside-the-charge.md)). On a
+plain line the model's parameters no longer apply. ngspice ignores a model beside a C's charge `q=`,
+with the warning [`MODEL_IGNORED`](./errors.md#model_ignored), so there it changes nothing. `l=` and
+`w=` stay, unused without a model; `remove_param` removes them.
+
+```python
+>>> charge = Netlist.from_text(
+...     "t\nV1 a 0 1\nC1 a 0 cmod q={1p*V(a)}\n.model cmod c\n.end\n", dialect=Dialect.NGSPICE
+... )
+>>> print(charge.remove_model("C1").text.splitlines()[2])
+C1 a 0 q={1p*V(a)}
+
+```
+
 `set_model_param` also fills empty parentheses: `.model dz d()` becomes `.model dz d(n=1.5)`.
 
 ## Edit a transistor

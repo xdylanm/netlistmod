@@ -84,6 +84,7 @@ from netlistmod.model.nodes import (
 )
 from netlistmod.model.values import (
     Flag,
+    Formula,
     ModelReference,
     ParamAssignment,
     ValueList,
@@ -348,14 +349,11 @@ def set_param(
                 f"`{name}` names the charge of `{designator}` (`q=…`), not a parameter, and "
                 "ngspice silently ignores a second `q=`; use set_expression to change it"
             )
-        # A line that already writes `q=` after a value or a model loads as a plain C with a
-        # parameter `q`, which is edited in place: how such a line is read is issue #43.
-        if not any(found_fold(param.name) == folded for param in element.params):
-            raise EditError(
-                f"`{name}` names the charge form of an ngspice C (`q=…`), not a parameter, and "
-                f"`{designator}` has no charge; beside a value or a model ngspice runs the line "
-                "as a charge, so edit the line by hand to write one"
-            )
+        raise EditError(
+            f"`{name}` names the charge form of an ngspice C (`q=…`), not a parameter, and "
+            f"`{designator}` has no charge; beside a value or a model ngspice runs the line as a "
+            "charge, so edit the line by hand to write one"
+        )
     for flag in getattr(element, "flags", ()):
         # A flag takes its value in place: `noiseless=1` -> `noiseless=0`, `off` -> `off=1`.
         if found_fold(flag.name) == folded:
@@ -734,6 +732,70 @@ def remove_value(
         name = element.value_keyword
     held = ParamAssignment(name, element.value, field, Span(field.start, field.start))
     return [_removal_edit(netlist, element, _removal(netlist, element, held), reason)]
+
+
+def remove_model(
+    netlist: Netlist,
+    designator: str,
+    *,
+    scope: ScopePath = (),
+    in_definition: bool = False,
+) -> list[Edit]:
+    """Remove the model name of an R, C or L line that is complete without it: one with a value
+    or a charge (decision 0038 item 3), the inverse of ``set_model`` adding a model. The name goes
+    with the separator before it, as a removed parameter does; ``l=`` and ``w=`` stay, which
+    ngspice 47 then ignores (``remove_param`` removes them)."""
+    element = _element(netlist, designator, scope, in_definition)
+    if not isinstance(element, _TWO_TERMINAL):
+        if getattr(element, "model", None) is not None:
+            raise EditError(
+                f"`{designator}` needs its model: {_a_kind(element)} line has no form without one"
+            )
+        raise EditError(f"`{designator}` is {_a_kind(element)} line and names no model")
+    form = _RCL_FORMS[netlist.dialect]
+    if form.no_model is not None:
+        raise EditError(f"`{designator}` names no model: {form.no_model}")
+    model = element.model
+    if model is None:
+        raise EditError(f"`{designator}` has no model to remove")
+    if element.value is None and getattr(element, "charge", None) is None:
+        raise EditError(
+            f"`{designator}` needs its model: the line has no value, so the model gives it; set "
+            "a value with set_value first"
+        )
+    if netlist.dialect is Dialect.NGSPICE:
+        _refuse_parameters_before_the_value(element, model)
+    held = ParamAssignment(
+        model.model_name, Formula(model.model_name, "", model.span), model.span, model.span
+    )
+    reason = f"remove_model {designator}"
+    return [_removal_edit(netlist, element, _removal(netlist, element, held), reason)]
+
+
+def _refuse_parameters_before_the_value(
+    element: Resistor | Capacitor | Inductor, model: ModelReference
+) -> None:
+    """Refuse to remove an ngspice model that parameters follow before a keyword value or the
+    charge: without the model they would come first, which the grammar refuses (decision 0038
+    item 3), and before `q=` ngspice 47 ignores `m=` there."""
+    designator = element.designator
+    charge = getattr(element, "charge", None)
+    if charge is not None:
+        start, what, why = (
+            charge.span.start,
+            "its charge `q=`",
+            " and where ngspice 47 ignores `m=`",
+        )
+    elif element.value_keyword_span is not None:
+        start, what, why = element.value_keyword_span.start, f"`{element.value_keyword}=`", ""
+    else:
+        return
+    if any(model.span.end <= param.span.start < start for param in element.params):
+        raise EditError(
+            f"`{designator}` writes parameters between its model and {what}: without the model "
+            f"they would come first, which the library refuses{why}; move them after "
+            f"{'the charge' if charge is not None else 'the value'} first"
+        )
 
 
 # Where the Xyce reference manual gives each letter's line, its value and its geometry.
