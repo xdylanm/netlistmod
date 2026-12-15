@@ -13,6 +13,9 @@ validated_on:
 - solver: ngspice
   version: '47'
   date: '2026-10-31'
+- solver: ngspice
+  version: '47'
+  date: '2026-12-14'
 grammar:
 - subckt_def
 - subckt_header
@@ -42,6 +45,9 @@ tests:
 - tests/roundtrip/test_ngspice_statements.py::test_every_sub_span_slices_back_to_its_text
 - tests/roundtrip/test_ngspice_statements.py::test_rejection_corpus_reports_manifest_positions_and_kinds
 - tests/solver/test_ngspice_solver_statements.py::test_accept_corpus_runs_in_ngspice
+- tests/grammar/ngspice/test_elements.py::test_a_comma_on_the_way_to_the_model_is_refused
+- tests/grammar/ngspice/test_elements.py::test_a_comma_before_the_first_parameter_of_a_subckt_is_refused
+- tests/solver/test_ngspice_comma_probes.py::test_a_comma_that_stops_ngspice_is_refused
 notes: 'One block, nested by recursion; SubcktDefinition contains its body, whose items tile the text
   between the header and the .ends line. Header: name, at least one port (a port 0 is rejected, §2.6.1;
   ngspice 47 accepts it: discrepancy), then name=value defaults (number, formula or double-quoted string,
@@ -50,4 +56,5 @@ notes: 'One block, nested by recursion; SubcktDefinition contains its body, whos
   .title and .end are rejected at their keyword (decision 0005 item 2; ngspice 47 accepts .tran and .op
   in a body: discrepancy). .ends takes an optional name that is recorded and not checked (§2.6.2). An
   unterminated .subckt is reported at its innermost open line; a stray .ends is a ParseError. Settled:
-  duplicate port names and an empty body are accepted.'
+  duplicate port names and an empty body are accepted.
+  No comma stands before the name, right after it, or before the first parameter (decision 0037 item 4).'

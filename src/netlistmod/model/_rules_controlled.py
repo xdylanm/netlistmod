@@ -239,6 +239,7 @@ class ControlledRules(ElementsRules):
         model = self._model_not_number(
             element.all(ModelReference)[0], "the name after the four nodes"
         )
+        self._refuse_commas_to_the_name(element, model.span, "the model")
         return _Item(
             element.end,
             lambda span: VoltageSwitch(
@@ -253,6 +254,7 @@ class ControlledRules(ElementsRules):
         model = self._model_not_number(
             element.all(ModelReference)[0], "the name after the controlling source"
         )
+        self._refuse_commas_to_the_name(element, model.span, "the model")
         control = element.all(ElementReference)[:1]
         return _Item(
             element.end,
@@ -263,11 +265,24 @@ class ControlledRules(ElementsRules):
 
     # The expression forms (decision 0016 item 3): ngspice E vol=, G cur= and value; LTspice value=.
 
-    def e_form(self, children: list[Any]) -> _Field:
+    def value_form(self, children: list[Any]) -> _Field:
         return self._field(children, _Form)
 
+    def e_form(self, children: list[Any]) -> _Field:
+        # ngspice 47 does not see `vol=` or `cur=` when a comma touches it (decision 0037 item 3).
+        gap = children[0]
+        if isinstance(gap, Token) and gap.type == "CSEP" and gap.endswith(","):
+            keyword = _field_token(children)
+            # A `+` line after the comma separates them, and ngspice runs it.
+            if keyword.lower() in ("vol", "cur") and keyword.start_pos == gap.end_pos:
+                raise self._parse_error(
+                    gap,
+                    f"a comma right before `{keyword}=`: ngspice stops on it; write a blank "
+                    "instead",
+                )
+        return self.value_form(children)
+
     g_form = e_form
-    value_form = e_form
 
     def bare_expression(self, children: list[Any]) -> NoReturn:
         piece = _field_token(children)

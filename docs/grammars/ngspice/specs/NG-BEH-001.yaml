@@ -10,6 +10,9 @@ validated_on:
 - solver: ngspice
   version: '47'
   date: '2026-11-06'
+- solver: ngspice
+  version: '47'
+  date: '2026-12-14'
 grammar:
 - body_line
 - B_NAME
@@ -33,7 +36,12 @@ tests:
 - tests/edits/test_behavioral_edits.py::test_set_expression_on_ngspice
 - tests/solver/test_ngspice_behavioral_probes.py::test_behavioral_probes
 - tests/solver/test_ngspice_behavioral_probes.py::test_an_edited_expression_moves_the_result
+- tests/grammar/ngspice/test_elements.py::test_a_comma_that_ngspice_misreads_is_refused
+- tests/solver/test_ngspice_comma_probes.py::test_the_commas_that_load_change_nothing
+- tests/solver/test_ngspice_comma_probes.py::test_an_edited_b_expression_before_a_comma_runs
 notes: 'Decision 0016. Two nodes, v= or i=, one expression, then tc1=, tc2=, temp= and dtemp=. The
   expression is in braces, in quotes, or bare; a bare one may hold blanks and + continuations and
   runs to the line end or the first trailing parameter (item 2). A second quantity, no expression,
-  and LTspice''s r= and p= stop ngspice 47 and are refused with their own message.'
+  and LTspice''s r= and p= stop ngspice 47 and are refused with their own message.
+  A comma before a trailing parameter of a B ends the expression, and none stands right before vol= or
+  cur= (decision 0037 items 3 and 8).'

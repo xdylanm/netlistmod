@@ -151,7 +151,7 @@ def _ports(item: CodeModelDevice) -> list[tuple[object, ...]]:
             ],
         ),
         (
-            "a1 in, out amp",
+            "a1 in  out amp",
             [
                 (False, None, [(None, ["in"], False, False)]),
                 (False, None, [(None, ["out"], False, False)]),

@@ -137,6 +137,8 @@ class Line:
         self.add("model", name)
 
     def gap(self, comma: bool = False) -> None:
+        """``comma``: a comma may stand here on ngspice, which takes none from the designator to
+        just after a model (decision 0037)."""
         choice = self.rng.randrange(12)
         if choice == 0:
             self.lit(" ; c\n+ ")
@@ -272,7 +274,7 @@ def positional_area(letter: str, dialect: Dialect) -> bool:
 def _transistor(line: Line, letter: str, index: int) -> None:
     line.begin(letter, _TRANSISTOR[letter], index)
     counts = (3,) if letter in "JZ" else ((3, 4, 5) if line.ng else (3, 4))
-    line.nodes_(line.rng.choice(counts))
+    line.nodes_(line.rng.choice(counts), comma=False)
     line.gap()
     line.model(letter.lower() + "n")
     if positional_area(letter, line.dialect) and line.rng.random() < 0.5:
@@ -308,11 +310,11 @@ def _linear(line: Line, letter: str, index: int) -> None:
 
 def _switch(line: Line, letter: str, index: int) -> None:
     line.begin(letter, "VoltageSwitch" if letter == "S" else "CurrentSwitch", index)
-    line.nodes_(2)
+    line.nodes_(2, comma=False)
     if letter == "S":
-        line.nodes_(2)
+        line.nodes_(2, comma=False)
     else:
-        line.gap(comma=True)
+        line.gap()
         line.control()
     line.gap()
     line.model("sm" if letter == "S" else "cm")
@@ -562,7 +564,7 @@ def _model_line(
     node of a Y or P port, which ngspice ignores (the library asks for ground there)."""
     line.begin(letter, kind, index)
     for position in range(count):
-        line.gap(comma=True)
+        line.gap()
         if grounds and position % (count // 2) == count // 2 - 1:
             line.node("0", "ground")  # a mutation may only write another ground spelling
         else:
@@ -595,7 +597,7 @@ def _cpl(line: Line, index: int) -> None:
 def _code_model(line: Line, index: int) -> None:
     line.begin("A", "CodeModelDevice", index)
     for position in range(line.rng.randrange(1, 5)):
-        line.gap(comma=position > 0)
+        line.gap()
         start = len(line.text)
         choice = line.rng.randrange(8)
         connections: list[tuple[object, ...]] = []
@@ -657,7 +659,7 @@ def _code_model(line: Line, index: int) -> None:
             line.fields.append(("connection", start, end, line.text[start:]))
         line.fields.append(("port", start, len(line.text), line.text[start:]))
         line.ports.append((position, vector, before, tuple(connections)))
-    line.gap(comma=True)
+    line.gap()
     line.model_start = len(line.text)
     line.model("am")
 

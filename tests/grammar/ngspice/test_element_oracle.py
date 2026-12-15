@@ -70,9 +70,11 @@ def _value(rng: random.Random) -> str:
     return rng.choice(NUMBERS + FORMULAS)
 
 
-def _params(line: _Line, rng: random.Random) -> None:
+def _params(line: _Line, rng: random.Random, *, first: bool = True, others: bool = True) -> None:
+    """Parameters; ``first`` and ``others``: a comma may stand before the first one, and before
+    each later one (decision 0037: not right after a model, and nowhere on an X line)."""
     for index in range(rng.randrange(3)):
-        line.gap(rng)
+        line.gap(rng, comma=others if index else first)
         line.add("param", f"p{index}")
         line.parts.append(rng.choice(("=", " = ")))
         line.add("param_value", _value(rng))
@@ -102,11 +104,11 @@ def _element(index: int, rng: random.Random) -> _Line:
         return line
     node_count = rng.randrange(1, 4) if letter == "X" else 2
     # The model's place on R, C and L: none, first (alone or before the value), or on an R after a
-    # plain number. ngspice finds it by blanks, so no comma stands before it (decision 0036).
+    # plain number. ngspice finds it by blanks, so no comma stands before it (decision 0037).
     place = rng.choice(("none", "first", "alone", "late")) if letter in "RCL" else "none"
     if place == "late" and letter != "R":
         place = "first"
-    comma = place == "none"
+    comma = place == "none" and letter not in "DX"
     for _ in range(node_count):
         line.gap(rng, comma=comma)
         line.add("node", rng.choice(NAMES))
@@ -121,7 +123,7 @@ def _element(index: int, rng: random.Random) -> _Line:
         if place == "late":
             line.gap(rng, comma=False)
             line.add("model", rng.choice(MODELS))
-        _params(line, rng)
+        _params(line, rng, first=place in ("none", "first"))
     elif letter in "VI":
         if rng.random() < 0.7:
             line.gap(rng)
@@ -133,15 +135,15 @@ def _element(index: int, rng: random.Random) -> _Line:
             line.parts.append("AC ")
             line.add("ac", _value(rng))
     elif letter == "D":
-        line.gap(rng)
+        line.gap(rng, comma=False)
         line.add("model", rng.choice(MODELS))
-        _params(line, rng)
+        _params(line, rng, first=False)
         if rng.random() < 0.3:
             line.parts.append(" off")
     else:
-        line.gap(rng)
+        line.gap(rng, comma=False)
         line.add("subckt", f"sub{index}")
-        _params(line, rng)
+        _params(line, rng, first=False, others=False)
     if rng.random() < 0.2:
         line.parts.append(" $ end")
         line.comments += 1

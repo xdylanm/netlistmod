@@ -25,6 +25,8 @@ _ENV_KEYS: dict[SolverName, str] = {
 }
 
 _GENERIC_ALL = 0x10000000
+# No console window pops up on Windows.
+_NO_WINDOW: int = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -195,6 +197,7 @@ def _version_string(name: SolverName, path: Path) -> str:
         stdin=subprocess.DEVNULL,
         text=True,
         timeout=10,
+        creationflags=_NO_WINDOW,
     )
     output = f"{result.stdout}\n{result.stderr}"
     match = re.search(r"ngspice[- ]([^\s,]+)", output, re.IGNORECASE)
@@ -215,6 +218,7 @@ def xyce_version_line(path: Path) -> str:
         stdin=subprocess.DEVNULL,
         text=True,
         timeout=10,
+        creationflags=_NO_WINDOW,
     )
     lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
     if result.returncode != 0 or len(lines) != 1:
@@ -316,6 +320,7 @@ def run_ngspice(
         env=None if env is None else {**os.environ, **env},
         text=True,
         timeout=timeout,
+        creationflags=_NO_WINDOW,
     )
 
 

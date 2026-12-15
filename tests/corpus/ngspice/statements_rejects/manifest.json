@@ -215,6 +215,27 @@
       "column": 31,
       "error": "ParseError",
       "note": "a comma between a code model's vector values (ngspice runs it)"
+    },
+    "model_name_comma.cir": {
+      "sha256": "301233a264c2c4d7cde65a1ac10dd31968bdf58cc3c95a535945ba31a2a8dd0e",
+      "line": 2,
+      "column": 10,
+      "error": "ParseError",
+      "note": "a comma after a .model's name (ngspice does not find the model) (decision 0037)"
+    },
+    "subckt_name_comma.cir": {
+      "sha256": "baf40618d1988633b171de999c525af36aa34f124270650b85f8fee179c3c799",
+      "line": 2,
+      "column": 11,
+      "error": "ParseError",
+      "note": "a comma after a .subckt's name (ngspice does not find the subcircuit) (decision 0037)"
+    },
+    "subckt_param_comma.cir": {
+      "sha256": "c1cd0bc7baec5eb6f7cb8d7278eb5c5977664d080ad2a8bf94a871c8057111f9",
+      "line": 2,
+      "column": 15,
+      "error": "ParseError",
+      "note": "a comma before a .subckt's first parameter (ngspice stops) (decision 0037)"
     }
   }
 }

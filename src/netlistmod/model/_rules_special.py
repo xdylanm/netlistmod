@@ -357,6 +357,7 @@ class SpecialRules(LinesRules):
             )
         ports = ports[:-1]
         model = ModelReference(model_name.name, model_name.span)
+        self._refuse_commas_to_the_name(element, model.span, "the model")
         nodes = tuple(node for port in ports for c in port.connections for node in c.nodes)
         return _Item(
             element.end,
@@ -399,6 +400,7 @@ class SpecialRules(LinesRules):
         if str(last).lower() == "off":
             raise self._parse_error(last, "`off`: an N line takes no flag (ngspice stops on it)")
         model = ModelReference(str(last), _span(last))
+        self._refuse_commas_to_the_name(element, model.span, "the model")
         nodes = tuple(Node(str(token), _span(token)) for token in names[:-1])
         return _Item(
             element.end,

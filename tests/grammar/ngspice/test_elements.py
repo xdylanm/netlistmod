@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import re
+from importlib import resources
 
 import pytest
 
@@ -251,7 +253,7 @@ def test_inductor_forms(
         ("C1 a b mod m=2 capacitance={cx} ic=1", "{cx}", "capacitance", ["m", "ic"]),
         ("C1 a b mod ; note\n+ 1n\n+ m=2", "1n", None, ["m"]),
         ("C1 a b mod \\\\\n1n", "1n", None, []),
-        ("C1 a, b, mod 1n, m=2", "1n", None, ["m"]),
+        ("C1 a b mod 1n, m=2", "1n", None, ["m"]),
         ("L1 a b mod 1u", "1u", None, []),
         ("L1 a b mod INDUCTANCE=1u nt=10", "1u", "INDUCTANCE", ["nt"]),
     ],
@@ -286,10 +288,10 @@ def test_the_model_may_stand_before_the_value(
         ("R1 a b {1k} 2N2222", 13, r"after a formula value: .*starts with a digit.*rename the"),
         ("R1 a b {rx} mod", 13, r"after a formula value: ngspice stops on it; .* mod \{rx\}`"),
         ("R1 a b '2*rx' mod m=2", 15, r"after a formula value: ngspice stops on it; "),
-        ("C1 a,b 1n mod", 11, r"^`mod` after the value: write the model .*with blanks between"),
+        ("C1 a,b 1n mod", 5, "^a comma before the model `mod`"),
         ("C1 a b 1n 2n", 11, "`2n` is in the model's place"),
         ("C1 a b c=1n mod", 16, ""),
-        ("C1 a b mod, 1n", 15, ""),
+        ("C1 a b mod, 1n", 11, "^a comma right after the model `mod`"),
         ("C1 a b mod m=2 1n", 18, ""),
         ("C1 a b mod 1n mod2", 19, ""),
         ("R1 a b mod 1k mod2", 19, ""),
@@ -303,52 +305,120 @@ def test_a_misplaced_model_is_refused(line: str, column: int, reason: str) -> No
     assert re.search(reason, error.reason)
 
 
+# One line per letter whose ngspice line names a model or subcircuit, with its name; ``|`` stands
+# where a comma may not (decision 0037 items 1 and 4).
+NAMED_LINES = {
+    "D": "D1|a|b|mod|m=2",
+    "Q": "Q1|c|b|e|s|mod|area=2",
+    "M": "M1|d|g|s|b|mod|w=1u",
+    "J": "J1|d|g|s|mod|2",
+    "Z": "Z1|d|g|s|mod|m=2",
+    "S": "S1|a|b|c|d|mod|on",
+    "W": "W1|a|b|Vs|mod|off",
+    "O": "O1|a|0|b|0|mod",
+    "U": "U1|a|b|0|mod|l=2",
+    "Y": "Y1|a|0|b|0|mod|len=2",
+    "P": "P1|a|0|b|0|mod|len=2",
+    "X": "X1|a|b|mod|rr=2|m=3",
+    "A": "A1|[a b]|c|mod",
+    "N": "N1|a|b|mod|w=1u",
+    "R": "R1|a|b|mod|1k",
+    "R, no value": "R1|a|b|mod|m=2",
+    "R, the value first": "R1|a|b|1k|mod|m=2",
+    "C": "C1|a|b|mod|1n",
+    "C, a formula": "C1|a|b|mod|{c0}",
+    "L": "L1|a|b|mod|1u",
+    ".model": ".model|mod|d",
+    ".subckt": ".subckt|mod|a",
+}
+
+
 @pytest.mark.parametrize(
-    "line",
+    "separator", [",", ", ", " ,", " , ", " ; x, y\n+ ,", ",\n+ ", " ,\n+\n+ "]
+)
+@pytest.mark.parametrize("line", NAMED_LINES.values(), ids=NAMED_LINES)
+def test_a_comma_on_the_way_to_the_model_is_refused(line: str, separator: str) -> None:
+    # Decision 0037 items 1 and 4: ngspice 47 splits the line at blanks to find the name.
+    end = "\n.ends" if line.startswith(".subckt") else ""
+    parse(SourceText(f"title\n{line.replace('|', ' ')}{end}\n.end\n"), Dialect.NGSPICE)
+    fields = line.split("|")
+    for gap in range(1, len(fields)):
+        before = " ".join(fields[:gap]) + separator
+        with pytest.raises(ParseError) as caught:
+            text = f"title\n{before}{' '.join(fields[gap:])}{end}\n.end\n"
+            parse(SourceText(text), Dialect.NGSPICE)
+        comma = before.rindex(",")
+        column = comma - (before.rfind("\n", 0, comma) + 1) + 1
+        line_number = 2 + before[:comma].count("\n")
+        assert (caught.value.line, caught.value.column) == (line_number, column)
+        assert "write a blank instead" in caught.value.reason
+
+
+def test_every_class_with_a_model_is_in_the_comma_cases() -> None:
+    # A new ngspice letter with a model must call ``_refuse_commas_to_the_name`` too.
+    letters = {name for name in NAMED_LINES if len(name) == 1}
+    table = resources.files("netlistmod.grammar").joinpath("ngspice-devices.json")
+    devices = json.loads(table.read_text("utf-8"))
+    no_model = set("BEFGHIKTV")
+    assert letters | no_model == {letter.upper() for letter in devices}
+
+
+@pytest.mark.parametrize(
+    ("line", "params"),
     [
-        "C1 a,b mod 1n",
-        "C1 a b,mod 1n",
-        "C1 a b ,mod 1n",
-        "C1 a b , mod 1n",
-        "C1 a , b mod 1n",
-        "C1,a b mod",
-        "C1 a,b ; x\n+ mod c=1n",
-        "C1 a b mod, m=2",
-        "C1 a b mod,m=2",
-        "L1 a,b mod 1u",
-        "R1 a,b mod 1k",
-        "R1 a b 1k,mod",
-        "R1 a b 1k , mod",
-        "R1 a b ,1k mod",
-        "R1 a , b 1k mod",
-        "R1 a b 1k mod, m=2",
+        ("D1 a b mod m=2,area=3 , temp=5", ["m", "area", "temp"]),
+        ("D1 a b mod off,m=2,off", ["m"]),
+        ("M1 d g s b mod w=1u, l=1u,off , m=2", ["w", "l", "m"]),
+        ("J1 d g s mod 2,off, m=2", ["m"]),
+        ("N1 a b mod w=1u, l=1u", ["w", "l"]),
+        ("Q1 c b e mod off area=2, ic=0.2, 1,temp=5", ["area", "ic", "temp"]),
+        ("C1 a b mod 1n , m=2", ["m"]),
+        ("X1 a b mod rr=2 ; x,\n+ m=3", ["rr", "m"]),
+        ("Q1 c b e mod area=2 ; x,\n+ off", ["area"]),
+        ("R1 a,b , 1k,m=2", ["m"]),
+        ("C1 a b ; x, y\n+ mod 1n", []),
+        ("D1 a b mod ; x, y\n+ m=2", ["m"]),
+        ("R1 a b \\\\\n1k mod", []),
+        ("R1 a b 1k 2N2222", []),
     ],
 )
-def test_a_comma_that_hides_the_model_is_refused(line: str) -> None:
-    # Decision 0036 item 7: ngspice 47 splits the line at blanks to find the model, and stops.
+def test_the_other_commas_load(line: str, params: list[str]) -> None:
+    # Between parameters and flags after the model, on a line without a model, and in comments.
+    assert [param.name for param in _element(line).params] == params
+
+
+@pytest.mark.parametrize(
+    ("line", "column", "reason"),
+    [
+        ("Q1 c b e mod area=2,off", 20, "beside `off` on a Q line"),
+        ("Q1 c b e mod off , area=2", 18, "beside `off` on a Q line"),
+        ("Q1 c b e mod area=2 off,temp=5", 24, "beside `off` on a Q line"),
+        ("X1 a b mod rr=2, m=3", 16, "before `m=` on an X line"),
+        ("X1 a b mod rr=2 ,m=3", 17, "before `m=` on an X line"),
+        ("X1 a b mod rr=2,\n+ m=3", 16, "before `m=` on an X line"),
+        ("X1 a b mod rr=2,\n+\n+ m=3", 16, "before `m=` on an X line"),
+        ("X1 a b mod rr=2 m=3,\n+ n=4", 20, "before `n=` on an X line"),
+        ("X1 a,b mod rr=2,m=3", 5, "before the subcircuit `mod`"),
+        ("Q1 c b e mod area=2,\n+ off", 20, "beside `off` on a Q line"),
+        ("Q1 c b e mod off,\n+ area=2", 17, "beside `off` on a Q line"),
+        ("E1 a b,vol={v(c)}", 7, "right before `vol=`"),
+        ("G1 a b ,cur={v(c)}", 7, "right before `cur=`"),
+    ],
+)
+def test_a_comma_that_ngspice_misreads_is_refused(line: str, column: int, reason: str) -> None:
+    # Decision 0037 items 2 and 3.
     error = _reject(line)
-    assert error.line == 2 + line[: line.index("mod")].count("\n")
-    assert error.reason.startswith("a comma can keep ngspice from reading `mod` as the model")
+    assert (error.line, error.column) == (2, column)
+    assert reason in error.reason
 
 
-@pytest.mark.parametrize(
-    "line",
-    [
-        "C1 a, b, mod 1n",
-        "C1 a ,b mod 1n , m=2",
-        "C1 a b mod ,m=2",
-        "C1 a b ; x, y\n+ mod 1n",
-        "R1 a, b, 1k, mod m=2",
-        "R1 a,b 1k mod",
-        "R1 a b \\\\\n1k mod",
-        "R1 a b 1k ; x, y\n+ mod",
-        "R1 a b 1k 2N2222",
-    ],
-)
-def test_commas_that_leave_the_model_in_its_place_load(line: str) -> None:
-    element = _element(line)
-    assert isinstance(element, Resistor | Capacitor) and element.model is not None
-    assert element.model.model_name in ("mod", "2N2222")
+def test_a_comma_before_the_first_parameter_of_a_subckt_is_refused() -> None:
+    # Decision 0037 item 4. ngspice runs the commas between ports and between later parameters.
+    parse(SourceText("t\n.subckt s a,b r=1, q=2\n.ends\n.end\n"), Dialect.NGSPICE)
+    for gap in (",", ",\n+ "):
+        with pytest.raises(ParseError, match="before `r=`, the first parameter") as caught:
+            parse(SourceText(f"t\n.subckt s a b{gap}r=1\n.ends\n.end\n"), Dialect.NGSPICE)
+        assert (caught.value.line, caught.value.column) == (2, 14)
 
 
 @pytest.mark.parametrize(

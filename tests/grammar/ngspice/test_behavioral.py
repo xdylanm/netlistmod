@@ -56,6 +56,15 @@ def _reject(line: str) -> ParseError:
         ("B1 out 0 V={k}*v(vx)", "v", "{k}*v(vx)", "", []),
         ("B1 out 0 V = 2 * v(vx) tc1=0 tc2=1m", "v", "2 * v(vx)", "", ["tc1", "tc2"]),
         ("B1 out 0 v={2} temp=30 dtemp=1", "v", "2", "{", ["temp", "dtemp"]),
+        ("B1 out 0 v={2*v(a)}, tc1=1m", "v", "2*v(a)", "{", ["tc1"]),
+        ("B1 out 0 v={2*v(a)} ,tc1=1m,temp=3", "v", "2*v(a)", "{", ["tc1", "temp"]),
+        ("B1 out 0 v='2*v(a)',tc1=1m", "v", "2*v(a)", "'", ["tc1"]),
+        ("B1 out 0 v=2*v(a, 0) , tc1=1m", "v", "2*v(a, 0)", "", ["tc1"]),
+        ("B1 out 0 v=2*v(a,0),tc1=1m", "v", "2*v(a,0)", "", ["tc1"]),
+        ("B1 out 0 v={2*v(a)},\n+ tc1=1m", "v", "2*v(a)", "{", ["tc1"]),
+        ("B1 out 0 v=2*v(a) ,\n+\n+ tc1=1m", "v", "2*v(a)", "", ["tc1"]),
+        ("B1 out 0 v=2*v(a)\n+ ,tc1=1m", "v", "2*v(a)", "", ["tc1"]),
+        ("B1 out 0 v=max(v(a),\n+ v(b))", "v", "max(v(a),\n+ v(b))", "", []),
         ("B1 out 0 V = v(a) == 1 ? 2 : 0", "v", "v(a) == 1 ? 2 : 0", "", []),
         (
             "Blimit b 0 V = pwl(v(1), -4,0, -2,2, 2,4, 4,5, 6,5)",
@@ -97,6 +106,7 @@ def test_a_bare_expression_runs_over_a_continuation() -> None:
     [
         ("B1 out 0 V=2 I=1m", 14, "`I=` is a second quantity: a B source takes one"),
         ("B1 out 0 v={2*v(vx)} i={1m}", 22, "`i=` is a second quantity"),
+        ("B1 out 0 v={2*v(vx)}, i={1m}", 23, "`i=` is a second quantity"),
         ("B1 out 0 r={2k}", 10, "`r=` is an LTspice form: an ngspice B source takes `v=` or `i=`"),
         ("B1 out 0 p=1m", 10, "`p=` is an LTspice form"),
         ("B1 out 0", 9, "this line ends too early"),
@@ -117,6 +127,9 @@ def test_malformed_b_lines_are_refused(line: str, column: int, reason: str) -> N
         ("E1 out 0 value {2*v(vx)}", Vcvs, "value", "2*v(vx)", []),
         ("G51 55 225 cur = 'V(3)*V(3)-Offs' m=2", Vccs, "cur", "V(3)*V(3)-Offs", ["m"]),
         ("G51 55 225 value = 'V(3)*V(3)-Offs'", Vccs, "value", "V(3)*V(3)-Offs", []),
+        ("G1 out 0 cur={1m*v(a)}, m=2", Vccs, "cur", "1m*v(a)", ["m"]),
+        ("G1 out 0 cur={1m*v(a)},\n+ m=2", Vccs, "cur", "1m*v(a)", ["m"]),
+        ("E1 out 0,\n+ vol={2*v(a)}", Vcvs, "vol", "2*v(a)", []),
     ],
 )
 def test_the_expression_forms_of_e_and_g(
@@ -126,7 +139,7 @@ def test_the_expression_forms_of_e_and_g(
     item = _element(line)
     assert type(item) is kind
     assert (item.form, item.expression.text, item.value) == (form, text, None)
-    assert [node.name for node in item.nodes] == line.split()[1:3]
+    assert [node.name for node in item.nodes] == line.replace(",", " ").split()[1:3]
     assert [param.name for param in item.params] == params
 
 

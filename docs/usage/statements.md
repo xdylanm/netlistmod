@@ -84,7 +84,8 @@ and [statements.md](../design/statements.md)):
 - **`.param`**: `name=value` assignments separated by blanks. A value is a number, `{expr}`,
   `'expr'` or a `"string"`. `time`, `temper` and `hertz` are reserved.
 - **`.model name type`**: parameters with or without parentheses, separated by blanks or a
-  comma, continued across lines. The type is not checked.
+  comma, continued across lines. The type is not checked. Write blanks, not commas, on both sides
+  of the name here and on `.subckt`, and before the first default of a `.subckt`.
 - **`.subckt name ports [defaults]` … `.ends [name]`**: nested definitions are allowed. A body
   may hold elements, comments, `.param`, `.model`, `.subckt`, `.include`/`.lib`, `.if`
   blocks and unknown dot-commands; the directives below, `.control`, `.title` and `.end` are

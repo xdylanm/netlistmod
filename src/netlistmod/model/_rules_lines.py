@@ -249,6 +249,7 @@ class LinesRules(ElementsRules):
     def lossy_line(self, children: list[Any]) -> _Item:
         element = _Element(children)
         model = self._line_model(element.all(ModelReference)[0])
+        self._refuse_commas_to_the_name(element, model.span, "the model")
         return _Item(element.end, lambda span: LossyLine(**_common(element, span), model=model))
 
     def rc_line(self, children: list[Any]) -> _Item:
@@ -259,6 +260,7 @@ class LinesRules(ElementsRules):
         else:
             nodes = element.all(Node)
             model = self._line_model(element.all(ModelReference)[0])
+        self._refuse_commas_to_the_name(element, model.span, "the model")
         params = element.all(ParamAssignment)
         for param in params:
             if self._fold(param.name) not in ("l", "n"):
@@ -286,6 +288,7 @@ class LinesRules(ElementsRules):
         nodes = element.all(Node)
         self._check_references(nodes, (nodes[1], nodes[3]), "Y")
         model = self._line_model(element.all(ModelReference)[0])
+        self._refuse_commas_to_the_name(element, model.span, "the model")
         return _Item(element.end, lambda span: TxlLine(**_common(element, span), model=model))
 
     def coupled_line(self, children: list[Any]) -> _Item:
@@ -303,6 +306,7 @@ class LinesRules(ElementsRules):
             )
         half = count // 2
         self._check_references(nodes, (nodes[half - 1], nodes[-1]), "P")
+        self._refuse_commas_to_the_name(element, model.span, "the model")
         return _Item(
             element.end,
             lambda span: CoupledLine(**_common(element, span, nodes=nodes), model=model),

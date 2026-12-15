@@ -485,9 +485,44 @@
     "comma_hides_model.cir": {
       "sha256": "de9d382bce4b10eaa06600ccc89519cbed117a6aa1b7a0295586e376819656ae",
       "line": 2,
-      "column": 8,
+      "column": 5,
       "error": "ParseError",
-      "note": "a comma with no blank before the model (ngspice does not find the model and stops; decision 0036)"
+      "note": "a comma with no blank before the model (ngspice does not find the model and stops; decisions 0036 and 0037)"
+    },
+    "q_comma_nodes.cir": {
+      "sha256": "c58cd4819b8ca1dc75f07bb83c0bc83740d61c000731b156ea258460f095a53b",
+      "line": 2,
+      "column": 5,
+      "error": "ParseError",
+      "note": "commas between a Q's nodes, on the way to its model; ngspice runs this one (decision 0037)"
+    },
+    "n_comma_nodes.cir": {
+      "sha256": "8cbc501525900e5c704de52abf07cb65ef64f6355594129e897e967a25fc3c48",
+      "line": 2,
+      "column": 5,
+      "error": "ParseError",
+      "note": "a comma after an N's node, which ngspice reads as part of the name (decision 0037)"
+    },
+    "x_comma_param.cir": {
+      "sha256": "ec45f97e3e0465af586dd85d842a2d0c2b11678b80201aa150d73561b06d843a",
+      "line": 2,
+      "column": 13,
+      "error": "ParseError",
+      "note": "a comma before an X parameter, which ngspice then ignores (decision 0037)"
+    },
+    "q_comma_off.cir": {
+      "sha256": "bea8c973e9106899439031536bdc3b05f54f77c7a4f6225c0ae135936e38f34b",
+      "line": 2,
+      "column": 19,
+      "error": "ParseError",
+      "note": "a comma beside the off of a Q (ngspice stops) (decision 0037)"
+    },
+    "e_comma_vol.cir": {
+      "sha256": "2d72dc0fa630c165641f9b5cbcf7013522eb39fe8fb8be77d348eac33bd9c6d7",
+      "line": 2,
+      "column": 7,
+      "error": "ParseError",
+      "note": "a comma touching vol= (ngspice stops) (decision 0037)"
     }
   }
 }
