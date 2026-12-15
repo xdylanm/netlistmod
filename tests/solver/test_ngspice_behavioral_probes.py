@@ -159,6 +159,8 @@ def test_ngspice_ignores_a_model_on_the_charge_form(
         ("C9 out 0 q='1n*v(out)' cmod m=2", 5**-0.5),
         ("C9 out 0 q='1n*v(out)' m=2 cmod", 5**-0.5),
         ("C9 out 0 nomod q='1n*v(out)'", 2**-0.5),
+        ("C9 out 0 dmod q='1n*v(out)'\n.model dmod D", 2**-0.5),
+        ("C9 out 0\n+ cmod q='1n*v(out)'", 2**-0.5),
         ("C9 out 0 q='1n*v(out)' l=10u w=10u", 2**-0.5),
     ],
 )

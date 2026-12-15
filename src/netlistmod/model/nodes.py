@@ -218,9 +218,12 @@ class Resistor(_TwoTerminal):
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Capacitor(_TwoTerminal):
     """A ``C`` line. ``charge`` is the expression of the charge form (ngspice ``q=``, LTspice
-    ``Q=``; decision 0016), and ``value`` is then ``None``."""
+    ``Q=``; decision 0016), and ``value`` is then ``None``. ``charge_keyword_span`` covers its
+    keyword (``q``), so that an edit next to the charge keeps it (decision 0038); ``None`` without
+    a charge."""
 
     charge: Formula | None = None
+    charge_keyword_span: Span | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

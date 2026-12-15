@@ -17,6 +17,7 @@ Added:
 - **`DIGIT_LEADING_MODEL`**, a warning on an ngspice R whose model name starts with a digit and follows the value (`R1 a 0 1k 2N2222`): ngspice ignores such a model anywhere else on the line ([#47](https://github.com/xdylanm/netlistmod/issues/47)).
 - **`Edit.leads`** puts an insertion before the others at its offset.
 - **`remove_model(designator)`**, on `Netlist` and in a batch: removes the model name of an R, C or L line that has a value or a charge, the inverse of `set_model` adding one. `l=` and `w=` stay, which ngspice 47 and Xyce 7.10 ignore without a model ([#43](https://github.com/xdylanm/netlistmod/issues/43), [decision 0038](docs/decisions/0038-ngspice-model-beside-the-charge.md)).
+- **`Capacitor.charge_keyword_span`** (best-effort), the span of the charge's keyword (`q`, `Q`), or `None` (#43).
 - **`MODEL_IGNORED`**, a warning on a model beside an ngspice C's charge `q=`, which ngspice 47 runs without the model (#43).
 
 Refused:

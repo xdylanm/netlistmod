@@ -262,9 +262,15 @@ class ElementsRules(_Rules):
         element = _Element(children)
         if self._dialect is Dialect.NGSPICE:
             self._refuse_a_value_beside_the_charge(element, children)
-        if element.optional(_Charge) is None:
+        charge = element.optional(_Charge)
+        if charge is None:
             return self._two_terminal(Capacitor, element)
-        return self._two_terminal(Capacitor, element, charge=self._expression(children))
+        return self._two_terminal(
+            Capacitor,
+            element,
+            charge=self._expression(children),
+            charge_keyword_span=_span(charge.token),
+        )
 
     def _refuse_a_value_beside_the_charge(self, element: _Element, children: list[Any]) -> None:
         """Refuse an ngspice C whose charge form ``q=`` stands beside a value, a number as the
@@ -630,6 +636,9 @@ class ElementsRules(_Rules):
 
     def twice_value(self, children: list[Any]) -> _Field:
         # The line's rule says what stands before it, and so what ngspice does (#48).
+        inner = children[-1]
+        if isinstance(inner, _Field):
+            return inner  # the gap before the field, a comment and a `+` line say, around it
         start = _span(_field_token(children)).start
         text = self._source.text
         end = start

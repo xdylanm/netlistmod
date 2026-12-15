@@ -152,6 +152,18 @@ GOLDEN: list[tuple[str, str, Op, str]] = [
         "R1 a 0 2k L=30u W=1u\n",
     ),
     ("remove-c-model", "C1 a 0 cmod C=1p\n", lambda n: n.remove_model("C1"), "C1 a 0 C=1p\n"),
+    (
+        "remove-model-before-a-charge",
+        "C1 a 0\n+ cmod Q={1p*V(a)}\n",
+        lambda n: n.remove_model("C1"),
+        "C1 a 0\n+ Q={1p*V(a)}\n",
+    ),
+    (
+        "remove-model-before-parameters",
+        "C1 a 0 cmod M=2 Q={1p*V(a)}\n",
+        lambda n: n.remove_model("C1"),
+        "C1 a 0 M=2 Q={1p*V(a)}\n",
+    ),
     # set_param: R=, C= and L= are the value; D's area is positional.
     ("param-keyword", "L1 a 0 L=1u\n", lambda n: n.set_param("L1", "L", "2u"), "L1 a 0 L=2u\n"),
     (

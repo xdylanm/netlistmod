@@ -763,20 +763,39 @@ def remove_model(
             f"`{designator}` needs its model: the line has no value, so the model gives it; set "
             "a value with set_value first"
         )
-    charge = getattr(element, "charge", None)
-    if charge is not None and any(
-        model.span.end <= param.span.start < charge.span.start for param in element.params
-    ):
-        raise EditError(
-            f"`{designator}` writes parameters between its model and its charge `q=`: without the "
-            "model they would come first, which the library refuses and where ngspice 47 ignores "
-            "`m=`; write them after the charge first"
-        )
+    if netlist.dialect is Dialect.NGSPICE:
+        _refuse_parameters_before_the_value(element, model)
     held = ParamAssignment(
         model.model_name, Formula(model.model_name, "", model.span), model.span, model.span
     )
     reason = f"remove_model {designator}"
     return [_removal_edit(netlist, element, _removal(netlist, element, held), reason)]
+
+
+def _refuse_parameters_before_the_value(
+    element: Resistor | Capacitor | Inductor, model: ModelReference
+) -> None:
+    """Refuse to remove an ngspice model that parameters follow before a keyword value or the
+    charge: without the model they would come first, which the grammar refuses (decision 0038
+    item 3), and before `q=` ngspice 47 ignores `m=` there."""
+    designator = element.designator
+    charge = getattr(element, "charge", None)
+    if charge is not None:
+        start, what, why = (
+            charge.span.start,
+            "its charge `q=`",
+            " and where ngspice 47 ignores `m=`",
+        )
+    elif element.value_keyword_span is not None:
+        start, what, why = element.value_keyword_span.start, f"`{element.value_keyword}=`", ""
+    else:
+        return
+    if any(model.span.end <= param.span.start < start for param in element.params):
+        raise EditError(
+            f"`{designator}` writes parameters between its model and {what}: without the model "
+            f"they would come first, which the library refuses{why}; move them after "
+            f"{'the charge' if charge is not None else 'the value'} first"
+        )
 
 
 # Where the Xyce reference manual gives each letter's line, its value and its geometry.

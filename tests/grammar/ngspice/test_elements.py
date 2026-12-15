@@ -482,6 +482,8 @@ def test_a_second_value_beside_a_leading_model_is_refused(
         ("R1 a b resistance=1k 2k", 22, "`2k` after `resistance=`: ngspice stops on a value there"),
         ("L1 a b inductance=1u {2u}", 22, "`{2u}` after `inductance=`: ngspice stops"),
         ("R1 a b 1k m=2 2N2222", 15, "`2N2222` after the parameter `m=`"),
+        ("C1 a b c=1n ; c\n+ 2n", 3, "`2n` gives the value a second time"),
+        ("R1 a b 1k m=1 $ c\n+ 2k", 3, "`2k` after the parameter `m=`"),
         ("C1 a b c=1n 1n4148", 13, "`1n4148` gives the value a second time"),
         ("R1 a b 1k tc=0.01 0", 19, "`0` after `tc=`: ngspice reads it as the second temperature"),
     ],
@@ -569,13 +571,17 @@ def test_a_model_beside_the_charge_form_loads_with_it(line: str, params: list[st
         ("C1 a b q=1n", 10, "`q=1n`: the charge form takes an expression in braces or quotes"),
         ("C1 a b cmod Q=2", 15, "`Q=2`: the charge form takes an expression"),
         ("C1 a b q='1n*v(a)' cmod dmod", 25, "`dmod` is a second model name"),
+        ("C1 a b cmod q='1n*v(a)' dmod", 25, "`dmod` is a second model name"),
+        ("C1 a b q='1n*v(a)' $ c\n+ 1n", 3, "a capacitance and a charge `q=`"),
+        ("C1 a b cmod q='1n*v(a)' ; c\n+ {1n}", 3, "a capacitance and a charge `q=`"),
+        ("C1 a b q='1n*v(a)' cmod ; c\n+ 1n", 3, "a capacitance and a charge `q=`"),
     ],
 )
 def test_a_value_beside_the_charge_form_is_refused(line: str, column: int, reason: str) -> None:
     # Issue #43 (decision 0038 item 2): ngspice 47 runs the charge and ignores a plain value or
     # runs a braced one as a constant charge, without a word; it stops on a number as the charge.
     error = _reject(line)
-    assert (error.line, error.column) == (2, column)
+    assert (error.line, error.column) == (2 + line.count("\n"), column)
     assert reason in error.reason
 
 

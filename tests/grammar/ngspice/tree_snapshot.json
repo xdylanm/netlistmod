@@ -2009,6 +2009,20 @@
    "line": 2
   }
  },
+ "elements_rejects/c_value_then_charge.cir": {
+  "rkm": {
+   "column": 11,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  },
+  "standard": {
+   "column": 11,
+   "error": "ParseError",
+   "expected": [],
+   "line": 2
+  }
+ },
  "elements_rejects/comma_hides_model.cir": {
   "rkm": {
    "column": 5,

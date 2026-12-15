@@ -264,6 +264,8 @@ def test_remove_value(body: str, expected: str) -> None:
         ("C1 a b q={1p*V(a)} cm m=2", "C1 a b q={1p*V(a)} m=2"),
         ("C1 a b q={1p*V(a)} m=2 cm", "C1 a b q={1p*V(a)} m=2"),
         ("C1 a b cm ; the model\n+ q={1p*V(a)}", "C1 a b ; the model\n+ q={1p*V(a)}"),
+        ("C1 a b\n+ cm q={1p*V(a)} m=2", "C1 a b\n+ q={1p*V(a)} m=2"),
+        ("C1 a b\n+ cm Q = '1p*V(a)'", "C1 a b\n+ Q = '1p*V(a)'"),
     ],
 )
 def test_remove_model(body: str, expected: str) -> None:
@@ -431,6 +433,11 @@ def test_set_model_resolves_through_enclosing_scopes() -> None:
             "C1 a b cm m=2 q={1p}\n.model cm c",
             lambda n: n.remove_model("C1"),
             "parameters between its model and its charge",
+        ),
+        (
+            "C1 a b cm m=2 c=1p\n.model cm c",
+            lambda n: n.remove_model("C1"),
+            "parameters between its model and `c=`",
         ),
         ("D1 a k dm\n.model dm d", lambda n: n.remove_value("D1"), "only R, C and L"),
         ("V1 a 0 1", lambda n: n.set_model("V1", "x"), "voltage source line and has no model"),
