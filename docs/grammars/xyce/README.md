@@ -459,6 +459,7 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-NAM-001](./specs/XY-NAM-001.yaml) | node and device names (legal characters) | validated | 4 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-NLS-001](./specs/XY-NLS-001.yaml) | the expression forms of E and G (VALUE=, VOL= on E, CUR= on G; braced, quoted or bare) | validated | 7 + 9 solver | xyce XyceNF Release 7.10.0 (2026-11-28) |
 | [XY-NOD-001](./specs/XY-NOD-001.yaml) | .NODESET (the forms of .IC) | validated | 6 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
+| [XY-NST-001](./specs/XY-NST-001.yaml) | netlist without .end (non-strict mode) | validated | 2 + 2 solver | xyce XyceNF Release 7.10.0 (2026-12-25) |
 | [XY-NUM-001](./specs/XY-NUM-001.yaml) | numbers in device fields (scale factors and units) | observed | 4 + 6 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-NUM-002](./specs/XY-NUM-002.yaml) | numbers in expressions and .PARAM values (units and the imaginary J) | observed | 2 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-OPP-001](./specs/XY-OPP-001.yaml) | .OP operating point | validated | 4 + 4 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
@@ -502,7 +503,7 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-YMR-001](./specs/XY-YMR-001.yaml) | YMEMRISTOR memristor lines (two nodes, a MEMRISTOR model, IVRELATION= and XO=) | validated | 14 + 12 solver | xyce XyceNF Release 7.10.0 (2026-12-01) |
 | [XY-YTL-001](./specs/XY-YTL-001.yaml) | YTRANSLINE lumped transmission line lines (two nodes, a TRANSLINE model, LEN= and LUMPS=) | validated | 12 + 10 solver | xyce XyceNF Release 7.10.0 (2026-12-01) |
 
-80 entries: 74 validated, 6 observed, 0 disputed, 0 documented.
+81 entries: 75 validated, 6 observed, 0 disputed, 0 documented.
 
 ## Lookaround terminals
 

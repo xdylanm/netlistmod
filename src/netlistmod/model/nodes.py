@@ -150,7 +150,9 @@ class SourceSpec:
     writes by name: a PWL's ``r=``, ``td=``, scale factors, ``file=`` and repeat count (``for``), a
     wave file's ``wavefile=`` and ``chan=``, and EXTERNAL's ``m=``. A file's path is an
     :class:`Identifier` or a quoted :class:`Formula`, and is never read. ``forever`` marks ``PWL
-    REPEAT FOREVER``. ``span`` runs from the name to the end of the last part.
+    REPEAT FOREVER``. ``span`` runs from the name to the end of the last part. ``non_strict``
+    marks arguments written without the parentheses that strict mode wants, which only
+    ``strict=False`` reads; it is never set on xyce, for ``EXTERNAL`` or for ``PWL file=``.
 
     On xyce (decision 0030 items 4 and 5) an argument may also be an :class:`Identifier`: PAT's
     DATA bit string (``b0101``), in the seventh place; PAT's ``R=`` and PWL's ``TD=`` and ``R=``
@@ -164,6 +166,7 @@ class SourceSpec:
     params: tuple[ParamAssignment, ...]
     span: Span
     forever: bool = False
+    non_strict: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

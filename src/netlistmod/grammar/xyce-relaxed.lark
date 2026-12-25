@@ -1,0 +1,7 @@
+// The forms non-strict mode reads besides the xyce overlay (decision 0041). The text is appended
+// to xyce.lark, so it extends and overrides that grammar's own rules; it is not a grammar by
+// itself.
+
+// The netlist may end without `.END`.
+// spec: XY-NST-001
+%override start: first_line lead* (statement line*)? end_stmt?

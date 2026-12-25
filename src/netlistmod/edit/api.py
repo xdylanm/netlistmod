@@ -24,6 +24,7 @@ from netlistmod.edit.placement import Placement
 from netlistmod.edit.plan import Edit, EditPlan
 from netlistmod.edit.verify import apply_plan
 from netlistmod.errors import EditError
+from netlistmod.grammar.mode import ReadMode
 from netlistmod.model.nodes import ParseResult
 from netlistmod.model.values import ParamAssignment
 from netlistmod.source import DEFAULT_FALLBACKS, SourceText
@@ -143,7 +144,7 @@ class _Operations(Generic[_R]):
         *,
         scope: ScopePath = (),
         in_definition: bool = False,
-        allow_external: bool = False,
+        allow_external: bool | None = None,
     ) -> _R:
         """Replace the model name of an R, C, L, D, Q, M, J, Z, S, W, O, U, Y or P line, or add one
         to an R, C or L line that has none. On ngspice it goes right after the nodes, before the
@@ -156,9 +157,11 @@ class _Operations(Generic[_R]):
         ``PMOS`` or ``VDMOS``, J → ``NJF`` or ``PJF``, Z → ``NMF`` or ``PMF`` and on LTspice
         ``NIGBT`` or ``PIGBT``, S → ``SW``, W → ``CSW``, O → ``LTRA``, U → ``URC``, Y → ``TXL``,
         P → ``CPL``), otherwise ``EditError``. A model that is not visible is an ``EditError``
-        unless ``allow_external=True``, for one defined in an ``.include`` or ``.lib`` file or
-        added later; the result has ``UNRESOLVED_MODEL``, a warning, or ``info`` when a searched
-        scope has an unread source (decision 0040 item 7). On ngspice an L whose
+        unless it is allowed, for one defined in an ``.include`` or ``.lib`` file or added later:
+        ``allow_external=True`` allows it and ``False`` refuses it, and the default, ``None``,
+        allows it only in a netlist read with ``strict=False``. The result has
+        ``UNRESOLVED_MODEL``, a warning, or ``info`` when a searched scope has an unread source
+        (decision 0040 item 7). On ngspice an L whose
         value is written ``l=1u`` takes no model, nor does a C written with its charge (``q=``).
         ngspice uses a given value over the model's geometry; see :meth:`remove_value`. LTspice
         has no R, C or L model, so there an R, C or L line is an ``EditError``.
@@ -754,11 +757,12 @@ class Netlist(ReadOnlyNetlist, _Operations["Netlist"]):
         *,
         dialect: Dialect,
         rkm: bool,
+        strict: bool = True,
         baseline: TopologySignature | None = None,
         path: Path | None = None,
     ) -> None:
         """Wrap a source and its parse; use the class constructors instead."""
-        super().__init__(source, result, dialect=dialect, rkm=rkm)
+        super().__init__(source, result, dialect=dialect, rkm=rkm, strict=strict)
         self._baseline = self.signature() if baseline is None else baseline
         self._path = path
 
@@ -769,11 +773,12 @@ class Netlist(ReadOnlyNetlist, _Operations["Netlist"]):
         *,
         dialect: Dialect,
         rkm: bool = False,
+        strict: bool = True,
         fallback_encodings: Sequence[str] = DEFAULT_FALLBACKS,
     ) -> Self:
         """Read and parse a file; :meth:`save` without a path writes back to it."""
         netlist = super().load(
-            path, dialect=dialect, rkm=rkm, fallback_encodings=fallback_encodings
+            path, dialect=dialect, rkm=rkm, strict=strict, fallback_encodings=fallback_encodings
         )
         netlist._path = Path(path)
         return netlist
@@ -820,10 +825,30 @@ class Netlist(ReadOnlyNetlist, _Operations["Netlist"]):
             self.source,
             self.parse_result,
             plan,
-            dialect=self.dialect,
-            rkm=self.rkm,
+            mode=self._mode,
             baseline=self._baseline,
             build=self._derive,
+        )
+
+    def to_strict(self) -> Netlist:
+        """The netlist in strict form, a new netlist; itself if it was read in strict mode.
+
+        Each non-strict form (``NON_STRICT_SYNTAX``) is rewritten: parentheses go around a
+        source function's arguments (``SIN 0 1 1k`` becomes ``SIN(0 1 1k)``; the ``(`` takes the
+        place of plain blanks) and ``.end`` is added as the last line. Nothing else changes. The
+        result is parsed with the strict grammar and verified like any edit; the file path and
+        the baseline signature stay, so :meth:`save` writes to the loaded file. ``EditError``,
+        listing every such line, if a form has no strict form.
+        """
+        if self.strict:
+            return self
+        return apply_plan(
+            self.source,
+            self.parse_result,
+            operations.strict_plan(self),
+            mode=ReadMode(self.dialect, self.rkm),
+            baseline=self._baseline,
+            build=lambda source, result: self._derive(source, result, strict=True),
         )
 
     def verify(self) -> None:
@@ -835,8 +860,7 @@ class Netlist(ReadOnlyNetlist, _Operations["Netlist"]):
             self.source,
             self.parse_result,
             EditPlan(),
-            dialect=self.dialect,
-            rkm=self.rkm,
+            mode=self._mode,
             baseline=self._baseline,
             build=self._derive,
         )
@@ -854,12 +878,15 @@ class Netlist(ReadOnlyNetlist, _Operations["Netlist"]):
         self.verify()
         self.source.write(target)
 
-    def _derive(self, source: SourceText, result: ParseResult) -> Netlist:
+    def _derive(
+        self, source: SourceText, result: ParseResult, strict: bool | None = None
+    ) -> Netlist:
         return Netlist(
             source,
             result,
             dialect=self.dialect,
             rkm=self.rkm,
+            strict=self.strict if strict is None else strict,
             baseline=self._baseline,
             path=self._path,
         )

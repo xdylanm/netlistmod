@@ -1,0 +1,43 @@
+// The forms non-strict mode reads besides the LTspice overlay (decision 0041). The text is
+// appended to ltspice.lark, so it extends and overrides that grammar's own rules; it is not a
+// grammar by itself.
+
+// The netlist may end without `.end`.
+// spec: LT-NST-001
+%override start: first_line line* end_stmt?
+
+// A source function without its parentheses, up to the end of the line. bare_fn holds the first
+// argument, because after the name a blank starts either the list or the argument. The parameters
+// the line itself takes may follow the arguments; DC, AC and a scale factor may not.
+// spec: LT-NST-002
+%extend _v0: _bare_v
+%extend _vq: _bare_v
+%extend _ld: _bare_v
+%extend _ldq: _bare_v
+%extend _ldam: _bare_v
+%extend _lda: _bare_v
+%extend _lam: _bare_v
+%extend _la: _bare_v
+%extend _qd: _bare_v
+%extend _qdam: _bare_v
+%extend _qda: _bare_v
+%extend _qam: _bare_v
+%extend _qa: _bare_v
+%extend current_source: I_NAME node node _bare_i
+%extend _id: _bare_i
+%extend _idam: _bare_i
+%extend _ida: _bare_i
+%extend _iam: _bare_i
+%extend _ia: _bare_i
+_bare_v: bare_fn _bare_v_args
+_bare_v_args: bare_arg _bare_v_args | (v_param | trigger_param) _bare_v_params | _line_end
+_bare_v_params: (v_param | trigger_param) _bare_v_params | _line_end
+_bare_i: bare_fn _bare_i_args
+_bare_i_args: bare_arg _bare_i_args | (trigger_param | load_flag) _bare_i_params | _line_end
+_bare_i_params: (trigger_param | load_flag) _bare_i_params | _line_end
+bare_fn: SEP (PULSE_KW | EXP_KW | SFFM_KW | SIN_KW | SINE_KW | PWL_KW) bare_first
+       | (SEP | TRAILING_COMMENT) bare_fn
+bare_first: SEP (NUMBER | EMBEDDED | BRACE_FORMULA | QUOTE_FORMULA)
+          | (SEP | TRAILING_COMMENT) bare_first
+bare_arg: (SEP | CSEP) (NUMBER | EMBEDDED | BRACE_FORMULA | QUOTE_FORMULA)
+        | (SEP | TRAILING_COMMENT) bare_arg

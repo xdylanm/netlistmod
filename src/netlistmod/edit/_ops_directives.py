@@ -32,7 +32,7 @@ from netlistmod.model.nodes import (
     StepDirective,
     TopLevelItem,
 )
-from netlistmod.model.transform import parse
+from netlistmod.model.transform import parse_as
 from netlistmod.source import SourceText, Span
 
 
@@ -68,7 +68,7 @@ def classify_text(netlist: Netlist, lines: tuple[str, ...], what: str) -> TopLev
     newline = conventions.DEFAULT_TERMINATOR
     probe = SourceText(f"probe{newline}{newline.join(lines)}{newline}.end{newline}")
     try:
-        result = parse(probe, netlist.dialect, rkm=netlist.rkm)
+        result = parse_as(probe, netlist._mode)
     except (ParseError, UnsupportedConstruct) as error:
         raise EditError(
             f"{what}: {_show(lines)} does not parse as a netlist line: {error}"
@@ -276,7 +276,7 @@ def _line_insertion(
     point = insertion_point(placement, netlist)
     terminator = conventions.terminator_before(netlist.source, point)
     check = SlotCheck((kind,), f"one `{kind.__name__}` item")
-    return Edit(Span(point, point), _joined(lines, terminator), reason, (check,))
+    return Edit(Span(point, point), _joined(lines, terminator), reason, (check,), own_line=True)
 
 
 def _joined(lines: tuple[str, ...], terminator: str) -> str:

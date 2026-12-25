@@ -1,0 +1,22 @@
+id: LT-NST-001
+dialect: ltspice
+construct: netlist without .end (non-strict mode)
+manual_ref:
+- '[ltspice-ref] SPICE-SYNTAX-REFERENCE.md "Netlist Structure"'
+- '[ltspice-ref] SIMULATION-COMMANDS-REFERENCE.md ".END — End of Netlist"'
+status: validated
+validated_on:
+- solver: ltspice
+  version: 26.1.1
+  date: '2026-12-25'
+grammar:
+- start
+tests:
+- tests/grammar/test_non_strict_end.py::test_a_netlist_without_end_is_read
+- tests/grammar/test_non_strict_end.py::test_end_with_text_after_it_reads_as_in_strict_mode
+- tests/solver/test_ltspice_non_strict.py::test_a_netlist_without_end_runs_as_with_it
+- tests/solver/test_ltspice_non_strict.py::test_an_edited_netlist_without_end_runs
+- tests/solver/test_ltspice_non_strict.py::test_an_unterminated_last_tran_stops_until_to_strict_ends_it
+notes: 'Read in non-strict mode only (decision 0041): the netlist may end without `.end`, and its last
+  line may then lack its line end. Strict mode requires `.end` (LT-END-001). LTspice stops on a `.tran`
+  that is the unterminated last line; a line added after it, or `to_strict()`, ends it.'

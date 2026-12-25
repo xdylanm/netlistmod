@@ -17,7 +17,7 @@ from hypothesis import strategies as st
 
 from netlistmod import Dialect, EditError, EditPlan, Netlist, Placement
 from netlistmod.edit import operations
-from netlistmod.edit.plan import apply_edits
+from netlistmod.edit.plan import apply_edits, end_last_line
 from netlistmod.edit.verify import check_outside
 from tests.document.test_topology import _STYLES, _Circuit, _circuits, _render, _Style
 from tests.support.dialect_runs import is_xyce
@@ -248,3 +248,63 @@ def test_an_addition_and_its_removal_give_the_original(
     circuit: _Circuit, style: _Style, value: str
 ) -> None:
     check_an_addition_and_its_removal_give_the_original(current_dialect(), circuit, style, value)
+
+
+# Netlists read with strict=False (M23): no `.end`, and on ngspice and LTspice V lines whose
+# function has no parentheses.
+NonStrictCase = tuple[_Circuit, _Style, list[tuple[str, Operation]], bool, bool]
+
+
+@st.composite
+def _non_strict_cases(draw: st.DrawFn, dialect: Dialect | None = None) -> NonStrictCase:
+    dialect = current_dialect() if dialect is None else dialect
+    circuit, style, steps = draw(_cases(dialect))
+    # On xyce a function without parentheses is strict syntax.
+    bare = draw(st.booleans()) and not is_xyce(dialect)
+    if bare:
+        for element in (e for e in circuit.top if e.letter == "V"):
+            name = element.designator
+            steps.append(
+                (f"arg {name}", lambda n, d=name: n.set_stimulus_arg(d, 2, "2k")),
+            )
+    return circuit, style, steps, bare, draw(st.booleans())
+
+
+def check_an_edit_then_to_strict_gives_the_text_back(dialect: Dialect, case: NonStrictCase) -> None:
+    circuit, style, steps, bare, terminated = case
+    text = _render(circuit, style, dialect).removesuffix(".end\n")
+    if bare:
+        text = text.replace("DC 1", "DC 1 SIN 0 1 1k")
+    if not terminated:
+        text = text.removesuffix("\n")
+    netlist = Netlist.from_text(text, dialect=dialect, strict=False)
+    for _, operation in steps:
+        netlist = operation(netlist)
+        assert not netlist.strict
+    strict = netlist.to_strict()
+    assert strict.strict and strict.signature() == netlist.baseline
+    Netlist.from_text(strict.text, dialect=dialect)
+
+    # Putting back what each inserted text stands for gives the text back.
+    plan = end_last_line(netlist.source, operations.strict_plan(netlist))
+    pieces: list[str] = []
+    old = new = 0
+    for edit in plan.ordered():
+        kept = edit.span.start - old
+        pieces.append(strict.text[new : new + kept])
+        new += kept
+        assert strict.text[new : new + len(edit.text)] == edit.text
+        assert edit.text in ("(", ")", "\n", ".end\n")
+        replaced = netlist.text[edit.span.start : edit.span.end]
+        assert not replaced.strip(" \t")
+        pieces.append(replaced)
+        new += len(edit.text)
+        old = edit.span.end
+    pieces.append(strict.text[new:])
+    assert "".join(pieces) == netlist.text
+
+
+@settings(max_examples=120, deadline=None)
+@given(_non_strict_cases())
+def test_an_edit_then_to_strict_gives_the_text_back(case: NonStrictCase) -> None:
+    check_an_edit_then_to_strict_gives_the_text_back(current_dialect(), case)

@@ -549,7 +549,7 @@ def set_model(
     *,
     scope: ScopePath = (),
     in_definition: bool = False,
-    allow_external: bool = False,
+    allow_external: bool | None = None,
 ) -> list[Edit]:
     """Replace the model name of an R, C, L, D, Q, M, J, Z, S, W, O, U, Y, P, ngspice A or N line,
     or add one to an R, C or L line that has none: right after the nodes, but on an ngspice R
@@ -648,7 +648,7 @@ def set_model(
             )
     else:
         searched = ", ".join(found.describe() for found in chain)
-        if not allow_external:
+        if not (not netlist.strict if allow_external is None else allow_external):
             where = (
                 "it may be defined in an `.include` or `.lib` file or an opaque block, which is "
                 "not read; "

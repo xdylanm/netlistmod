@@ -33,6 +33,7 @@ from lark.exceptions import VisitError
 from netlistmod.dialects import _XYCE, Dialect
 from netlistmod.errors import ParseError, UnsupportedConstruct
 from netlistmod.grammar.loader import parse_tree, with_dialect_hint
+from netlistmod.grammar.mode import ReadMode
 from netlistmod.model._rules_behavioral import BehavioralRules
 from netlistmod.model._rules_digital import DigitalRules
 from netlistmod.model._rules_lines import LinesRules
@@ -91,8 +92,14 @@ class _NodeBuilder(
         raise TypeError(f"Unhandled grammar rule {data!r}")
 
 
-def parse(source: SourceText, dialect: Dialect, *, rkm: bool = False) -> ParseResult:
-    """Parse ``source`` with the strict grammar of ``dialect``.
+def parse(
+    source: SourceText, dialect: Dialect, *, rkm: bool = False, strict: bool = True
+) -> ParseResult:
+    """Parse ``source`` with the grammar of ``dialect``.
+
+    ``strict=False`` also reads the dialect's documented non-strict forms: a netlist without
+    ``.end``, and on ngspice and LTspice a source function without its parentheses
+    (``SourceSpec.non_strict``). Everything else reads as in strict mode, the default.
 
     The dialect is required: there is no default and no auto-detection. An empty source, a
     missing ``.end`` or any syntax the grammar does not accept raises ``ParseError``. A named
@@ -108,12 +115,19 @@ def parse(source: SourceText, dialect: Dialect, *, rkm: bool = False) -> ParseRe
     The whole source is parsed first, so a syntax error anywhere is reported before an RKM
     value, an unsupported form or ``params:`` that the transformer rejects.
     """
+    return parse_as(source, ReadMode(dialect, rkm, strict))
+
+
+def parse_as(source: SourceText, mode: ReadMode) -> ParseResult:
+    """Parse ``source`` as ``mode`` says: what :func:`parse` does, for a caller that holds the
+    mode of a netlist."""
+    dialect, rkm = mode.dialect, mode.rkm
     if not isinstance(source, SourceText):
         raise TypeError(f"parse takes a SourceText, not {type(source).__name__}")
     refusal = _RKM_REFUSAL[dialect]
     if rkm and refusal is not None:
         raise ValueError(f"rkm=True applies only to ngspice: {refusal}")
-    tree = parse_tree(source, dialect)
+    tree = parse_tree(source, dialect, strict=mode.strict)
     try:
         result = _NodeBuilder(source, dialect, rkm=rkm).transform(tree)
     except VisitError as error:

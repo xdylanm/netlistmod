@@ -85,6 +85,44 @@ def test_the_key_covers_lark_python_options_and_every_grammar_file(
     assert cache_key(GRAMMAR) == key
 
 
+def test_the_non_strict_parser_has_its_own_key_and_file(
+    folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    strict = cache_key("ngspice.lark")
+    relaxed = cache_key("ngspice.lark", "ngspice-relaxed.lark")
+    assert strict != relaxed
+
+    small = load_parser(GRAMMAR)
+    for saved in _saved(folder):
+        saved.unlink()
+    monkeypatch.setattr(_parser_cache, "_build", lambda grammar: small)
+    monkeypatch.setattr(_parser_cache, "_build_relaxed", lambda grammar, fragment: small)
+    load_parser("ngspice.lark")
+    load_parser("ngspice.lark", "ngspice-relaxed.lark")
+    load_parser("ngspice.lark")
+    python = _parser_cache._python()
+    assert [path.name for path in _saved(folder)] == [
+        f"ngspice-py{python}-{strict}.lark-parser",
+        f"ngspice-relaxed-py{python}-{relaxed}.lark-parser",
+    ]
+
+
+@pytest.mark.parametrize("dialect", list(Dialect), ids=lambda dialect: dialect.value)
+def test_a_strict_parser_builds_and_saves_nothing_non_strict(
+    folder: Path, monkeypatch: pytest.MonkeyPatch, dialect: Dialect
+) -> None:
+    small = load_parser(GRAMMAR)
+    monkeypatch.setattr(_parser_cache, "_build", lambda grammar: small)
+
+    def refuse(grammar: str, fragment: str) -> Lark:
+        raise AssertionError(f"{fragment} was built for a strict parse")
+
+    monkeypatch.setattr(_parser_cache, "_build_relaxed", refuse)
+    # Past the in-process cache, as the first strict parse of a process is.
+    assert build_parser.__wrapped__(dialect) is not None
+    assert not [path for path in _saved(folder) if "-relaxed-" in path.name]
+
+
 def test_an_edited_grammar_file_changes_every_key(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

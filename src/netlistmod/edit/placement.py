@@ -28,7 +28,8 @@ class Placement:
     - ``AFTER_LAST_PARAM``: after the last top-level ``.param`` line, or after the title when
       there is none. In a subcircuit definition: after the body's last ``.param``, or at the
       start of the body.
-    - ``BEFORE_END``: right before the ``.end`` line.
+    - ``BEFORE_END``: right before the ``.end`` line, or the end of the file when there is none
+      (non-strict mode).
     - ``before(line)`` / ``after(line)``: next to a line of the netlist being edited (a line
       from another netlist is an ``EditError``).
     """
@@ -102,8 +103,8 @@ def insertion_point(placement: Placement, netlist: Netlist, scope: ScopePath = (
         return params[-1].span.end if params else _title(lines).span.end
     if placement.kind == "before_end":
         end = lines.find(End)
-        assert end is not None  # the grammar requires .end
-        return end.span.start
+        # Non-strict mode reads a netlist without `.end`, which ends with its text.
+        return end.span.start if end is not None else len(netlist.text)
     anchor = _top_level_anchor(placement, netlist)
     if placement.kind == "before":
         if isinstance(anchor.item, Title):

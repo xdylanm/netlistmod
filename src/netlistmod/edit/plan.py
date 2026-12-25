@@ -10,8 +10,9 @@ from __future__ import annotations
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 
+from netlistmod.edit import conventions
 from netlistmod.errors import EditError
-from netlistmod.source import Span
+from netlistmod.source import SourceText, Span
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +40,8 @@ class Edit:
     ``slots`` lists the parts of ``text`` the write-time slot check verifies; a plan built by
     hand may leave it empty. ``leads`` puts an insertion before the others at its offset,
     whatever the submission order: an element's value comes before its parameters.
+    ``own_line`` says the text is whole lines: at one offset it goes after what is written into
+    the line that ends there.
     """
 
     span: Span
@@ -46,6 +49,7 @@ class Edit:
     reason: str = ""
     slots: tuple[SlotCheck, ...] = ()
     leads: bool = False
+    own_line: bool = False
 
 
 @dataclass(frozen=True, slots=True, init=False)
@@ -74,7 +78,8 @@ class EditPlan:
         """The edits in application order; ``EditError`` if two of them overlap.
 
         Edits are sorted by start offset; at one offset an insertion comes before a replacement,
-        and insertions keep their submission order, those that lead first. Two
+        what goes into a line before whole lines, and insertions otherwise keep their submission
+        order, those that lead first. Two
         edits overlap when they share a character or an insertion falls strictly inside a
         replacement (``Span.overlaps``), so two edits of the same non-empty span are an error,
         never last-wins.
@@ -84,6 +89,7 @@ class EditPlan:
             key=lambda entry: (
                 entry[1].span.start,
                 not entry[1].span.is_empty,
+                entry[1].own_line,
                 not entry[1].leads,
                 entry[0],
             ),
@@ -101,6 +107,18 @@ class EditPlan:
                 if replacement.span.overlaps(insertion.span):
                     raise EditError(_overlap(replacement, insertion))
         return edits
+
+
+def end_last_line(source: SourceText, plan: EditPlan) -> EditPlan:
+    """``plan`` with a terminator before the lines it adds at the end of a text whose last line
+    has none (non-strict mode: a strict netlist ends with ``.end``, and no line goes after it)."""
+    end = len(source.text)
+    others = [edit for edit in plan if not (edit.own_line and edit.span.start == end)]
+    if len(others) == len(plan) or apply_edits(source.text, others).endswith("\n"):
+        return plan
+    terminator = conventions.terminator_before(source, end)
+    ending = Edit(Span(end, end), terminator, "end the last line", leads=True, own_line=True)
+    return EditPlan((ending, *plan))
 
 
 def _overlap(first: Edit, second: Edit) -> str:

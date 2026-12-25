@@ -1,0 +1,21 @@
+id: XY-NST-001
+dialect: xyce
+construct: netlist without .end (non-strict mode)
+manual_ref:
+- '[xyce-ug] §4.1.1 p40 "Introduction"'
+- '[xyce-ug] §4.1.3.1 p42 "Title, Comments and End"'
+- '[xyce-ref] §2.1.6 p33 ".END (End of Circuit)"'
+status: validated
+validated_on:
+- solver: xyce
+  version: XyceNF Release 7.10.0
+  date: '2026-12-25'
+grammar:
+- start
+tests:
+- tests/grammar/test_non_strict_end.py::test_a_netlist_without_end_is_read
+- tests/grammar/test_non_strict_end.py::test_end_with_text_after_it_reads_as_in_strict_mode
+- tests/solver/test_xyce_non_strict.py::test_a_netlist_without_end_runs_as_with_it
+- tests/solver/test_xyce_non_strict.py::test_an_edited_netlist_without_end_runs
+notes: 'Read in non-strict mode only (decision 0041): the netlist may end without `.end`, and its last
+  line may then lack its line end. Strict mode requires `.end` (XY-END-001).'

@@ -1,0 +1,45 @@
+id: LT-NST-002
+dialect: ltspice
+construct: source function without parentheses (non-strict mode)
+manual_ref:
+- '[ltspice-ref] CIRCUIT-ELEMENTS-REFERENCE.md "V — Voltage Source"'
+status: validated
+validated_on:
+- solver: ltspice
+  version: 26.1.1
+  date: '2026-12-25'
+grammar:
+- _v0
+- _vq
+- _ld
+- _ldq
+- _ldam
+- _lda
+- _lam
+- _la
+- _qd
+- _qdam
+- _qda
+- _qam
+- _qa
+- current_source
+- _id
+- _idam
+- _ida
+- _iam
+- _ia
+- _bare_v
+- _bare_v_args
+- _bare_v_params
+- _bare_i
+- _bare_i_args
+- _bare_i_params
+- bare_fn
+- bare_first
+- bare_arg
+tests:
+- tests/grammar/test_non_strict_functions.py::test_a_function_without_parentheses_is_read
+- tests/solver/test_ltspice_non_strict.py::test_a_function_without_parentheses_runs_as_with_them
+notes: 'Read in non-strict mode only (decision 0041): the arguments are numbers and delimited expressions,
+  separated by blanks or single commas, up to the end of the line, with only the parameters the dialect
+  takes there after them. Strict mode requires the parentheses (LT-FUN-001).'

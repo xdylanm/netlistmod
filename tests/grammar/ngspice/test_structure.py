@@ -493,7 +493,9 @@ def test_r2_rejects_report_source_position_and_excerpt(
 def test_missing_end_reports_reason_at_source_end() -> None:
     with pytest.raises(ParseError, match="netlist must end.*missing") as captured:
         _parse("title\n")
-    assert captured.value.reason == "the netlist must end with `.end`, which is missing"
+    assert captured.value.reason == (
+        "the netlist must end with `.end`, which is missing; strict=False reads it without"
+    )
     assert (captured.value.line, captured.value.column) == (1, 7)
     assert captured.value.excerpt == "title\n     ^"
 

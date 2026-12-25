@@ -23,6 +23,7 @@ from netlistmod.document.topology import (
     TopologySignature,
     TopologyView,
 )
+from netlistmod.grammar.mode import ReadMode
 from netlistmod.model.nodes import (
     Component,
     ModelStatement,
@@ -30,7 +31,7 @@ from netlistmod.model.nodes import (
     StepDirective,
     SubcktDefinition,
 )
-from netlistmod.model.transform import parse
+from netlistmod.model.transform import parse_as
 from netlistmod.model.values import ParamAssignment
 from netlistmod.source import DEFAULT_FALLBACKS, SourceText, Span
 
@@ -40,10 +41,10 @@ class Netlist:
     ``from_source``.
 
     The dialect is always explicit (no default, no detection). ``rkm=True`` accepts RKM values
-    (decision 0004; ngspice only). Parsing errors raise ``ParseError`` or
-    ``UnsupportedConstruct``; every
-    other finding is a :class:`Diagnostic` in :attr:`diagnostics`. Name comparison follows the
-    dialect (``names.md``).
+    (decision 0004; ngspice only). ``strict=False`` also reads the dialect's documented
+    non-strict forms, each of which has a ``NON_STRICT_SYNTAX`` diagnostic. Parsing errors raise
+    ``ParseError`` or ``UnsupportedConstruct``; every other finding is a :class:`Diagnostic` in
+    :attr:`diagnostics`. Name comparison follows the dialect (``names.md``).
 
     Scopes are definition scopes (decision 0006 item 5): ``scope=()`` is the top level and
     ``scope=("amp",)`` the body of ``.subckt amp``, shared by every instance. Names compare
@@ -51,16 +52,21 @@ class Netlist:
     are not read: their elements, models and parameters are not seen (§7.8).
     """
 
-    __slots__ = ("_diagnostics", "_dialect", "_index", "_result", "_rkm", "_source", "_topology")
+    __slots__ = ("_diagnostics", "_index", "_mode", "_result", "_source", "_topology")
 
     def __init__(
-        self, source: SourceText, result: ParseResult, *, dialect: Dialect, rkm: bool
+        self,
+        source: SourceText,
+        result: ParseResult,
+        *,
+        dialect: Dialect,
+        rkm: bool,
+        strict: bool = True,
     ) -> None:
         """Wrap a source and its parse; use the class constructors instead."""
         self._source = source
         self._result = result
-        self._dialect = dialect
-        self._rkm = rkm
+        self._mode = ReadMode(dialect, rkm, strict)
         self._index = Index(result.items, source, result.dialect)
         self._topology = TopologyView(self._index)
         self._diagnostics = collect_diagnostics(
@@ -74,21 +80,27 @@ class Netlist:
         *,
         dialect: Dialect,
         rkm: bool = False,
+        strict: bool = True,
         fallback_encodings: Sequence[str] = DEFAULT_FALLBACKS,
     ) -> Self:
         """Read and parse a file (bytes, no newline translation; decision 0001)."""
         source = SourceText.read(path, fallback_encodings=fallback_encodings)
-        return cls.from_source(source, dialect=dialect, rkm=rkm)
+        return cls.from_source(source, dialect=dialect, rkm=rkm, strict=strict)
 
     @classmethod
-    def from_text(cls, text: str, *, dialect: Dialect, rkm: bool = False) -> Self:
+    def from_text(
+        cls, text: str, *, dialect: Dialect, rkm: bool = False, strict: bool = True
+    ) -> Self:
         """Parse decoded text; it is saved as UTF-8 without a BOM."""
-        return cls.from_source(SourceText(text), dialect=dialect, rkm=rkm)
+        return cls.from_source(SourceText(text), dialect=dialect, rkm=rkm, strict=strict)
 
     @classmethod
-    def from_source(cls, source: SourceText, *, dialect: Dialect, rkm: bool = False) -> Self:
+    def from_source(
+        cls, source: SourceText, *, dialect: Dialect, rkm: bool = False, strict: bool = True
+    ) -> Self:
         """Parse a :class:`SourceText`."""
-        return cls(source, parse(source, dialect, rkm=rkm), dialect=dialect, rkm=rkm)
+        result = parse_as(source, ReadMode(dialect, rkm, strict))
+        return cls(source, result, dialect=dialect, rkm=rkm, strict=strict)
 
     # Source.
 
@@ -105,12 +117,17 @@ class Netlist:
     @property
     def dialect(self) -> Dialect:
         """The dialect the netlist was parsed with."""
-        return self._dialect
+        return self._mode.dialect
 
     @property
     def rkm(self) -> bool:
         """Whether RKM values were accepted."""
-        return self._rkm
+        return self._mode.rkm
+
+    @property
+    def strict(self) -> bool:
+        """Whether the netlist was read, and is edited, in strict mode."""
+        return self._mode.strict
 
     @property
     def parse_result(self) -> ParseResult:
@@ -260,4 +277,4 @@ class Netlist:
 
     def __repr__(self) -> str:
         """Show the dialect and size."""
-        return f"Netlist({self._dialect.value}, {len(self.lines)} lines)"
+        return f"Netlist({self.dialect.value}, {len(self.lines)} lines)"

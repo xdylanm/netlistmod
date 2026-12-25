@@ -36,6 +36,7 @@ from netlistmod.document.models import (
     model_type_requirement,
 )
 from netlistmod.document.names import instance_name, is_automatic_global, is_ground, net_name
+from netlistmod.document.non_strict import non_strict_forms
 from netlistmod.model._numbers import reads_as_number
 from netlistmod.model.nodes import (
     AcDirective,
@@ -126,6 +127,7 @@ class DiagnosticCode(StrEnum):
     DIGIT_LEADING_MODEL = "DIGIT_LEADING_MODEL"
     MODEL_IGNORED = "MODEL_IGNORED"
     MISSING_INSTANCE_PARAM = "MISSING_INSTANCE_PARAM"
+    NON_STRICT_SYNTAX = "NON_STRICT_SYNTAX"
 
 
 @dataclass(frozen=True, slots=True)
@@ -267,6 +269,10 @@ def collect_diagnostics(
     ``indented`` holds the xyce indented lines inside continued statements (the parse result's
     ``indented_comments``), which are reported as an :class:`IndentedLine` is."""
     found: list[tuple[DiagnosticCode, Severity, str, Span]] = []
+    found.extend(
+        (DiagnosticCode.NON_STRICT_SYNTAX, "warning", form.message, form.span)
+        for form in non_strict_forms(index, source)
+    )
     binning = model_binning(index.root)
     supplied, missing = instance_params(index)
     found.extend(_missing_param_finding(index, entry) for entry in missing)

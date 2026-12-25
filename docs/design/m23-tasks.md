@@ -1,6 +1,6 @@
 # M23 task list — non-strict mode
 
-> **Status:** ACTIVE (planned 2026-12-25)
+> **Status:** ACTIVE (implemented 2026-12-25; in review)
 > **Follows:** [v1.3-plan.md](./v1.3-plan.md) section 5. **Decision:** [0041](../decisions/0041-non-strict-mode.md) (proposed).
 > **Governed by:** [architecture.md](../architecture.md) §2, §6, §7, §10, §11, §17, §18; decisions [0002](../decisions/0002-grammar-structure-policy.md), [0003](../decisions/0003-grammar-composition-and-opaque-regions.md), [0007](../decisions/0007-edit-lifecycle-and-edit-semantics.md), [0013](../decisions/0013-stimulus-specs.md), [0024](../decisions/0024-the-1-0-public-api.md), [0039](../decisions/0039-per-user-parser-cache.md).
 
@@ -190,9 +190,7 @@ def _build_relaxed(grammar: str, relaxed: str) -> Lark:
     loader = FromPackageLoader(PACKAGE, ("",))  # lark.load_grammar
     path, overlay = loader(None, grammar)
     _, fragment = loader(None, relaxed)
-    return Lark(
-        f"{overlay}\n{fragment}", source_path=path, import_paths=[loader], **PARSER_OPTIONS
-    )
+    return Lark(f"{overlay}\n{fragment}", source_path=path, import_paths=[loader], **PARSER_OPTIONS)
 ```
 
 `loader.py`:
@@ -248,6 +246,7 @@ class NonStrictForm:
     span: Span
     message: str
     spec: SourceSpec | None = None
+
 
 def non_strict_forms(index: Index, source: SourceText) -> Iterator[NonStrictForm]: ...
 ```
@@ -332,47 +331,47 @@ Allowed means that the result has `UNRESOLVED_MODEL`. A visible model of a wrong
 
 ## 5. Tasks
 
-[ ] **T1 — The mode value.** `grammar/mode.py`, `model/transform.py`, `document/document.py`, `edit/api.py`, `edit/verify.py`, `edit/_ops_directives.py`, `edit/_ops_statements.py`. Behaviour does not change yet, except the new `strict` property.
+[x] **T1 — The mode value.** `grammar/mode.py`, `model/transform.py`, `document/document.py`, `edit/api.py`, `edit/verify.py`, `edit/_ops_directives.py`, `edit/_ops_statements.py`. Behaviour does not change yet, except the new `strict` property.
   - `tests/architecture/test_contracts.py`, new: no module of `document/` or `edit/` imports or calls `parse` or `parse_tree`; every `parse_as` call there passes a name or attribute that is `mode` or `_mode`, or (in `document.py` `from_source`) a `ReadMode` with all three fields; and `edit/` builds a `ReadMode` only in `api.py`. Prove it with a deliberate violation, as the import-linter test does.
   - `tests/document/test_netlist.py`: `strict` is `True` by default on the three constructors.
 
-[ ] **T2 — The fragments and the loader** (4.2). The three `.lark` files, `_parser_cache.py`, `loader.py`.
+[x] **T2 — The fragments and the loader** (4.2). The three `.lark` files, `_parser_cache.py`, `loader.py`.
   - `tests/architecture/test_contracts.py`: `test_every_package_grammar_builds_in_strict_mode` builds each `*-relaxed.lark` with its overlay, and fails on a fragment that `RELAXED_GRAMMARS` does not list. The lookaround test and the block-state test also run for the non-strict parsers.
   - `tests/grammar/test_parser_cache.py`: the key and the file name differ between the modes; saving one keeps the other; a strict parse creates no `-relaxed-` file and does not call `_build_relaxed`.
   - `tests/architecture/test_packaged_grammar.py`: add the three files, and parse a netlist without `.end` with `strict=False` from the installed wheel.
   - Update the message in `tests/grammar/ngspice/test_structure.py::test_missing_end_reports_reason_at_source_end`. Test both new messages in `tests/grammar/test_parse_messages.py`, with the first argument on a `+` line, after DC and AC, and in braces.
 
-[ ] **T3 — The form without `.end`.** New `tests/grammar/test_non_strict_end.py`, the three dialects.
+[x] **T3 — The form without `.end`.** New `tests/grammar/test_non_strict_end.py`, the three dialects.
   - Accept: the last lines of 3.1, each with and without its line end. The items equal those of the text with `.end`, without the `End`; no span lies outside the text.
   - Refuse: an empty text, an unfinished line (`R1 a 0`), an open `.subckt` or `.control`, text after `.end`, `.end junk` where strict mode refuses it.
   - `tests/roundtrip/test_roundtrip.py`: for every corpus netlist that loads, cut `.end` and what follows, then also the last line end: byte-exact, same items and signature. A final empty line disappears with its line end; compare the items without it.
   - Of the corpus files strict mode refuses, `strict=False` reads exactly three, and a test pins that: `structure_rejects/missing_end.cir` (ngspice, xyce) and `structure_rejects/title_only.cir` (ngspice).
 
-[ ] **T4 — Functions without parentheses** (4.3). `model/_tree.py`, `_rules_sources.py`, `nodes.py`. New `tests/grammar/test_non_strict_functions.py`, on V and I of both dialects.
+[x] **T4 — Functions without parentheses** (4.3). `model/_tree.py`, `_rules_sources.py`, `nodes.py`. New `tests/grammar/test_non_strict_functions.py`, on V and I of both dialects.
   - Accept: every row of 3.2 marked "read"; `args`, `params`, `span`, `non_strict` and the comments equal those of the parenthesised form, apart from offsets.
   - Refuse, in both modes: every "refused" row, `SIN`, `SIN 0 (1)`, `SIN 0 1 1k)`, `SIN 0 1 PULSE 0 1`, `PULSE 0 1 r=0`, `PWL 0 0 1 1 m=2`, a parameter of the other dialect.
   - For xyce, `strict=False` gives the same `ParseResult` as strict mode on every corpus file. For the other two, the same on every file that strict mode reads.
 
-[ ] **T5 — Diagnostics** (4.4). `document/non_strict.py`, `diagnostics.py`. New `tests/document/test_non_strict.py`: exact messages, span, line and column, severity; two functions and no `.end` give three, in source order; one in a subcircuit body; CRLF; none in strict mode. `test_every_diagnostic_code_occurs_in_the_corpus`: exempt the code and name the new file.
+[x] **T5 — Diagnostics** (4.4). `document/non_strict.py`, `diagnostics.py`. New `tests/document/test_non_strict.py`: exact messages, span, line and column, severity; two functions and no `.end` give three, in source order; one in a subcircuit body; CRLF; none in strict mode. `test_every_diagnostic_code_occurs_in_the_corpus`: exempt the code and name the new file.
 
-[ ] **T6 — Edits** (4.6, 4.7, 4.8). `plan.py`, `verify.py`, `conventions.py`, `placement.py`, `_ops_directives.py`, `_ops_statements.py`, `_ops_elements.py`, `api.py`. New `tests/edits/test_non_strict_edits.py`.
+[x] **T6 — Edits** (4.6, 4.7, 4.8). `plan.py`, `verify.py`, `conventions.py`, `placement.py`, `_ops_directives.py`, `_ops_statements.py`, `_ops_elements.py`, `api.py`. New `tests/edits/test_non_strict_edits.py`.
   - Both tables, as golden before and after texts, with LF and CRLF, on the three dialects where they apply. The slot checks hold with the added line end: a wrong directive kind is still refused.
   - The `set_model` table, on `Netlist` and `Batch`.
   - Every method keeps the mode: loop over the public edit methods and check `result.strict`.
 
-[ ] **T7 — `to_strict()`** (4.5). `edit/_ops_strict.py`, `operations.py` (import and `__all__`), `api.py`. In `tests/edits/test_to_strict.py`:
+[x] **T7 — `to_strict()`** (4.5). `edit/_ops_strict.py`, `operations.py` (import and `__all__`), `api.py`. In `tests/edits/test_to_strict.py`:
   - The table, on each dialect; a strict netlist returns itself; the original does not change; a second call changes nothing; `path`, encoding and BOM stay; `save()` and `verify()`.
   - A model that is not defined stays, with its diagnostic.
   - Two forms without a strict form (patched) give one `EditError` with both lines, in source order.
   - Every corpus netlist cut as in T3: `to_strict()` loads in strict mode with the same signature.
   - Property tests in `test_edit_properties.py` and `test_xyce_edit_properties.py`: the generators also give netlists without `.end` and without parentheses. An edit then `to_strict()` has the baseline's signature, and putting back what each inserted character stands for gives the text back.
 
-[ ] **T8 — Solver tests.** Call LTspice once before using threads: its hidden desktop is not safe to create from two.
+[x] **T8 — Solver tests.** Call LTspice once before using threads: its hidden desktop is not safe to create from two.
   - New `tests/solver/test_ngspice_non_strict.py`, `test_ltspice_non_strict.py`, `test_xyce_non_strict.py`: each accepted row of section 3, as written and after `to_strict()`, with the same result; compare the transient plot, not the operating point. TRNOISE and TRRANDOM only have to run.
   - LTspice's `.tran` as an unterminated last line stops, and runs after `to_strict()`.
   - One edited netlist without `.end` for each solver, with a line added at the end.
 
-[ ] **T9 — Spec entries and documentation.**
+[x] **T9 — Spec entries and documentation.**
   - `docs/grammars/<dialect>/specs/`: `NG-NST-001`, `NG-NST-002`, `LT-NST-001`, `LT-NST-002`, `XY-NST-001`. `grammar` lists every rule under the marker, `start` included. `manual_ref` is that of the dialect's `*-END-001` or `*-FUN-001`. `status: validated`; `tests` names the accept tests of T3 or T4 and the solver tests; `notes`: read in non-strict mode only, decision 0041. Add the fragments to the three grammar lists of `tests/architecture/test_spec_coverage.py`, and regenerate the README tables with `python -m tests.support.spec_coverage <dialect>`.
   - New `docs/usage/non-strict.md`, executed (add it to `EXECUTED` in `tests/test_usage_docs.py`): when to use the mode; a table with the columns Form, Dialects, Spec entry, Strict mode, Non-strict write, `to_strict()` writes; the diagnostics; `to_strict()` and `save()`; the `set_model` rule; what stays refused.
   - `tests/test_docs.py`, new: the spec ids marked in the `*-relaxed.lark` files are exactly those in the table of `non-strict.md`, one row for each form, with no empty cell.
@@ -383,7 +382,7 @@ Allowed means that the result has `UNRESOLVED_MODEL`. A visible model of a wrong
   - `docs/design/elements.md` (`SourceSpec.non_strict`), `document-layer.md` (`strict`, the constructors, the code), `edit-layer.md` (`Edit.own_line`, the order, `to_strict`, `set_model`, `BEFORE_END`).
   - `CHANGELOG.md`, 1.3.0. Added: `strict=`, `Netlist.strict`, `to_strict()`, `NON_STRICT_SYNTAX`, `SourceSpec.non_strict`, `Edit.own_line` (the last three best-effort). Changed: `set_model`'s default, with "no change in strict mode"; the two messages. The section's first sentence names #59 and decision 0041.
 
-[ ] **T10 — Verification** (section 7), and this list's log.
+[x] **T10 — Verification** (section 7), and this list's log.
 
 ## 6. Exit criteria
 
@@ -415,3 +414,10 @@ The last command prints nothing. The first run after a `.lark` change builds the
 
 - **2026-12-25, planning.** Section 3 and the tables of section 4 are the output of the solvers and of the prototype.
 - **Later forms (not M23).** Solvers also run the refused rows of 3.2 that say "runs" for their dialect. Each could join the list in a minor release.
+- **2026-12-25, implementation.** What differs from the plan, or was found while doing it:
+  - **Open: `to_strict()` and a one-value PWL on LTspice.** LTspice 26.1.1 runs `PWL 0`, `PWL 1` and `PWL 1u`, but stops on `PWL(0)`, `PWL(1)` and `PWL(1u)` ("Expected PWL exp..."). The library does not count arguments, so for such a source `to_strict()` writes a netlist that LTspice stops on. Not handled in code.
+  - A last line of only blanks without a line end is not a `BlankLine` item: the blanks end the span of the item before it, so the items are not equal to those with `.end` (T3).
+  - A text of one line end (an empty title) is accepted in non-strict mode, as `\n.end\n` is in strict mode. Only the empty text is refused.
+  - `SIN 1`, one argument, stops ngspice (V and I) and LTspice (I) with and without parentheses; the solver tests assert both stop.
+  - `plan.end_last_line` is not conditional on the mode, since `to_strict()` applies its plan in a strict mode; it returns the plan itself whenever a strict netlist could be edited.
+  - `ruff format` had not been run on the code blocks of this document; it is now.

@@ -1,0 +1,28 @@
+// The forms non-strict mode reads besides the ngspice overlay (decision 0041). The text is
+// appended to ngspice.lark, so it extends and overrides that grammar's own rules; it is not a
+// grammar by itself.
+
+// The netlist may end without `.end`.
+// spec: NG-NST-001
+%override start: first_line line* end_stmt?
+
+// A source function without its parentheses, up to the end of the line. bare_fn holds the first
+// argument, because after the name a blank starts either the list or the argument.
+// spec: NG-NST-002
+%extend voltage_source: V_NAME node node _bare
+%extend current_source: I_NAME node node _bare
+_bare: _bare_fn | dc_spec _bare_d | ac_spec _bare_am
+_bare_d: _bare_fn | ac_spec _bare_am
+_bare_am: _bare_fn | value _bare_fn
+_bare_fn: bare_fn _bare_args | bare_pwl _bare_pairs
+_bare_args: bare_arg _bare_args | _line_end
+_bare_pairs: bare_arg _bare_pairs | fn_param _bare_params | _line_end
+_bare_params: fn_param _bare_params | _line_end
+bare_fn: (SEP | CSEP | BS_CONT) (PULSE_KW | EXP_KW | SFFM_KW | SIN_KW | SINE_KW | AM_KW | TRNOISE_KW | TRRANDOM_KW) bare_first
+       | (SEP | TRAILING_COMMENT | BS_CONT) bare_fn
+bare_pwl: (SEP | CSEP | BS_CONT) PWL_KW bare_first
+        | (SEP | TRAILING_COMMENT | BS_CONT) bare_pwl
+bare_first: (SEP | BS_CONT) (NUMBER | BRACE_FORMULA | QUOTE_FORMULA)
+          | (SEP | TRAILING_COMMENT | BS_CONT) bare_first
+bare_arg: (SEP | CSEP | BS_CONT) (NUMBER | BRACE_FORMULA | QUOTE_FORMULA)
+        | (SEP | TRAILING_COMMENT | BS_CONT) bare_arg

@@ -105,6 +105,8 @@ where LTspice is installed. The table and its totals line are the output of
 | [LT-MUT-001](./specs/LT-MUT-001.yaml) | mutual inductance (K) lines | validated | 2 + 4 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-NLS-001](./specs/LT-NLS-001.yaml) | expression forms of the dependent sources (value= on E, F, G and H) | validated | 6 + 1 solver | ltspice 26.1.1 (2026-11-06) |
 | [LT-NOD-001](./specs/LT-NOD-001.yaml) | node, element and subcircuit names | validated | 3 + 5 solver | ltspice 26.1.1 (2026-11-01) |
+| [LT-NST-001](./specs/LT-NST-001.yaml) | netlist without .end (non-strict mode) | validated | 2 + 3 solver | ltspice 26.1.1 (2026-12-25) |
+| [LT-NST-002](./specs/LT-NST-002.yaml) | source function without parentheses (non-strict mode) | validated | 1 + 1 solver | ltspice 26.1.1 (2026-12-25) |
 | [LT-NUM-001](./specs/LT-NUM-001.yaml) | numbers | validated | 1 + 1 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-NUM-002](./specs/LT-NUM-002.yaml) | letters following a number | validated | 2 + 3 solver | ltspice 26.1.1 (2026-11-01, 2026-11-11) |
 | [LT-NUM-003](./specs/LT-NUM-003.yaml) | embedded decimal | validated | 2 + 3 solver | ltspice 26.1.1 (2026-11-01) |
@@ -137,7 +139,7 @@ where LTspice is installed. The table and its totals line are the output of
 | [LT-VCV-001](./specs/LT-VCV-001.yaml) | voltage-dependent voltage source (E) lines | validated | 2 + 3 solver | ltspice 26.1.1 (2026-11-06) |
 | [LT-XTR-001](./specs/LT-XTR-001.yaml) | shared transistor line shape (Q, M, J, Z) | validated | 4 + 3 solver | ltspice 26.1.1 (2026-11-05, 2026-11-11) |
 
-73 entries: 73 validated, 0 observed, 0 disputed, 0 documented.
+75 entries: 75 validated, 0 observed, 0 disputed, 0 documented.
 
 ## Lookaround terminals
 
