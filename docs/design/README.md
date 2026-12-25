@@ -14,7 +14,7 @@ Active plans and design notes live in this folder. Completed work records move t
 - Archived files are history: do not edit them except to fix links. Changes to
   normative behavior go through a decision record in `../decisions/`.
 - **Living references** (`elements.md`, `statements.md`, `document-layer.md`, `edit-layer.md`) describe the library as it is, not a piece of work. They stay `ACTIVE` in this folder and are not archived. A change to the public API updates them in the same commit; `tests/architecture/test_design_notes.py` fails if a public name is missing. Their state at each milestone is in Git history. They were renamed in M9 from `m3-elements.md`, `m4-statements.md`, `m5-document.md` and `m6-edits.md`, the names the archived task lists still use in prose.
-- `archive/` is grouped by phase: phase 1's records are in `archive/phase-1/` and phase 2's in `archive/phase-2/`; the 1.0 work after phase 2 is in `archive/v1.0/`, and the xyce milestones in `archive/xyce/`.
+- `archive/` is grouped by phase: phase 1's records are in `archive/phase-1/` and phase 2's in `archive/phase-2/`; the 1.0 work after phase 2 is in `archive/v1.0/`, the xyce milestones in `archive/xyce/`, and the 1.3.0 milestones in `archive/v1.3/`.
 
 ## Index
 
@@ -26,10 +26,10 @@ Active plans and design notes live in this folder. Completed work records move t
 | [edit-layer.md](./edit-layer.md) | ACTIVE (living reference) |
 | [xyce-plan.md](./xyce-plan.md) | ACTIVE |
 | [v1.3-plan.md](./v1.3-plan.md) | ACTIVE |
-| [m22-tasks.md](./m22-tasks.md) | READY FOR REVIEW |
 | [m23-tasks.md](./m23-tasks.md) | ACTIVE |
 | [qspice-plan.md](./qspice-plan.md) | DRAFT |
 | [xm8-tasks.md](./xm8-tasks.md) | DRAFT |
+| [archive/v1.3/m22-tasks.md](./archive/v1.3/m22-tasks.md) | COMPLETE (2026-12-25) |
 | [archive/xyce/xm7-tasks.md](./archive/xyce/xm7-tasks.md) | COMPLETE (2026-12-07) |
 | [archive/xyce/xm6-tasks.md](./archive/xyce/xm6-tasks.md) | COMPLETE (2026-12-02) |
 | [archive/xyce/xm5-tasks.md](./archive/xyce/xm5-tasks.md) | COMPLETE (2026-11-29) |

@@ -46,7 +46,7 @@ Transient waveforms compared with the parenthesised form, on V and I. xyce alrea
 | a value, DC, AC, AC with a phase, before | same | same | read |
 | PWL with `r=0`, `r = 0`, `td=1u` after | same | — | read |
 | V: `Rser=`, `Cpar=` before or after; `Trigger=`, `tripdv=`, `tripdt=` after; I: `load` after | — | same | read |
-| `(` inserted after a blank, a comment or a `+` line | same | same | what `to_strict()` writes |
+| `(` in place of the blanks, or inserted after a comment or a `+` line | same | same | what `to_strict()` writes |
 | a comma after the name; a trailing comma; a bare name as an argument | runs | **stops** | refused |
 | DC or AC after; `portnum`, `z0`, `DISTOF1` after (ngspice); PWL scale factors, `REPEAT` (LTspice) | runs | runs | refused |
 | `I… Trigger=` | — | stops in both forms | read, as strict mode does |
@@ -266,22 +266,22 @@ The function is named as written, and the id is the dialect's. A strict netlist 
 `def to_strict(self) -> Netlist` on the public `Netlist` only, not on `Batch`. New `edit/_ops_strict.py` with `strict_plan(netlist) -> EditPlan`.
 
 - A strict netlist returns itself.
-- Function: insert `(` before the first argument and `)` after the last. No `.end`: insert `.end` and a line end at the end of the text, with a slot check that it is one `End`.
+- Function: `(` before the first argument, in place of the blanks there (see below the table), and `)` after the last. No `.end`: insert `.end` and a line end at the end of the text, with a slot check that it is one `End`.
 - The plan goes through `apply_plan` with `ReadMode(self.dialect, self.rkm)`, the same baseline and path. So `to_strict().save()` writes to the loaded file.
 - Each form gives edits or a reason. All reasons are collected into one `EditError`: `the netlist has no strict form: line 3: <reason>; line 7: <reason>`. No M23 form has a reason; the test replaces the function that gives them.
 
 | Before | `to_strict()` |
 |---|---|
-| `V1 a 0 DC 3 SIN 0 1 1k` | `V1 a 0 DC 3 SIN (0 1 1k)` |
-| `V1 a 0 3 AC 1 90 SIN 0,1 , 1k` | `V1 a 0 3 AC 1 90 SIN (0,1 , 1k)` |
-| `V1 a 0 PWL 0 0 1m 1 r=0 td=1u` (ngspice) | `V1 a 0 PWL (0 0 1m 1) r=0 td=1u` |
-| `V1 a 0 SIN 0 1k5 Rser=1` (LTspice) | `V1 a 0 SIN (0 1k5) Rser=1` |
+| `V1 a 0 DC 3 SIN 0 1 1k` | `V1 a 0 DC 3 SIN(0 1 1k)` |
+| `V1 a 0 3 AC 1 90 SIN 0,1 , 1k` | `V1 a 0 3 AC 1 90 SIN(0,1 , 1k)` |
+| `V1 a 0 PWL 0 0 1m 1 r=0 td=1u` (ngspice) | `V1 a 0 PWL(0 0 1m 1) r=0 td=1u` |
+| `V1 a 0 SIN 0 1k5 Rser=1` (LTspice) | `V1 a 0 SIN(0 1k5) Rser=1` |
 | `V1 a 0 SIN` / `+ 0 1 ; c` / `+ {x} ; d` | `V1 a 0 SIN` / `+ (0 1 ; c` / `+ {x}) ; d` |
 | `…R1 a 0 1k` (end of file) | `…R1 a 0 1k⏎.end⏎` |
 | `…R1 a 0 1k⏎+` (end of file) | `…R1 a 0 1k⏎+⏎.end⏎` |
 | `t` | `t⏎.end⏎` |
 
-The blank before `(` stays: only the parentheses are inserted.
+Issue #59 writes the result as `SIN(0 1 1k)`. So when only blanks on one line stand between the name and the first argument, the `(` replaces them. Across a comment, a `+` line or ngspice's `\\` it is inserted right before the argument and nothing is removed. The solver tests cover both.
 
 ### 4.6 Edits without `.end`
 
@@ -365,7 +365,7 @@ Allowed means that the result has `UNRESOLVED_MODEL`. A visible model of a wrong
   - A model that is not defined stays, with its diagnostic.
   - Two forms without a strict form (patched) give one `EditError` with both lines, in source order.
   - Every corpus netlist cut as in T3: `to_strict()` loads in strict mode with the same signature.
-  - Property tests in `test_edit_properties.py` and `test_xyce_edit_properties.py`: the generators also give netlists without `.end` and without parentheses. An edit then `to_strict()` has the baseline's signature, and removing the inserted characters gives the text back.
+  - Property tests in `test_edit_properties.py` and `test_xyce_edit_properties.py`: the generators also give netlists without `.end` and without parentheses. An edit then `to_strict()` has the baseline's signature, and putting back what each inserted character stands for gives the text back.
 
 [ ] **T8 — Solver tests.** Call LTspice once before using threads: its hidden desktop is not safe to create from two.
   - New `tests/solver/test_ngspice_non_strict.py`, `test_ltspice_non_strict.py`, `test_xyce_non_strict.py`: each accepted row of section 3, as written and after `to_strict()`, with the same result; compare the transient plot, not the operating point. TRNOISE and TRRANDOM only have to run.
