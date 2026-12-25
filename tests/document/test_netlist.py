@@ -64,6 +64,18 @@ def test_constructors_take_an_explicit_dialect(tmp_path: Path) -> None:
         _netlist("title\nR1 a b\n.end\n")
 
 
+def test_a_netlist_is_strict_by_default(tmp_path: Path) -> None:
+    path = tmp_path / "x.cir"
+    path.write_bytes(TEXT.encode("utf-8"))
+    netlists = (
+        Netlist.load(path, dialect=current_dialect()),
+        Netlist.from_text(TEXT, dialect=current_dialect()),
+        Netlist.from_source(SourceText(TEXT), dialect=current_dialect()),
+    )
+    assert [netlist.strict for netlist in netlists] == [True, True, True]
+    assert not Netlist.from_text(TEXT, dialect=current_dialect(), strict=False).strict
+
+
 def test_load_uses_the_fallback_encodings(tmp_path: Path) -> None:
     path = tmp_path / "micro.cir"
     path.write_bytes("t\nC1 a 0 1\xb5\n.end\n".encode("cp1252"))

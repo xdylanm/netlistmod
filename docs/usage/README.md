@@ -13,6 +13,7 @@ internal.
 | [Parsing statements and directives](./statements.md) | `.param`, `.model`, `.subckt` and the directives |
 | [Reading a netlist](./document.md) | Lines, references, nets and diagnostics |
 | [Editing a netlist](./editing.md) | Every edit, verification and `save()` |
+| [Non-strict mode](./non-strict.md) | `strict=False`: what it reads besides the grammar, and `to_strict()` |
 | [Errors and diagnostics](./errors.md) | Each exception and diagnostic code, and what to do |
 | [Exporting from LTspice](./ltspice-export.md) | From an `.asc` schematic to a netlist, and batch runs |
 
@@ -28,7 +29,8 @@ See [the architecture](../architecture.md) for the design and its constraints.
 netlistmod builds a dialect's parser the first time it is used, and saves it. The first use of each
 dialect after an install or upgrade is therefore slow: about 7 s for ngspice and 3 s each for LTspice
 and Xyce. Later processes load the saved parser in 0.1–0.3 s, until the grammar, Lark or the Python
-version changes.
+version changes. The first `strict=False` parse of a dialect builds a second parser, saved the same
+way.
 
 To pay that cost at install time instead of on first use, parse a small netlist in every dialect
 right after `pip install` (or in a Dockerfile, a CI setup step or an environment's post-install

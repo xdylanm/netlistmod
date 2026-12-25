@@ -27,6 +27,7 @@ EXECUTED = [
             "document.md",
             "editing.md",
             "errors.md",
+            "non-strict.md",
         )
     ),
 ]

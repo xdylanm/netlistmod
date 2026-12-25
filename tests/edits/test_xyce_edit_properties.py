@@ -17,8 +17,11 @@ from tests.document.test_topology import _STYLES, _Circuit, _circuits, _Style
 from tests.edits.test_edit_properties import (
     _VALUES,
     Case,
+    NonStrictCase,
     _cases,
+    _non_strict_cases,
     check_an_addition_and_its_removal_give_the_original,
+    check_an_edit_then_to_strict_gives_the_text_back,
     check_an_empty_plan_returns_identical_bytes,
     check_each_operation_is_idempotent,
     check_edits_preserve_the_signature,
@@ -65,3 +68,9 @@ def test_an_addition_and_its_removal_give_the_original_on_xyce(
     circuit: _Circuit, style: _Style, value: str
 ) -> None:
     check_an_addition_and_its_removal_give_the_original(_XYCE, circuit, style, value)
+
+
+@settings(max_examples=60, deadline=None)
+@given(_non_strict_cases(_XYCE))
+def test_an_edit_then_to_strict_gives_the_text_back_on_xyce(case: NonStrictCase) -> None:
+    check_an_edit_then_to_strict_gives_the_text_back(_XYCE, case)

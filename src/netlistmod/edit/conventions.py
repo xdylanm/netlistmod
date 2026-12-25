@@ -21,6 +21,7 @@ from netlistmod.source import SourceText
 PARAM_KEYWORD: Final = ".param"
 MODEL_KEYWORD: Final = ".model"
 INCLUDE_KEYWORD: Final = ".include"
+END_KEYWORD: Final = ".end"
 DC_KEYWORD: Final = "DC"
 AC_KEYWORD: Final = "AC"
 FIELD_SEPARATOR: Final = " "
@@ -31,11 +32,15 @@ def terminator_before(source: SourceText, offset: int) -> str:
     """The terminator of the physical line that ends at ``offset`` (of line 1 at offset 0).
 
     ``offset`` is a physical-line boundary. A line without a terminator (only the last line of
-    a file can be one) gives ``"\\n"``; placements never insert there.
+    a file can be one, and lines go after it only in non-strict mode) takes that of the line
+    before it, else ``"\\n"``.
     """
     line = 1 if offset == 0 else source.position(offset - 1)[0]
     span = source.line_span(line)
     content = source.text[span.start : span.end]
+    if not content.endswith("\n") and line > 1:
+        span = source.line_span(line - 1)
+        content = source.text[span.start : span.end]
     if content.endswith("\r\n"):
         return "\r\n"
     return DEFAULT_TERMINATOR

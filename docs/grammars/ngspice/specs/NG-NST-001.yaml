@@ -1,0 +1,20 @@
+id: NG-NST-001
+dialect: ngspice
+construct: netlist without .end (non-strict mode)
+manual_ref:
+- '[ngspice-manual] §2.1.1 "Input file structure"'
+- '[ngspice-manual] §2.4.2 ".END Line"'
+status: validated
+validated_on:
+- solver: ngspice
+  version: '47'
+  date: '2026-12-25'
+grammar:
+- start
+tests:
+- tests/grammar/test_non_strict_end.py::test_a_netlist_without_end_is_read
+- tests/grammar/test_non_strict_end.py::test_end_with_text_after_it_reads_as_in_strict_mode
+- tests/solver/test_ngspice_non_strict.py::test_a_netlist_without_end_runs_as_with_it
+- tests/solver/test_ngspice_non_strict.py::test_an_edited_netlist_without_end_runs
+notes: 'Read in non-strict mode only (decision 0041): the netlist may end without `.end`, and its last
+  line may then lack its line end. Strict mode requires `.end` (NG-END-001).'

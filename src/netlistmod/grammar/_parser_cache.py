@@ -12,6 +12,7 @@ from typing import Any, Final
 
 import lark
 from lark import Lark
+from lark.load_grammar import FromPackageLoader
 
 PACKAGE: Final = "netlistmod.grammar"
 CACHE_ENV: Final = "NETLISTMOD_CACHE_DIR"
@@ -40,10 +41,11 @@ def cache_dir() -> Path | None:
     return (Path(xdg) if xdg else Path.home() / ".cache") / "netlistmod"
 
 
-def cache_key(grammar: str) -> str:
+def cache_key(grammar: str, relaxed: str | None = None) -> str:
     """The digest a saved parser of ``grammar`` must match (decision 0039 item 2)."""
     digest = hashlib.sha256()
-    for part in (grammar, repr(sorted(PARSER_OPTIONS.items())), lark.__version__, _python()):
+    options = repr(sorted(PARSER_OPTIONS.items()))
+    for part in (grammar, relaxed or "", options, lark.__version__, _python()):
         digest.update(part.encode("utf-8"))
         digest.update(b"\0")
     resources = sorted(
@@ -58,25 +60,37 @@ def cache_key(grammar: str) -> str:
     return digest.hexdigest()
 
 
-def load_parser(grammar: str) -> Lark:
-    """Load the saved parser of a packaged grammar, or build it strictly and save it."""
+def load_parser(grammar: str, relaxed: str | None = None) -> Lark:
+    """Load the saved parser of a packaged grammar, or build it strictly and save it.
+
+    ``relaxed`` names the fragment appended to ``grammar`` for non-strict mode; that parser is
+    saved under the fragment's name."""
     folder = cache_dir()
     if folder is None:
-        return _build(grammar)
-    prefix = f"{Path(grammar).stem}-py{_python()}-"
-    path = folder / f"{prefix}{cache_key(grammar)}{_SUFFIX}"
+        return _build(grammar) if relaxed is None else _build_relaxed(grammar, relaxed)
+    prefix = f"{Path(relaxed or grammar).stem}-py{_python()}-"
+    path = folder / f"{prefix}{cache_key(grammar, relaxed)}{_SUFFIX}"
     try:
         with path.open("rb") as stream:
             return Lark.load(stream)
     except Exception:  # noqa: BLE001 - a missing or unreadable file only means a build (item 5)
         pass
-    parser = _build(grammar)
+    parser = _build(grammar) if relaxed is None else _build_relaxed(grammar, relaxed)
     _save(parser, folder, path, prefix)
     return parser
 
 
 def _build(grammar: str) -> Lark:
     return Lark.open_from_package(PACKAGE, grammar, **PARSER_OPTIONS)
+
+
+def _build_relaxed(grammar: str, relaxed: str) -> Lark:
+    """The parser of an overlay with a fragment appended: the fragment extends and overrides the
+    overlay's own rules, which only the same file may do."""
+    loader = FromPackageLoader(PACKAGE, ("",))  # lark.load_grammar
+    path, overlay = loader(None, grammar)
+    _, fragment = loader(None, relaxed)
+    return Lark(f"{overlay}\n{fragment}", source_path=path, import_paths=[loader], **PARSER_OPTIONS)
 
 
 def _python() -> str:

@@ -16,6 +16,7 @@ from netlistmod import Dialect, ParseError, SourceText, UnsupportedConstruct, pa
 _BOTH = [Dialect.NGSPICE, Dialect.LTSPICE]
 _INCOMPLETE = "this line ends too early"
 _PUNCTUATION = ("separator", "continuation", "comment")
+_MISSING_END = "the netlist must end with `.end`, which is missing; strict=False reads it without"
 
 
 def _reject(text: str, dialect: Dialect) -> ParseError:
@@ -80,7 +81,7 @@ def test_the_gain_keyword_has_a_readable_name() -> None:
 @pytest.mark.parametrize("dialect", _BOTH)
 def test_a_complete_line_with_no_end_is_still_a_missing_end(dialect: Dialect) -> None:
     error = _reject("t\nR1 a 0 1k\n", dialect)
-    assert "`.end`, which is missing" in error.reason
+    assert error.reason == _MISSING_END
     assert _INCOMPLETE not in str(error)
 
 
@@ -154,3 +155,46 @@ def test_a_planned_letter_before_end_stays_an_unsupported_construct(dialect: Dia
 def test_end_inside_a_subcircuit_keeps_its_own_message() -> None:
     error = _reject("t\n.subckt s a\n.end\n.ends\n.end\n", Dialect.NGSPICE)
     assert "`.end` is not allowed inside a subcircuit" in error.reason
+
+
+def _parentheses(name: str) -> str:
+    return (
+        f"the arguments of `{name}` go in parentheses; strict=False also reads them without, at "
+        "the end of the line"
+    )
+
+
+@pytest.mark.parametrize("dialect", _BOTH)
+@pytest.mark.parametrize(
+    ("line", "name", "row", "column"),
+    [
+        ("V1 a 0 SIN 0 1 1k", "SIN", 2, 12),
+        ("I1 a 0 pwl 0 0 1m 1", "pwl", 2, 12),
+        ("V1 a 0 SIN\n+ 0 1 1k", "SIN", 3, 3),
+        ("V1 a 0 SIN ; c\n+ 0 1 1k", "SIN", 3, 3),
+        ("V1 a 0 DC 3 PULSE 0 1 1u", "PULSE", 2, 19),
+        ("V1 a 0 DC 3 AC 1 90 EXP 0 1", "EXP", 2, 25),
+        ("V1 a 0 SIN {0} 1 1k", "SIN", 2, 12),
+        ("V1 a 0 SIN '0' 1 1k", "SIN", 2, 12),
+        ("V1 a 0 SIN -1 1 1k", "SIN", 2, 12),
+    ],
+)
+def test_a_function_without_parentheses_says_how_to_read_it(
+    dialect: Dialect, line: str, name: str, row: int, column: int
+) -> None:
+    error = _reject(f"t\n{line}\n.end\n", dialect)
+    assert error.reason == _parentheses(name)
+    assert error.expected == ("`(`",)
+    assert (error.line, error.column) == (row, column)
+
+
+@pytest.mark.parametrize("name", ["AM", "TRNOISE", "TRRANDOM", "SFFM", "SINE"])
+def test_the_ngspice_functions_say_how_to_read_them(name: str) -> None:
+    error = _reject(f"t\nV1 a 0 {name} 1 2 3\n.end\n", Dialect.NGSPICE)
+    assert error.reason == _parentheses(name)
+
+
+@pytest.mark.parametrize("dialect", _BOTH)
+def test_a_name_that_is_no_value_keeps_the_usual_message(dialect: Dialect) -> None:
+    error = _reject("t\nV1 a 0 SIN foo 1\n.end\n", dialect)
+    assert "go in parentheses" not in error.reason

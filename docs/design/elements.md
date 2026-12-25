@@ -140,6 +140,8 @@ runs a number as a D, S or W model; `discrepancies.md` of each dialect records b
 - `trailing_comments` lists the span of every end-of-line comment of the element in source
   order, including comments on earlier lines of a continued element.
 
+**Without parentheses** ([decision 0041](../decisions/0041-non-strict-mode.md)). In non-strict mode on ngspice and LTspice a function may be written as `SIN 0 1 1k`. `SourceSpec` then has `non_strict=True`; `name`, `args`, `params` and `span` are as for the parenthesised form, and `span` ends with the last argument or parameter. It is never true on xyce, for `EXTERNAL` or for LTspice's `PWL file=`.
+
 ## 5. LTspice
 
 The rules are in [decision 0009](../decisions/0009-ltspice-dialect.md) items 3, 6, 7 and 9, and the syntax facts in [docs/grammars/ltspice/](../grammars/ltspice/README.md). The shapes above serve both dialects. What differs:

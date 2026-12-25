@@ -17,6 +17,9 @@ GRAMMAR_RESOURCES = {
     "netlistmod/grammar/ltspice-devices.json",
     "netlistmod/grammar/xyce.lark",
     "netlistmod/grammar/xyce-devices.json",
+    "netlistmod/grammar/ngspice-relaxed.lark",
+    "netlistmod/grammar/ltspice-relaxed.lark",
+    "netlistmod/grammar/xyce-relaxed.lark",
     "netlistmod/grammar/formula.lark",
     "netlistmod/grammar/formula_ltspice.lark",
     "netlistmod/grammar/formula-reserved.json",
@@ -76,7 +79,10 @@ def test_wheel_contains_and_loads_grammar_resources(tmp_path: Path) -> None:
                 "parse(SourceText('title\\n.end\\n'), Dialect.NGSPICE).items); "
                 # The xyce dialect loads from an installed copy (xm0-tasks G1 point 3).
                 "assert any(type(item).__name__ == 'End' for item in "
-                "parse(SourceText('title\\n.END\\n'), Dialect.XYCE).items)"
+                "parse(SourceText('title\\n.END\\n'), Dialect.XYCE).items); "
+                # Each non-strict grammar builds from the installed files (M23).
+                "assert all(parse(SourceText('title'), dialect, strict=False).items "
+                "for dialect in Dialect)"
             ),
         ],
         cwd=tmp_path,

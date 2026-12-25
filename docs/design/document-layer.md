@@ -22,10 +22,10 @@ every `scope=` argument is keyword-only and accepts any case.
 
 | Member | Signature / type | Notes |
 |---|---|---|
-| `load` | `(path, *, dialect, rkm=False, fallback_encodings=DEFAULT_FALLBACKS) -> Netlist` | bytes, no newline translation |
-| `from_text` | `(text, *, dialect, rkm=False) -> Netlist` | UTF-8, no BOM; `rkm=True` with `Dialect.LTSPICE` is a `ValueError` |
-| `from_source` | `(source: SourceText, *, dialect, rkm=False) -> Netlist` | |
-| `source`, `text`, `dialect`, `rkm` | properties | the source exactly as read (P1); `SourceText(text, encoding, bom)` |
+| `load` | `(path, *, dialect, rkm=False, strict=True, fallback_encodings=DEFAULT_FALLBACKS) -> Netlist` | bytes, no newline translation |
+| `from_text` | `(text, *, dialect, rkm=False, strict=True) -> Netlist` | UTF-8, no BOM; `rkm=True` with `Dialect.LTSPICE` is a `ValueError` |
+| `from_source` | `(source: SourceText, *, dialect, rkm=False, strict=True) -> Netlist` | |
+| `source`, `text`, `dialect`, `rkm`, `strict` | properties | the source exactly as read (P1); `SourceText(text, encoding, bom)`; `strict=False` reads the forms of [decision 0041](../decisions/0041-non-strict-mode.md) |
 | `parse_result` | `ParseResult` | the parsed items ([elements.md](./elements.md), [statements.md](./statements.md)) |
 | `to_bytes()` | `-> bytes` | the original bytes (P3) |
 | `slice(span)` | `-> str` | source text of a span |
@@ -179,6 +179,8 @@ separators=(",", ":"))` encoded as UTF-8.
 | `NODE_COUNT_MISMATCH` | warning | the model name (too few nodes), the extra nodes (too many), or the node taken as the model | an xyce Q, M, J or Z line whose node count the LEVEL of its visible model does not take, or a node before the model that names a visible model whose level takes the count so far (section 9) |
 | `DIGIT_LEADING_MODEL` | warning | the model name | an ngspice R whose model starts with a digit and follows the value; ngspice ignores such a model anywhere else on the line (decision 0036 item 8) |
 | `MODEL_IGNORED` | warning | the model name | a model beside an ngspice C's charge `q=`: ngspice runs the charge and never looks the model up, so no `UNRESOLVED_MODEL` or `MODEL_TYPE_MISMATCH` is reported for it (decision 0038 item 1) |
+
+`NON_STRICT_SYNTAX` (warning, non-strict netlists only; [decision 0041](../decisions/0041-non-strict-mode.md)), last in the enum: one for each source function written without parentheses, on its `SourceSpec.span`, and one for a missing `.end`, empty, at the end of the text. `document/non_strict.py` finds both, for the diagnostics and for `to_strict()`, from typed nodes only.
 
 Order: by span start, then span end, then code order. `MODEL_TYPE_MISMATCH` (warning, at
 the model name) is specified with the edit layer ([edit-layer.md](./edit-layer.md) §6), because

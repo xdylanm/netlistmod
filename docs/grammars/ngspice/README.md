@@ -64,6 +64,8 @@ which run only where the solver is installed. The table and its totals line are 
 | [NG-MVL-001](./specs/NG-MVL-001.yaml) | a value after the model on R, C and L | observed | 5 + 8 solver | ngspice 47 (2026-12-13) |
 | [NG-NLS-001](./specs/NG-NLS-001.yaml) | expression forms of the dependent sources (E vol= and value, G cur= and value) | validated | 8 + 1 solver | ngspice 47 (2026-11-06) |
 | [NG-NOD-001](./specs/NG-NOD-001.yaml) | node, model, subcircuit and parameter names | validated | 6 + 6 solver | ngspice 47 (2026-10-31, 2026-11-14) |
+| [NG-NST-001](./specs/NG-NST-001.yaml) | netlist without .end (non-strict mode) | validated | 2 + 2 solver | ngspice 47 (2026-12-25) |
+| [NG-NST-002](./specs/NG-NST-002.yaml) | source function without parentheses (non-strict mode) | validated | 1 + 1 solver | ngspice 47 (2026-12-25) |
 | [NG-NUM-001](./specs/NG-NUM-001.yaml) | numbers: sign, mantissa, exponent and scale factor | validated | 4 + 3 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-11-11) |
 | [NG-NUM-002](./specs/NG-NUM-002.yaml) | letters following a number | validated | 1 + 1 solver | ngspice 47 (2026-10-30, 2026-10-31) |
 | [NG-NUM-003](./specs/NG-NUM-003.yaml) | RKM notation for R and C values (parser option rkm) | validated | 5 + 4 solver | ngspice 47 (2026-10-30, 2026-10-31) |
@@ -99,7 +101,7 @@ which run only where the solver is installed. The table and its totals line are 
 | [NG-XSP-001](./specs/NG-XSP-001.yaml) | FREQ on E and G, and AND, OR, NAND and NOR on E | validated | 8 + 2 solver | ngspice 47 (2026-11-08) |
 | [NG-XTR-001](./specs/NG-XTR-001.yaml) | shared transistor line shape (Q, M, J, Z) | validated | 6 + 3 solver | ngspice 47 (2026-11-05, 2026-11-11) |
 
-76 entries: 73 validated, 3 observed, 0 disputed, 0 documented.
+78 entries: 75 validated, 3 observed, 0 disputed, 0 documented.
 
 ## Lookaround terminals
 

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import re
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-from netlistmod import SourceText
+from netlistmod import Dialect, Netlist, ParseError, SourceText, UnsupportedConstruct
+from netlistmod.model.nodes import BlankLine, End
 
 ROOT = Path(__file__).parents[2]
 CORPUS = ROOT / "tests" / "corpus"
@@ -70,3 +73,67 @@ def test_every_corpus_file_round_trips_byte_exactly() -> None:
     for path in files:
         original = path.read_bytes()
         assert SourceText.from_bytes(original).to_bytes() == original, str(path)
+
+
+def _strict_netlists(dialect: Dialect) -> Iterator[tuple[Path, Netlist]]:
+    """Every netlist of the dialect's corpus that strict mode reads."""
+    for path in sorted((CORPUS / dialect.value).rglob("*")):
+        if path.suffix not in (".cir", ".net"):
+            continue
+        try:
+            netlist = Netlist.load(path, dialect=dialect, rkm=dialect is Dialect.NGSPICE)
+        except (ParseError, UnsupportedConstruct):
+            continue
+        yield path, netlist
+
+
+def _items(netlist: Netlist, length: int) -> list[str]:
+    """The items but `.end` and empty lines at the end, with spans cut at ``length``."""
+    items = [item for item in netlist.parse_result.items if not isinstance(item, End)]
+    while items and isinstance(items[-1], BlankLine) and items[-1].span.start >= length:
+        items.pop()
+    return [
+        re.sub(r"end=(\d+)", lambda match: f"end={min(int(match[1]), length)}", repr(item))
+        for item in items
+    ]
+
+
+@pytest.mark.parametrize("dialect", list(Dialect), ids=lambda dialect: dialect.value)
+def test_every_corpus_netlist_is_read_without_its_end(dialect: Dialect) -> None:
+    count = 0
+    for path, netlist in _strict_netlists(dialect):
+        (end,) = [item for item in netlist.parse_result.items if isinstance(item, End)]
+        cut = netlist.text[: end.span.start]
+        open_text = cut.removesuffix("\n").removesuffix("\r")
+        for text in (cut, open_text):
+            source = netlist.source.with_text(text)
+            found = Netlist.from_source(source, dialect=dialect, rkm=netlist.rkm, strict=False)
+            assert found.to_bytes() == source.to_bytes(), path
+            assert _items(found, len(text)) == _items(netlist, len(text)), path
+            assert found.signature() == netlist.signature(), path
+        count += 1
+    assert count > 20
+
+
+def test_non_strict_mode_reads_three_of_the_refused_corpus_files() -> None:
+    read: list[str] = []
+    for dialect in Dialect:
+        for path in sorted((CORPUS / dialect.value).rglob("*")):
+            if path.suffix not in (".cir", ".net"):
+                continue
+            options = {"dialect": dialect, "rkm": dialect is Dialect.NGSPICE}
+            try:
+                Netlist.load(path, **options)
+                continue
+            except (ParseError, UnsupportedConstruct):
+                pass
+            try:
+                Netlist.load(path, strict=False, **options)
+            except (ParseError, UnsupportedConstruct):
+                continue
+            read.append(f"{dialect.value}/{path.parent.name}/{path.name}")
+    assert sorted(read) == [
+        "ngspice/structure_rejects/missing_end.cir",
+        "ngspice/structure_rejects/title_only.cir",
+        "xyce/structure_rejects/missing_end.cir",
+    ]

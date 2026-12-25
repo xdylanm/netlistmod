@@ -2,10 +2,16 @@
 
 ## 1.3.0 — unreleased
 
+Non-strict mode ([#59](https://github.com/xdylanm/netlistmod/issues/59), [decision 0041](docs/decisions/0041-non-strict-mode.md)): the [guide](docs/usage/non-strict.md) lists what it reads. Strict mode reads and refuses what it did.
+
 Removing parameters and models, and adding a model ([#56](https://github.com/xdylanm/netlistmod/issues/56), [#57](https://github.com/xdylanm/netlistmod/issues/57), [#58](https://github.com/xdylanm/netlistmod/issues/58), [decision 0040](docs/decisions/0040-statement-and-instance-parameter-edits.md)). Every change to the public API is an addition, or turns an `EditError` into a success, under [decision 0024](docs/decisions/0024-the-1-0-public-api.md).
 
 Added:
 
+- **`strict=`** on `Netlist.load`, `from_text`, `from_source` and `parse`, and **`Netlist.strict`**. `strict=False` also reads a netlist without `.end` and, on ngspice and LTspice, source functions without parentheses (#59).
+- **`Netlist.to_strict()`**, which writes a non-strict netlist the strict way.
+- **`NON_STRICT_SYNTAX`**, a warning on each use of those forms in a non-strict netlist.
+- **`SourceSpec.non_strict`** and **`Edit.own_line`** (both best-effort, as is the code above).
 - **`remove_param_statement(name)`**, on `Netlist` and in a batch: removes a `.param` assignment (on xyce also a `.GLOBAL_PARAM` one), and the whole statement when nothing else is on it (#56).
 - **`add_model_statement(name, model_type, params=None)`** and **`remove_model_statement(name)`**: add a `.model` line, or remove one with its `+` lines (#57).
 - **`MISSING_INSTANCE_PARAM`**, a warning on LTspice and xyce on an `X` line that leaves out a parameter its subcircuit reads without a default (#65).
@@ -13,6 +19,8 @@ Added:
 
 Changed:
 
+- **`set_model`'s `allow_external`** defaults to `None`, which means "only in a non-strict netlist"; there is no change in strict mode.
+- **Two `ParseError` messages**, for a missing `.end` and for a source function without parentheses, name `strict=False`.
 - **`remove_param` removes an X line's parameter**, which it refused (#58).
 - **`set_model` to a model that is not defined** needs only `allow_external=True`; it no longer needs an `.include` or `.lib` in scope. The result has `UNRESOLVED_MODEL` (#57).
 

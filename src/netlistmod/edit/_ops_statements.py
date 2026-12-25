@@ -32,7 +32,7 @@ from netlistmod.model.nodes import (
     Mosfet,
     ParamStatement,
 )
-from netlistmod.model.transform import parse
+from netlistmod.model.transform import parse_as
 from netlistmod.model.values import (
     ParamAssignment,
     ValueList,
@@ -87,7 +87,7 @@ def set_param_statement(
         SlotCheck((ParamAssignment,), "a parameter assignment", start, end),
         SlotCheck(_VALUE.kinds, "a parameter value", end - len(value), end),
     )
-    return [Edit(Span(point, point), text, reason, slots)]
+    return [Edit(Span(point, point), text, reason, slots, own_line=True)]
 
 
 def set_model_param(
@@ -192,7 +192,7 @@ def _list_values(
     head = f"probe{newline}.model probe {model_type} {name}="
     probe = SourceText(f"{head}{value}{newline}.end{newline}")
     try:
-        items = parse(probe, netlist.dialect, rkm=netlist.rkm).items
+        items = parse_as(probe, netlist._mode).items
     except (ParseError, UnsupportedConstruct) as error:
         raise EditError(f"`{name}={value}` does not parse as a list of values: {error}") from error
     statement = next(item for item in items if isinstance(item, ModelStatement))
@@ -306,7 +306,7 @@ def add_model_statement(
         point = insertion_point(placement, netlist, found.path)
     terminator = conventions.terminator_before(netlist.source, point)
     slot = SlotCheck((ModelStatement,), "one `.model` line")
-    return [Edit(Span(point, point), text + terminator, f"{what} {name}", (slot,))]
+    return [Edit(Span(point, point), text + terminator, f"{what} {name}", (slot,), own_line=True)]
 
 
 def remove_model_statement(

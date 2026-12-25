@@ -11,6 +11,7 @@ from typing import Final
 
 from lark import Lark, Token, Tree
 from lark.exceptions import UnexpectedCharacters, UnexpectedToken
+from lark.parsers.lalr_interactive_parser import InteractiveParser
 
 from netlistmod.dialects import _XYCE, Dialect
 from netlistmod.errors import ParseError, UnsupportedConstruct
@@ -21,6 +22,12 @@ GRAMMARS: Final[dict[Dialect, tuple[str, ...]]] = {
     Dialect.NGSPICE: ("core.lark", "ngspice.lark"),
     Dialect.LTSPICE: ("core.lark", "ltspice.lark"),
     _XYCE: ("core.lark", "xyce.lark"),
+}
+# The fragment non-strict mode appends to each dialect's overlay (the last file above).
+RELAXED_GRAMMARS: Final[dict[Dialect, str]] = {
+    Dialect.NGSPICE: "ngspice-relaxed.lark",
+    Dialect.LTSPICE: "ltspice-relaxed.lark",
+    _XYCE: "xyce-relaxed.lark",
 }
 _PENDING_DIALECTS: Final[frozenset[Dialect]] = frozenset()
 _DEVICE_MATRICES: Final[dict[Dialect, str]] = {
@@ -529,7 +536,7 @@ _COMMA_REASONS: Final[dict[Dialect, str | None]] = {
         "on a comma in `PARAMS:` and in a `.MODEL` line)"
     ),
 }
-_MISSING_END = "the netlist must end with `.end`, which is missing"
+_MISSING_END = "the netlist must end with `.end`, which is missing; strict=False reads it without"
 _INCOMPLETE_LINE = "this line ends too early"
 _AFTER_END = "the netlist ends at `.end`: only blank lines may follow it"
 # May stand after any field, so they do not tell a reader what a line that ended early is missing.
@@ -596,30 +603,53 @@ _TOO_DEEP = (
 )
 
 
+# What a number or a delimited expression starts with.
+_VALUE_STARTS = frozenset("0123456789.+-{'\"")
+_FUNCTION_KEYWORDS: Final = ("PULSE_KW", "EXP_KW", "SFFM_KW", "SIN_KW", "SINE_KW", "PWL_KW")
+# The source functions each dialect reads without parentheses in non-strict mode, by the terminal
+# of the name. Xyce reads them so in strict mode.
+_BARE_FUNCTIONS: Final[dict[Dialect, frozenset[str]]] = {
+    Dialect.NGSPICE: frozenset({*_FUNCTION_KEYWORDS, "AM_KW", "TRNOISE_KW", "TRRANDOM_KW"}),
+    Dialect.LTSPICE: frozenset(_FUNCTION_KEYWORDS),
+    _XYCE: frozenset(),
+}
+
+
 @lru_cache(maxsize=None)
-def build_parser(dialect: Dialect) -> Lark:
-    """Build or retrieve the strict LALR parser for ``dialect`` (saved per user: decision 0039)."""
+def build_parser(dialect: Dialect, strict: bool = True) -> Lark:
+    """Build or retrieve the LALR parser for ``dialect`` (saved per user: decision 0039): the
+    strict grammar's, or with ``strict=False`` that grammar with the dialect's non-strict forms.
+    Both are built under Lark's ``strict=True``."""
     if not isinstance(dialect, Dialect):
         raise ValueError(f"Unknown dialect {dialect!r}")
     try:
         grammar_files = GRAMMARS[dialect]
     except KeyError as error:
         raise ValueError(f"No grammar registered for dialect {dialect.value}") from error
-    return load_parser(grammar_files[-1])
+    if strict:
+        return load_parser(grammar_files[-1])
+    return load_parser(grammar_files[-1], RELAXED_GRAMMARS[dialect])
 
 
-def parse_tree(source: SourceText, dialect: Dialect) -> Tree[Token]:
+def parse_tree(source: SourceText, dialect: Dialect, *, strict: bool = True) -> Tree[Token]:
     """Parse source into a positioned Lark tree using an explicit dialect.
+
+    With ``strict=False`` the dialect's non-strict forms are read too, and the last line may
+    lack its line end.
 
     Raises ``ParseError`` (or ``UnsupportedConstruct`` for a known but unsupported element
     letter: a ``planned`` letter of the matrix, of which no dialect has one, or on xyce an
     ``excluded`` type). Positions come only from ``SourceText``.
     """
-    parser = build_parser(dialect)
+    parser = build_parser(dialect) if strict else build_parser(dialect, strict=False)
     try:
         return parser.parse(source.text)
     except UnexpectedToken as error:
         at_end = error.token.type == _END_OF_INPUT
+        if at_end and not strict:
+            tree = _end_last_line(source, error)
+            if tree is not None:
+                return tree
         offset = len(source.text) if at_end else int(error.token.start_pos or 0)
         raise with_dialect_hint(
             source, dialect, _map_error(source, dialect, offset, error.expected, error)
@@ -630,6 +660,31 @@ def parse_tree(source: SourceText, dialect: Dialect) -> Tree[Token]:
             dialect,
             _map_error(source, dialect, int(error.pos_in_stream or 0), error.allowed or (), error),
         ) from error
+
+
+def _end_last_line(source: SourceText, error: UnexpectedToken) -> Tree[Token] | None:
+    """The tree of a text whose last line has no line end, or ``None`` if more than that is
+    missing. The parser says which line end it waits for; the token given is empty, at the end."""
+    text = source.text
+    if not text or text.endswith("\n"):
+        return None
+    parser: InteractiveParser | None = error.interactive_parser
+    if parser is None:
+        return None
+    waiting: set[str] = parser.accepts()  # type: ignore[no-untyped-call]
+    for name in ("LINE_END", "NL"):
+        if name in waiting:
+            end = len(text)
+            line, column = source.position(end)
+            token = Token(name, "", end, line, column, line, column, end)
+            # A deep copy of the values loses `Token.end_pos`.
+            attempt = parser.copy(deepcopy_values=False)  # type: ignore[no-untyped-call]
+            attempt.feed_token(token)
+            if _END_OF_INPUT not in attempt.accepts():
+                return None
+            tree: Tree[Token] = attempt.feed_eof(token)
+            return tree
+    return None
 
 
 def with_dialect_hint(
@@ -865,6 +920,10 @@ def _map_error(
         if dialect is Dialect.LTSPICE and _comma_after_params(source, offset, error):
             line, column = source.position(offset)
             return ParseError(line, column, source.excerpt(offset), (), _COMMA_AFTER_PARAMS)
+        bare = _bare_function(source, dialect, offset, error)
+        if bare is not None:
+            line, column = source.position(offset)
+            return ParseError(line, column, source.excerpt(offset), ("`(`",), bare)
         refusal = _named_refusal(source, dialect, offset, error)
         if refusal is not None:
             refused_at, reason = refusal
@@ -979,6 +1038,27 @@ def _comma_after_params(source: SourceText, offset: int, error: UnexpectedToken)
         # Before the comma is lexed, the parser has not yet reduced `params:` to its rule.
         return _is_tree(value, "params_marker") or _is_token(value, "PARAMS_KW")
     return False
+
+
+def _bare_function(
+    source: SourceText, dialect: Dialect, offset: int, error: UnexpectedToken
+) -> str | None:
+    """Why a function's arguments without parentheses are refused: the parser wanted ``(`` after
+    one of the names and found the start of a value. Only the strict parser gets there."""
+    functions = _BARE_FUNCTIONS[dialect]
+    start = source.text[offset : offset + 1]
+    if start not in _VALUE_STARTS or "LPAR" not in {str(t) for t in error.expected}:
+        return None
+    for value in reversed(_value_stack(error)):
+        if isinstance(value, Token) and value.type in ("SEP", "TRAILING_COMMENT", "BS_CONT"):
+            continue
+        if isinstance(value, Token) and value.type in functions:
+            return (
+                f"the arguments of `{value}` go in parentheses; strict=False also reads them "
+                "without, at the end of the line"
+            )
+        return None
+    return None
 
 
 def _element_values(error: UnexpectedToken) -> tuple[Token, list[object]] | None:

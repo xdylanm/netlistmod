@@ -187,7 +187,8 @@ R22 out 0 1k
 ```
 
 An inserted line takes the line ending of the line before it, so a CRLF file gets CRLF lines.
-`directives.add` writes before `.end` by default (`Placement.BEFORE_END`); another place is
+`directives.add` writes before `.end` by default (`Placement.BEFORE_END`), or at the end of a
+[non-strict](./non-strict.md) netlist that has no `.end`; another place is
 passed as the keyword `placement=`, as for `add_include` and `params.set`. A placement can also
 be `Placement.AFTER_TITLE`, `Placement.AFTER_LAST_PARAM` or relative to a line: `Placement.before(line)` / `Placement.after(line)`, where `line` comes from the netlist
 being edited.
@@ -330,7 +331,8 @@ netlistmod.errors.EditError: model `jn` has type `NJF`, but `Q1` takes a model o
 The new model must be defined where the element can see it. A model that is defined in an
 `.include` or `.lib` file, which the library does not read, or that is added later, is set with
 `set_model(..., allow_external=True)`, without a type check; the result has
-`UNRESOLVED_MODEL`.
+`UNRESOLVED_MODEL`. In a [non-strict](./non-strict.md) netlist such a model is accepted without
+`allow_external`, unless `allow_external=False` is passed.
 
 ```python
 >>> external = Netlist.from_text(

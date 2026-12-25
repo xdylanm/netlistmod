@@ -16,7 +16,10 @@ from lark import Lark
 from lark.exceptions import LexError
 
 from netlistmod.dialects import _XYCE, Dialect
+from netlistmod.grammar._parser_cache import _build_relaxed
 from netlistmod.grammar.loader import (
+    GRAMMARS,
+    RELAXED_GRAMMARS,
     build_parser,
     device_matrix,
     pending_dialects,
@@ -73,6 +76,55 @@ def _regex_imports(root: Path) -> list[str]:
             if isinstance(node, ast.ImportFrom) and node.module == "re":
                 violations.append(str(path))
     return violations
+
+
+def _dropped_read_modes(root: Path) -> list[str]:
+    """Where a module of ``document/`` or ``edit/`` under ``root`` could parse without the mode of
+    its netlist (M23): every parse there is a ``parse_as`` of a netlist's ``ReadMode``."""
+    violations: list[str] = []
+    for path in sorted((*root.glob("document/**/*.py"), *root.glob("edit/**/*.py"))):
+        where = path.relative_to(root).as_posix()
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        from_source = {
+            id(node)
+            for function in ast.walk(tree)
+            if isinstance(function, ast.FunctionDef) and function.name == "from_source"
+            for node in ast.walk(function)
+        }
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                violations.extend(
+                    f"{where}: imports {alias.name}"
+                    for alias in node.names
+                    if alias.name in {"parse", "parse_tree"}
+                )
+            if not isinstance(node, ast.Call):
+                continue
+            called = _last_name(node.func)
+            if called in {"parse", "parse_tree"}:
+                violations.append(f"{where}: calls {called}")
+            elif called == "ReadMode" and where.startswith("edit/") and where != "edit/api.py":
+                violations.append(f"{where}: builds a ReadMode")
+            elif called == "parse_as":
+                mode = node.args[1] if len(node.args) == 2 else None
+                carried = mode is not None and _last_name(mode) in {"mode", "_mode"}
+                # `from_source` is where a netlist gets its mode.
+                made = (
+                    where == "document/document.py"
+                    and id(node) in from_source
+                    and isinstance(mode, ast.Call)
+                    and _last_name(mode.func) == "ReadMode"
+                    and len(mode.args) + len(mode.keywords) == 3
+                )
+                if not (carried or made):
+                    violations.append(f"{where}:{node.lineno}: parse_as without the mode")
+    return violations
+
+
+def _last_name(node: ast.expr) -> str:
+    if isinstance(node, ast.Name):
+        return node.id
+    return node.attr if isinstance(node, ast.Attribute) else ""
 
 
 def _missing_transformer_methods(grammar_files: list[Path], transformer: type) -> set[str]:
@@ -216,6 +268,31 @@ def test_import_linter_layer_contract_passes() -> None:
     assert code == 0, output
 
 
+def test_every_reparse_carries_the_read_mode() -> None:
+    assert _dropped_read_modes(SOURCE) == []
+
+
+def test_the_read_mode_guard_detects_deliberate_violations(tmp_path: Path) -> None:
+    edit = tmp_path / "edit"
+    edit.mkdir()
+    (edit / "bad.py").write_text(
+        "from netlistmod.model.transform import parse\n"
+        "parse(text, netlist.dialect, rkm=netlist.rkm)\n"
+        "parse_as(text, ReadMode(netlist.dialect, False, True))\n"
+        "parse_as(text, other)\n"
+        "parse_as(text, netlist._mode)\n",
+        encoding="utf-8",
+    )
+
+    assert sorted(_dropped_read_modes(tmp_path)) == [
+        "edit/bad.py: builds a ReadMode",
+        "edit/bad.py: calls parse",
+        "edit/bad.py: imports parse",
+        "edit/bad.py:3: parse_as without the mode",
+        "edit/bad.py:4: parse_as without the mode",
+    ]
+
+
 def test_errors_module_is_below_all_other_package_layers() -> None:
     source = ast.parse((SOURCE / "errors.py").read_text(encoding="utf-8"))
     imports = [
@@ -253,8 +330,14 @@ def test_import_linter_rejects_deliberate_layer_violation(tmp_path: Path) -> Non
 
 
 def test_every_package_grammar_builds_in_strict_mode() -> None:
+    fragments = {name: GRAMMARS[dialect][-1] for dialect, name in RELAXED_GRAMMARS.items()}
     for grammar in SOURCE.rglob("*.lark"):
-        Lark.open(grammar, parser="lalr", strict=True)
+        if grammar.name.endswith("-relaxed.lark"):
+            # A fragment is appended to its overlay; one the loader does not list is never read.
+            _build_relaxed(fragments.pop(grammar.name), grammar.name)
+        else:
+            Lark.open(grammar, parser="lalr", strict=True)
+    assert not fragments
 
 
 def test_parser_registry_accounts_for_each_dialect() -> None:
@@ -331,9 +414,19 @@ def _collision_unchecked(regexp: str) -> bool:
     return False
 
 
-@pytest.mark.parametrize("dialect", sorted(registered_dialects(), key=lambda item: item.value))
-def test_terminals_outside_strict_collision_checking_are_known(dialect: Dialect) -> None:
-    terminals = build_parser(dialect).terminals
+# Every parser of the package: each dialect's strict one and its non-strict one.
+_PARSERS = [
+    pytest.param(dialect, strict, id=f"{dialect.value}-{'strict' if strict else 'non-strict'}")
+    for dialect in sorted(registered_dialects(), key=lambda item: item.value)
+    for strict in (True, False)
+]
+
+
+@pytest.mark.parametrize(("dialect", "strict"), _PARSERS)
+def test_terminals_outside_strict_collision_checking_are_known(
+    dialect: Dialect, strict: bool
+) -> None:
+    terminals = build_parser(dialect, strict).terminals
     unchecked = {item.name for item in terminals if _collision_unchecked(item.pattern.to_regexp())}
     assert unchecked == UNCHECKED_TERMINALS[dialect]
 
@@ -364,9 +457,11 @@ def _states_mixing_block_and_statement_starts(parser: Lark) -> list[tuple[int, l
 # M18 A2-19: a contextual-lexer state that offers a block line's terminals and a statement's first
 # terminal lets the statement's terminal win inside a block (DOT_NAME over BLOCK_DOT_NAME, as
 # BLOCK_TEXT is below WORD and COMMENT_LINE), so a valid block line is refused.
-@pytest.mark.parametrize("dialect", sorted(registered_dialects(), key=lambda item: item.value))
-def test_no_lexer_state_offers_a_block_line_and_a_statement_start(dialect: Dialect) -> None:
-    parser = build_parser(dialect)
+@pytest.mark.parametrize(("dialect", "strict"), _PARSERS)
+def test_no_lexer_state_offers_a_block_line_and_a_statement_start(
+    dialect: Dialect, strict: bool
+) -> None:
+    parser = build_parser(dialect, strict)
     assert "DOT_NAME" in _statement_starts(parser)
     assert _states_mixing_block_and_statement_starts(parser) == []
 

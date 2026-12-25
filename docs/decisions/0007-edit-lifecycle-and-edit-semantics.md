@@ -46,7 +46,7 @@
      `set_model` replaces an existing model name; adding a model to an element that has none is
      an `EditError`. At load, the new warning `MODEL_TYPE_MISMATCH` marks an element whose
      resolved model has a type not allowed for its letter (the table is data,
-     `document/model-types.json`).
+     `document/model-types.json`). (Amended by [decision 0041](0041-non-strict-mode.md) item 9: in non-strict mode an undefined model needs no `allow_external`.)
   4. **Text conventions for inserted text** (§21 deferred).
      - An inserted line ends with the terminator of the physical line just before the insertion
        point (of the first line when inserting at the start). Mixed endings stay locally

@@ -19,7 +19,7 @@ and then the library test that pins the library's side.
 
 | LTspice and the reference | Library behaviour | Evidence |
 |---|---|---|
-| `.end` may be omitted, and text after it is ignored (L10, L19). | `ParseError`: `.end` is required, with only blank lines after it. A deliberate exception (decision 0009 item 4), kept by decision 0012 item 3. | `test_end_may_be_omitted_and_text_after_it_is_ignored`; `test_end_is_required_with_only_blank_lines_after_it` |
+| `.end` may be omitted, and text after it is ignored (L10, L19). | `ParseError`: `.end` is required, with only blank lines after it. A deliberate exception (decision 0009 item 4), kept by decision 0012 item 3. Without `.end`, in strict mode only: read with `strict=False` (`LT-NST-001`). | `test_end_may_be_omitted_and_text_after_it_is_ignored`; `test_end_is_required_with_only_blank_lines_after_it` |
 | An expression may stand for a node (`I1 {CONNECT} 0 2m`) or a subcircuit name (`X1 a b {name}`). | `ParseError`: the node list would not be known text, against the topology guarantee (P4). | `test_an_expression_for_a_node_runs_but_the_library_rejects_it`; `test_malformed_subcircuit_calls`; `names_rejects/name_with_brace.cir` |
 | `.step ... list`, `.dc ... list` and `.ac list` take comma-separated values. | Values are separated by blanks; a comma is a `ParseError`. | `test_comma_lists_in_step_run_but_the_library_rejects_them`; `test_comma_lists_in_dc_and_ac_run_but_the_library_rejects_them`; `test_malformed_ac`; `test_malformed_step` |
 | Runs `.subckt s p n , params: r=1k`: a comma before `params:`. | `ParseError` at the comma: `params:` takes blanks, `+` lines and comments before it, not a comma, and the reference writes none there. A comma before a parameter without `params:` loads (`.subckt s p n, r=1k`; M18 decision 10). | `tests/solver/test_ltspice_m18_probes.py::test_comma_after_params_probes` (`subckt-comma-before-params`) |
@@ -49,7 +49,7 @@ of the `*_rejects` families.
 
 | LTspice 26.1.1 | Library behaviour | Evidence |
 |---|---|---|
-| `PULSE 0 1 1u`, with no parentheses, runs. | `ParseError`: the reference writes them (decision 0013). | `test_forms_that_run_and_the_library_refuses` |
+| `PULSE 0 1 1u`, with no parentheses, runs. | `ParseError`: the reference writes them (decision 0013). In strict mode only: read with `strict=False` (`LT-NST-002`). | `test_forms_that_run_and_the_library_refuses` |
 | `PWL(file=x.txt)` runs. | `ParseError`: the reference writes `PWL FILE=`. | `test_forms_that_run_and_the_library_refuses` |
 | `PULSE(…) m=2` runs. | `ParseError`: the reference gives V no `m`. | `test_forms_that_run_and_the_library_refuses` |
 | Two `REPEAT` blocks in a row run. | `ParseError`: the reference shows one. | `test_forms_that_the_reference_does_not_show_are_refused` |
@@ -125,6 +125,7 @@ Syntax the library cannot judge from the netlist's form, or chooses not to.
 | Stops at a loop of inductors and a voltage source (over-defined matrix), with exit code 1 and no `file(line):` line. | Accepted: topology is not checked. | `test_an_inductor_loop_stops_ltspice_without_an_error_line` |
 | An A line whose function lacks a parameter it needs (`COUNTER` without `cycles=`, `MODULATOR` without `mark=`), a `SAMPLEHOLD` with neither CLK nor S/H connected, and an unknown A parameter (`foo=5`, `Vrating=5`). | Loads: the library does not check which parameters a function takes, or its terminals (decision 0020 item 7). | `test_special_function_probes` (`counter-without-cycles`, `modulator-without-mark`, `samplehold-unclocked`, `unknown-parameter`, `varistor-vrating`) |
 | An `&` with no `@` in its scope, or with two and no match by suffix; an `@` in `zm` mode with a probe ("FRA Probe not supported … in impedance measurement mode"); a `refnode=` naming a missing net; a `.fra` run with an enabled `@` that lacks `fstart=` or `fend=`, with or without `flist=` ("Missing parameter"). | Loads, with `UNRESOLVED_ELEMENT` or `UNRESOLVED_NODE` for the references (decision 0020 items 7 and 8), `FRA_PROBE_IN_IMPEDANCE_MODE` on a probe whose analyzer is in `zm` mode, and `FRA_RANGE_MISSING` on an `@` without `fstart=` or `fend=` when the netlist has a `.fra` (warnings, M18 D2). An `@` with `enabled=` is not checked: the library does not read the value. | `test_analyzer_probes` (`probe-without-analyzer`, `probe-no-match`, `probe-other-scope`, `refnode-missing`); `tests/solver/test_ltspice_m18_probes.py::test_zm_probe_probes`, `test_fra_range_probes`; `special_functions/test_ltspice_fra_zm.cir` |
+| Stops on a `.tran` that is the last line of the file and has no line end ("Expected end of line here"), also with a blank, `; c` or `startup` after it. | With `strict=False` only: loads it, as any unterminated last line (`LT-NST-001`); a line added after it, or `to_strict()`, ends it. | `tests/solver/test_ltspice_non_strict.py::test_an_unterminated_last_tran_stops_until_to_strict_ends_it`; `tests/grammar/test_non_strict_end.py::test_a_netlist_without_end_is_read` |
 
 ## Settled while implementing
 

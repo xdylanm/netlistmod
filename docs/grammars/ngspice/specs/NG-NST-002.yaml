@@ -1,0 +1,29 @@
+id: NG-NST-002
+dialect: ngspice
+construct: source function without parentheses (non-strict mode)
+manual_ref: '[ngspice-manual] §4.1 "Independent Sources for Voltage or Current"'
+status: validated
+validated_on:
+- solver: ngspice
+  version: '47'
+  date: '2026-12-25'
+grammar:
+- voltage_source
+- current_source
+- _bare
+- _bare_d
+- _bare_am
+- _bare_fn
+- _bare_args
+- _bare_pairs
+- _bare_params
+- bare_fn
+- bare_pwl
+- bare_first
+- bare_arg
+tests:
+- tests/grammar/test_non_strict_functions.py::test_a_function_without_parentheses_is_read
+- tests/solver/test_ngspice_non_strict.py::test_a_function_without_parentheses_runs_as_with_them
+notes: 'Read in non-strict mode only (decision 0041): the arguments are numbers and delimited expressions,
+  separated by blanks or single commas, up to the end of the line, with only the parameters the dialect
+  takes there after them. Strict mode requires the parentheses (NG-FUN-001).'

@@ -106,6 +106,13 @@ class _DcKeyword:
 
 
 @dataclass(frozen=True, slots=True)
+class _BareArg:
+    """An argument of a source function written without its parentheses (non-strict mode)."""
+
+    value: NumericValue | Formula
+
+
+@dataclass(frozen=True, slots=True)
 class _AcMagnitude:
     value: Value
     start: int

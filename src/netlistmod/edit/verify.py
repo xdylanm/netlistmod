@@ -30,12 +30,12 @@ from collections.abc import Callable, Iterator
 from dataclasses import fields, is_dataclass
 from typing import TypeVar
 
-from netlistmod.dialects import Dialect
 from netlistmod.document import TopologySignature
 from netlistmod.document.document import Netlist
 from netlistmod.edit._ops_remove import _comma, _field_spans, _list_start
-from netlistmod.edit.plan import Edit, EditPlan, apply_edits
+from netlistmod.edit.plan import Edit, EditPlan, apply_edits, end_last_line
 from netlistmod.errors import EditError, ParseError, TopologyViolation, UnsupportedConstruct
+from netlistmod.grammar.mode import ReadMode
 from netlistmod.model.nodes import (
     OpaqueBlock,
     OpaqueStatement,
@@ -43,7 +43,7 @@ from netlistmod.model.nodes import (
     ParseResult,
     SubcktInstance,
 )
-from netlistmod.model.transform import parse
+from netlistmod.model.transform import parse_as
 from netlistmod.source import SourceText, Span
 
 _N = TypeVar("_N", bound=Netlist)
@@ -54,18 +54,18 @@ def apply_plan(
     original: ParseResult,
     plan: EditPlan,
     *,
-    dialect: Dialect,
-    rkm: bool,
+    mode: ReadMode,
     baseline: TopologySignature,
     build: Callable[[SourceText, ParseResult], _N],
 ) -> _N:
     """Apply ``plan`` to ``source`` (whose parse is ``original``), verify the result and return
     it built by ``build``."""
+    plan = end_last_line(source, plan)
     text = apply_edits(source.text, plan)
     check_opaque(source.text, original, plan)
     edited = source.with_text(text)
     try:
-        result = parse(edited, dialect, rkm=rkm)
+        result = parse_as(edited, mode)
     except (ParseError, UnsupportedConstruct) as error:
         reasons = "; ".join(sorted({edit.reason for edit in plan if edit.reason}))
         context = f" ({reasons})" if reasons else ""

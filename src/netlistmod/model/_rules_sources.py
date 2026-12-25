@@ -12,6 +12,7 @@ from netlistmod.model._rules_elements import ElementsRules
 from netlistmod.model._tree import (
     _FN_PARAM_OWNERS,
     _AcMagnitude,
+    _BareArg,
     _comment_spans,
     _common,
     _Dc,
@@ -117,6 +118,28 @@ class SourcesRules(ElementsRules):
         )
 
     pwl_stimulus = stimulus
+
+    def bare_fn(self, children: list[Any]) -> _Field:
+        # A function without its parentheses (non-strict mode), with its first argument; or a
+        # separator, comment or `+` line before the one that holds it.
+        inner: _Field = children[-1]
+        comments = (*_comment_spans(children), *inner.comments)
+        if isinstance(inner.node, SourceSpec):
+            return _Field(inner.node, comments)
+        name = _field_token(children)
+        assert isinstance(inner.node, _BareArg)
+        value = inner.node.value
+        span = Span(_span(name).start, value.span.end)
+        return _Field(
+            SourceSpec(str(name), _span(name), (value,), (), span, non_strict=True), comments
+        )
+
+    bare_pwl = bare_fn
+
+    def bare_arg(self, children: list[Any]) -> _Field:
+        return self._field(children, lambda token: _BareArg(self._value(token)))
+
+    bare_first = bare_arg
 
     table_stimulus = stimulus
 
@@ -248,6 +271,10 @@ class SourcesRules(ElementsRules):
                     last = distortion[-1]
                     span = Span(last.span.start, node.span.end)
                     distortion[-1] = replace(last, args=(*last.args, node), span=span)
+            elif isinstance(node, _BareArg):
+                assert stimulus is not None
+                span = Span(stimulus.span.start, node.value.span.end)
+                stimulus = replace(stimulus, args=(*stimulus.args, node.value), span=span)
             elif isinstance(node, SourceSpec):
                 stimulus, in_ac = node, False
             elif isinstance(node, _SpecParam):
@@ -277,7 +304,7 @@ class SourcesRules(ElementsRules):
             raise self._error_at(
                 param.name_span.start, f"`{param.name}=` applies only to `{owner.upper()}`"
             )
-        if not isinstance(previous, SourceSpec | _SpecParam):
+        if not isinstance(previous, SourceSpec | _SpecParam | _BareArg):
             raise self._error_at(
                 param.name_span.start,
                 f"`{param.name}=` must follow `{stimulus.name}` directly",

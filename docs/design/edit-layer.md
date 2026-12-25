@@ -80,7 +80,7 @@ is keyword-only too (`add_include`, `directives.add`, `params.set`).
 | | V, I | `dc.span` | — (replace only; never adds `DC`) | no DC value: use `set_dc` |
 | `set_formula(d, text)` | as `set_value` | as `set_value`, text `{text}` | as `set_value` | as `set_value` |
 | `set_param(d, name, value)` | R, C, L, D, Q, M, J, Z, B; `m=` on an ngspice F or G; `window=`, `nfft=` and `mtol=` on an LTspice E or G written with `Laplace=`; T, U, Y and P (decision 0019: a T keeps its spelling of `Z0=` or `Zo=`, and `IC=` is set as a whole list); ngspice N, LTspice A and `@` (decision 0020: an `@` list is set whole, and refused with a comment inside it; `refnode=` and `intnode=` take a net name) | `params[i].value.span`; `area` on J and Z edits or adds the positional `area.span` (right after the model) unless the line writes `area=`, and on an ngspice Q it is a parameter; a value keyword (`r`, `resistance`, `c`, `capacitance`, `l`, `inductance`) edits `value.span` when the value is written that way | after the last field: ` name=value`; on an LTspice B line with `laplace=`, after the last field before `laplace=`, except `window=`, `nfft=` and `mtol=`, which follow it (decision 0017 item 4) | X: use `set_instance_param`; V, I, K: no parameters; O: its values are in its LTRA model; on LTspice, `Laplace` on an E or G line, whose `Laplace=` is the form (use `set_expression`); ngspice A: its values are on its `.model`; `&`: no parameters; `@`'s `zm`: not editable; value keyword on a positional value: use `set_value`; `q` on an ngspice C: the charge form, not a parameter (use `set_expression` on a line written `q=`; ngspice 47 ignores a second `q=`, and runs a `q=` beside a value or a model as the charge; issue #45); repeated name; a result that breaks a line's rules (`TD=` beside `F=`, `m=` on Y) through verification |
-| `set_model(d, model, allow_external=False)` | R, C, L, D, Q, M, J, Z, S, W, O, U, Y, P; ngspice A and N (decision 0020: any type that is not built in) | `model.span` | R, C, L without a model: ` model` right after the nodes; a name that starts with a digit on an ngspice R with a plain number, after the number (decision 0036 items 5 and 8) | model type not allowed for the letter (table in `model/model-types.json`); an LTspice A line's function (not a model, not editable); model not visible, without `allow_external` (decision 0040 item 7); an ngspice L written `l=1u` (ngspice stops on a model there); an ngspice C written with a charge `q=` (ngspice 47 ignores a model there; issue #28) |
+| `set_model(d, model, allow_external=None)` | R, C, L, D, Q, M, J, Z, S, W, O, U, Y, P; ngspice A and N (decision 0020: any type that is not built in) | `model.span` | R, C, L without a model: ` model` right after the nodes; a name that starts with a digit on an ngspice R with a plain number, after the number (decision 0036 items 5 and 8) | model type not allowed for the letter (table in `model/model-types.json`); an LTspice A line's function (not a model, not editable); model not visible, without `allow_external=True` in a strict netlist, or with `allow_external=False` in either (decision 0040 item 7, decision 0041 item 9); an ngspice L written `l=1u` (ngspice stops on a model there); an ngspice C written with a charge `q=` (ngspice 47 ignores a model there; issue #28) |
 | `set_expression(d, text)` | B; the expression forms of E, F, G and H; ngspice TABLE and FREQ's expression and LTspice's `Laplace=` formula; C's charge, L's flux; an R, C or L formula value | `expression.span`, `charge.span`, `flux.span` or `value.span`, with its delimiters kept (`{…}`, `'…'` or none) | — | a gain (use `set_value`); a value that is not a formula (use `set_formula`); a line with no expression, including the four-node TABLE, `table=`, POLY and the gates, which name `set_table` or `set_poly_coefficients` (decisions 0016 item 7 and 0017) |
 | `set_table(d, points)` | an ngspice TABLE, FREQ or gate line; an LTspice `table=` | each value's span when the number of points is the same; otherwise `table.span`, rewritten in the layout already there (`"pairs"` or `"flat"`), reusing as written the text between the first two values, between the first two points and after the first `(`; with several lines, one new point on each continuation line with the first one's prefix | — | not a table form (POLY: `set_poly_coefficients`); a point of the wrong width (two values, three for FREQ); fewer points than the form takes (two for a gate or `table=`, one for ngspice TABLE and FREQ; exactly two for a gate); a value that is not a number on an ngspice TABLE; a count change over a comment among the points, or over lines that do not each hold one point (decision 0017 item 6). A FREQ table that ngspice stops on (first frequency of several characters right after the `(`) is refused through verification |
 | `set_poly_coefficients(d, values)` | a POLY line of E, F, G or H | each coefficient's span when the count is the same; otherwise the run from the first to the last, joined with the separator already between them | — | not a POLY line; fewer coefficients than the dialect takes (two on ngspice, one on LTspice); a comment among the coefficients, or a continuation line in the run, when the count changes (decision 0017 item 6) |
@@ -144,7 +144,7 @@ the solver's view; that is not verified (§7.8).
 |---|---|---|
 | `AFTER_TITLE` | after the title line | `EditError` |
 | `AFTER_LAST_PARAM` | after the last top-level `.param`, else after the title | after the body's last `.param`, else after the header |
-| `BEFORE_END` | before the `.end` line | `EditError` |
+| `BEFORE_END` | before the `.end` line; without one (non-strict mode), at the end of the text | `EditError` |
 | `before(line)` | before `line` (not the title) | before a line of that body |
 | `after(line)` | after `line` (not `.end`) | after a line of that body |
 
@@ -169,16 +169,24 @@ or `"after"` without a `Line` as anchor, and a constant's kind with an anchor ar
 
 ### Plans
 
-`Edit(span, text, reason="", slots=(), leads=False)`; `SlotCheck(kinds, description, start=0, end=None,
+`Edit(span, text, reason="", slots=(), leads=False, own_line=False)`; `SlotCheck(kinds, description, start=0, end=None,
 delimiter=None)` names the part `text[start:end]` that must re-parse as a node of one of `kinds`;
 with `delimiter` set, that node must have that delimiter (a `Formula.delimiter`: `{`, `'`, `"`
 or empty).
+`own_line` says that the text is whole lines, ending with a line end; every insertion of lines sets it.
 `EditPlan(edits)` keeps submission order; `ordered()` sorts by start, puts an insertion before
-a replacement at the same offset, keeps the order of insertions at one point (one with `leads`, such as an R, C or L value, comes first), and raises
+a replacement at the same offset, and at one point puts whole lines after text that joins the line
+before them, then one with `leads` (such as an R, C or L value) first, otherwise keeps their order. It raises
 `EditError` for overlapping edits (two replacements sharing a character, or an insertion
 strictly inside a replacement). `apply` is the only public way to apply a plan. Internally,
 `plan.apply_edits(text, plan) -> str` splices; it never mutates, and it neither parses nor
 verifies (it is not exported).
+
+### Non-strict netlists
+
+Every re-parse is in the netlist's mode (`ReadMode`: dialect, `rkm`, `strict`), and an edit keeps the mode ([decision 0041](../decisions/0041-non-strict-mode.md)). A netlist without `.end` may also end without a line end. `plan.end_last_line`, the first step of `apply_plan`, then ends that line when lines are added after it, with the line end of the line before it, else `\n`. Editing a value adds none, and no edit adds `.end`. A function written without parentheses is edited on its spans like any other, and keeps its form; `set_stimulus` writes the text given.
+
+`to_strict()` (on `Netlist` only) returns a strict netlist, itself if it is one. `_ops_strict.strict_plan` puts `(` before the first argument of each such function, in place of the blanks there, or right before the argument when a comment or a `+` line lies between, and `)` after the last; it adds `.end` and a line end. The plan goes through `apply_plan` in strict mode with the same baseline and path. A form with no strict form gives a reason, and the reasons are raised together as one `EditError`; none of today's forms does.
 
 ## 3. Verification
 
@@ -191,7 +199,7 @@ verifies (it is not exported).
    check a plan passed to `apply` could edit inside a block (found while writing T10; narrowed
    to partial edits in review round 1). It runs before the re-parse, so a cut block is reported
    as such even when the remains do not parse;
-2. the re-parse with the same dialect and `rkm`; a `ParseError` or `UnsupportedConstruct` is
+2. the re-parse with the same dialect, `rkm` and `strict` (`to_strict()` passes a strict mode); a `ParseError` or `UnsupportedConstruct` is
    wrapped in an `EditError` (its message names the operations and includes the parse error,
    which for RKM text names `rkm=True`);
 3. the signature against the baseline: `TopologyViolation` naming the first differing entry,

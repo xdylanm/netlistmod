@@ -41,6 +41,22 @@ The text does not match the dialect's grammar. The library does not guess: it st
 
 ```
 
+Two of the refusals are forms that [`strict=False`](./non-strict.md) reads, and their messages say so: a netlist without `.end`, and a source function without parentheses.
+
+```python
+>>> try:
+...     parse(SourceText("title\nR1 a 0 1k\n"), Dialect.NGSPICE)
+... except ParseError as error:
+...     print(error.reason)
+the netlist must end with `.end`, which is missing; strict=False reads it without
+>>> try:
+...     parse(SourceText("title\nV1 a 0 SIN 0 1 1k\n.end\n"), Dialect.NGSPICE)
+... except ParseError as error:
+...     print(error.column, error.reason)
+12 the arguments of `SIN` go in parentheses; strict=False also reads them without, at the end of the line
+
+```
+
 `reason` adds a sentence where the library can say more. A line that ends before its fields do says so, and `expected` then leaves out separators and comments, which would not help. Text after `.end` is told that the netlist ends there. Some forms that a solver runs and the library refuses on purpose name the form to write instead, such as a positional area on an ngspice Q ([decision 0014](../decisions/0014-transistors.md) item 5) or `gain=` on a dependent source ([decision 0015](../decisions/0015-controlled-sources.md) item 6).
 
 ```python
@@ -681,3 +697,16 @@ ngspice only. A C written with its charge `q=` that also names a model, before o
 ```
 
 **What to do:** remove the model with `remove_model`. A value beside `q=` is a `ParseError`.
+
+### `NON_STRICT_SYNTAX`
+
+Only for a netlist read with `strict=False`: a form that strict mode refuses. A warning for each source function written without parentheses, on the function, and one for a missing `.end`, empty, at the end of the text. A strict netlist never has it ([non-strict mode](./non-strict.md)).
+
+```python
+>>> report("t\nV1 a 0 SIN 0 1 1k\nR1 a 0 1k", strict=False)
+2 8 NON_STRICT_SYNTAX warning
+3 10 NON_STRICT_SYNTAX warning
+
+```
+
+**What to do:** nothing, if the netlist is meant to stay as written. `to_strict()` writes it the strict way.

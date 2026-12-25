@@ -52,6 +52,7 @@ from netlistmod.edit._ops_statements import (
     set_model_param,
     set_param_statement,
 )
+from netlistmod.edit._ops_strict import strict_plan
 
 __all__ = [
     "DirectiveText",
@@ -88,4 +89,5 @@ __all__ = [
     "set_value",
     "stimulus_target",
     "upsert_target",
+    "strict_plan",
 ]
