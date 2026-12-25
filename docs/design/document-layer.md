@@ -187,7 +187,8 @@ its element-to-model-type table serves the same-type rule of `set_model`.
 **Parameters without a default** (`instance_params.py`, decision 0040 item 1). On LTspice and
 xyce an unresolved parameter read in a definition is *supplied* when the definition has an
 instance and every instance passes the name, or when the same holds for a definition that
-encloses it; on xyce a read inside a default `q=…` is also satisfied by passing `q`. A supplied
+encloses it; on xyce a read inside a default `q=…` is also satisfied by passing `q`, and an `m=`
+on an X line, the multiplier, defines nothing. A supplied
 read gets no `UNRESOLVED_PARAM` (its `Reference.target` stays `None`). Otherwise the read keeps
 it, and each instance that does not pass the name gets `MISSING_INSTANCE_PARAM`. Accessors
 (`R1:R`), sweep targets and function calls are not parameter reads. The index keeps the

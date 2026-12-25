@@ -16,7 +16,7 @@ import pytest
 
 from netlistmod import DiagnosticCode, Netlist, ParseError
 from netlistmod.dialects import _XYCE
-from tests.document.test_instance_params import ROW_15, ROWS, circuit, found
+from tests.document.test_instance_params import M_ROWS, ROW_15, ROWS, circuit, found
 from tests.support.solvers import Solver
 from tests.support.xyce import op, run
 
@@ -166,3 +166,18 @@ def test_a_passed_default_is_left_unread_by_xyce(solver: Solver, tmp_path: Path)
     assert DiagnosticCode.MISSING_INSTANCE_PARAM not in [
         entry.code for entry in _library(ROW_15).diagnostics
     ]
+
+
+@pytest.mark.parametrize("row", list(M_ROWS))
+def test_an_m_on_an_x_line_defines_nothing_on_xyce(
+    solver: Solver, tmp_path: Path, row: str
+) -> None:
+    # `m=` is the instance's multiplier, so a body that reads `m` finds nothing.
+    assert not run(solver, tmp_path, _parameter_circuit(M_ROWS[row])).ok
+    assert DiagnosticCode.UNRESOLVED_PARAM in [e.code for e in _library(M_ROWS[row]).diagnostics]
+
+
+def test_a_default_that_reads_m_is_left_unread_by_xyce(solver: Solver, tmp_path: Path) -> None:
+    body = "X1 b 0 s k=2\n.subckt s x y k={m}\nR1 x y {k*1k}\n.ends\n"
+    assert op(solver, tmp_path, _parameter_circuit(body))["b"] == pytest.approx(2 / 3, rel=1e-6)
+    assert _library(body).diagnostics == ()

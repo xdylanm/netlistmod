@@ -909,6 +909,14 @@ def test_allowed_edits_keep_everything_else(line: str, value: str, operation: st
         (".param a=1 f(x)={x}", ".param f(x)={x}"),
         (".global_param a=1", ""),
         (".param b=2 ; k\n+ a=1 ; note", ".param b=2 ; k ; note"),
+        (".param a=1,\n+ r=3", ".param\n+ r=3"),
+        (".param\n+ a=1,\n+ r=3", ".param\n+ r=3"),
+        (".param a=1\n+ , r=3", ".param\n+ r=3"),
+        (".param a=1, ;c, d\n+ r=3", ".param ;c, d\n+ r=3"),
+        (".param a=1,\n* z, y\n+ r=3", ".param\n* z, y\n+ r=3"),
+        (".param a=1 ;c, d\n+ r=3", ".param ;c, d\n+ r=3"),
+        (".param b=2,\n+ a=1", ".param b=2"),
+        (".param b=2,\n* z\n+ a=1", ".param b=2\n* z"),
     ],
 )
 def test_remove_param_statement(before: str, after: str) -> None:

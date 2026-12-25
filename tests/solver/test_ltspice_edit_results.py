@@ -384,3 +384,17 @@ def test_removing_a_model_in_use_stops_ltspice(solver: Solver, tmp_path: Path) -
     edited = netlist.remove_model_statement("dm")
     assert [entry.code for entry in edited.diagnostics] == [DiagnosticCode.UNRESOLVED_MODEL]
     assert not run(solver, tmp_path, edited).ok
+
+
+@pytest.mark.parametrize("params", ["p=1k,\n+ q=2k", "p=1k\n+ , q=2k", "q=2k,\n+ p=1k"])
+def test_remove_param_beside_a_comma_and_a_line_break(
+    solver: Solver, tmp_path: Path, params: str
+) -> None:
+    # A comma left behind stops LTspice. `p` falls back to its default.
+    netlist = _netlist(
+        f"divider\nV1 in 0 3\nR0 in out 1k\nX1 out 0 s {params}\n"
+        ".subckt s x y p=2k q=1k\nR1 x y {p+q}\n.ends\n.op\n.end\n"
+    )
+    assert _out(solver, tmp_path / "before", netlist) == pytest.approx(2.25, rel=LINEAR)
+    edited = netlist.remove_param("X1", "p")
+    assert _out(solver, tmp_path / "after", edited) == pytest.approx(2.4, rel=LINEAR)

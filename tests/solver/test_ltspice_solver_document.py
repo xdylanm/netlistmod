@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from netlistmod import DiagnosticCode, Dialect, Netlist, ParseError
-from tests.document.test_instance_params import ROW_15, ROWS, circuit, found
+from tests.document.test_instance_params import M_ROWS, ROW_15, ROWS, circuit, found
 from tests.support.ltspice import Run, op_steps, run
 from tests.support.solvers import Solver
 
@@ -740,3 +740,12 @@ def test_a_default_that_reads_a_missing_parameter_stops_ltspice(
     text = _parameter_circuit(ROW_15)
     assert not run(solver, tmp_path, text).ok
     assert _MISSING_M in codes(text)
+
+
+@pytest.mark.parametrize("row", list(M_ROWS))
+def test_an_m_on_an_x_line_defines_a_parameter_on_ltspice(
+    solver: Solver, tmp_path: Path, row: str
+) -> None:
+    text = _parameter_circuit(M_ROWS[row])
+    succeeds(solver, tmp_path, text)
+    assert codes(text) == []

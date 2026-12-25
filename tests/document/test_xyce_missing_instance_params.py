@@ -11,7 +11,7 @@ import pytest
 
 from netlistmod import DiagnosticCode, Netlist
 from netlistmod.dialects import _XYCE
-from tests.document.test_instance_params import ROWS, circuit, found
+from tests.document.test_instance_params import M_ROWS, ROWS, circuit, found
 
 U = DiagnosticCode.UNRESOLVED_PARAM
 M = DiagnosticCode.MISSING_INSTANCE_PARAM
@@ -59,3 +59,24 @@ def test_a_func_body_read_is_supplied_like_any_other() -> None:
 def test_a_device_accessor_is_no_instance_parameter() -> None:
     body = "X1 b 0 s\n.subckt s x y\nR1 x y {R9:R}\n.ends\n"
     assert M not in [entry.code for entry in _netlist(body).diagnostics]
+
+
+@pytest.mark.parametrize(
+    ("row", "line"), [("m", "R1"), ("params", "R1"), ("enclosing", "R1"), ("default", ".subckt")]
+)
+def test_an_m_on_an_x_line_defines_nothing(row: str, line: str) -> None:
+    # It is the instance's multiplier: the read stays unresolved and no line is asked for `m`.
+    assert found(_netlist(M_ROWS[row])) == [(U, line)]
+
+
+def test_an_m_is_not_asked_of_an_x_line() -> None:
+    body = M_ROWS["m"].replace(" m=2", "")
+    assert found(_netlist(body)) == [(U, "R1")]
+
+
+def test_a_default_that_reads_m_is_left_unread_when_it_is_passed() -> None:
+    body = "X1 b 0 s k=2\n.subckt s x y k={m}\nR1 x y {k*1k}\n.ends\n"
+    assert _netlist(body).diagnostics == ()
+    # One line passes `k` and one does not: still nothing to ask of the second.
+    two = body.replace("X1 b 0 s k=2\n", "X1 b 0 s k=2\nX2 b 0 s\n")
+    assert found(_netlist(two)) == [(U, ".subckt")]
