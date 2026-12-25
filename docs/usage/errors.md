@@ -265,7 +265,7 @@ An `X` line's subcircuit is not defined. Severity as for `UNRESOLVED_MODEL`.
 
 ### `UNRESOLVED_PARAM`
 
-A name in a formula that no visible `.param` or default defines. Severity as for `UNRESOLVED_MODEL`.
+A name in a formula that no visible `.param` or default defines. Severity as for `UNRESOLVED_MODEL`. On LTspice and xyce a subcircuit's parameter without a default is not reported when every `X` line that calls it (or calls an enclosing subcircuit) passes it; see `MISSING_INSTANCE_PARAM`.
 
 ```python
 >>> report("t\nR1 a 0 {rx}\n.end\n")
@@ -284,6 +284,19 @@ On xyce a call to a function that no visible `.FUNC` (or `.PARAM` function) defi
 ```
 
 **What to do:** define the parameter, or correct the name.
+
+### `MISSING_INSTANCE_PARAM`
+
+On LTspice and xyce, a subcircuit may read a parameter that has no default and no `.param`, and each `X` line passes it. An `X` line that leaves it out gets this warning on its subcircuit name, one for each name; LTspice stops on it, and Xyce stops or silently uses the value an earlier instance passes. `info` when an `.include`, a `.lib` or an opaque block may define the name. ngspice stops on a passed parameter without a default, so there this is never reported and the read is `UNRESOLVED_PARAM`.
+
+```python
+>>> report("t\nX1 a 0 s\n.subckt s x y\nR1 x y {p}\n.ends\n.end\n", Dialect.LTSPICE)
+2 8 MISSING_INSTANCE_PARAM warning
+4 9 UNRESOLVED_PARAM warning
+
+```
+
+**What to do:** pass the parameter on the `X` line (`set_instance_param`), or give it a default.
 
 ### `UNRESOLVED_ELEMENT`
 

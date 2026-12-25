@@ -600,3 +600,21 @@ def test_param_assignment_spans_slice_back() -> None:
     assert text[param.span.start : param.span.end] == "Rser = 1k5"
     assert text[param.name_span.start : param.name_span.end] == "Rser"
     assert text[param.value.span.start : param.value.span.end] == "1k5"
+
+
+@pytest.mark.parametrize(
+    ("line", "keyword"),
+    [
+        ("X1 a b s params: r=1k q=2", "params:"),
+        ("X1 a b s PARAMS: r=1k", "PARAMS:"),
+        ("X1 a b s params:", "params:"),
+        ("X1 a b s\n+ params: r=1k", "params:"),
+        ("X1 a b s r=1k", None),
+        ("X1 a b s", None),
+    ],
+)
+def test_the_params_keyword_of_an_x_line_has_a_span(line: str, keyword: str | None) -> None:
+    source = f"title\n{line}\n.end\n"
+    instance = _parse(source).items[1]
+    span = instance.params_keyword_span
+    assert (None if span is None else source[span.start : span.end]) == keyword

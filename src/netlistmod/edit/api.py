@@ -155,9 +155,10 @@ class _Operations(Generic[_R]):
         (R → ``R``, C → ``C``, L → ``L``, D → ``D``, Q → ``NPN`` or ``PNP``, M → ``NMOS``,
         ``PMOS`` or ``VDMOS``, J → ``NJF`` or ``PJF``, Z → ``NMF`` or ``PMF`` and on LTspice
         ``NIGBT`` or ``PIGBT``, S → ``SW``, W → ``CSW``, O → ``LTRA``, U → ``URC``, Y → ``TXL``,
-        P → ``CPL``), otherwise ``EditError``. An unresolved model is accepted only with
-        ``allow_external=True`` when an ``.include``, ``.lib`` or opaque ``.if`` or ``.lib`` block
-        is in a searched scope (decision 0007 item 3). On ngspice an L whose
+        P → ``CPL``), otherwise ``EditError``. A model that is not visible is an ``EditError``
+        unless ``allow_external=True``, for one defined in an ``.include`` or ``.lib`` file or
+        added later; the result has ``UNRESOLVED_MODEL``, a warning, or ``info`` when a searched
+        scope has an unread source (decision 0040 item 7). On ngspice an L whose
         value is written ``l=1u`` takes no model, nor does a C written with its charge (``q=``).
         ngspice uses a given value over the model's geometry; see :meth:`remove_value`. LTspice
         has no R, C or L model, so there an R, C or L line is an ``EditError``.
@@ -328,7 +329,7 @@ class _Operations(Generic[_R]):
         in_definition: bool = False,
     ) -> _R:
         """Remove the named parameter ``name`` of an element line (decision 0019): any line on
-        which :meth:`set_param` sets one, an X line's instance parameters excepted.
+        which :meth:`set_param` sets one, and an X line's instance parameters.
 
         The field goes with the separator before it (``R1 a b 1k m=2 tc1=1`` gives
         ``R1 a b 1k tc1=1``). A field that starts a ``+`` line with more after it takes the
@@ -336,10 +337,14 @@ class _Operations(Generic[_R]):
         a comment after it moves to the line before. A list such as ``IC=`` goes whole; on a T
         line ``z0`` and ``zo`` name one parameter. ``EditError`` for a value keyword (``r=1k``:
         use :meth:`remove_value`), a positional area, a flag, a parameter the line does not
-        have, an X line and an O line; no removal touches a comment. A parameter the line needs
+        have and an O line; no removal touches a comment. A parameter the line needs
         (a T's ``Z0=``, a U's ``l=``) is refused by the verification, which re-parses the
         result. To switch a T from ``TD=`` to ``F=``, set ``F=`` and remove ``TD=`` in one
         :meth:`Netlist.batch`.
+
+        On an X line the first parameter goes with the separator after it when that holds a
+        comma, and ``params:`` stays when its last parameter goes. On LTspice and xyce, a
+        parameter the subcircuit reads without a default then has ``MISSING_INSTANCE_PARAM``.
         """
         return self._submit(
             operations.remove_param(
@@ -528,6 +533,76 @@ class _Operations(Generic[_R]):
                 self._target(), model, name, value, scope=scope, in_definition=in_definition
             ),
             operations.upsert_target(self._target(), "set_model_param", scope, model, name),
+        )
+
+    def remove_param_statement(
+        self, name: str, *, scope: ScopePath = (), in_definition: bool = False
+    ) -> _R:
+        """Remove the ``.param`` assignment of ``name`` in ``scope`` (on xyce also a
+        ``.GLOBAL_PARAM`` one), and the whole statement when nothing else is on it (decision
+        0040).
+
+        ``EditError`` for a name the scope does not assign or assigns more than once (a
+        ``.subckt`` default counts), a ``.subckt`` default (change it with ``params.set``) and
+        an xyce function. Reads of the parameter that are left have ``UNRESOLVED_PARAM``. To
+        remove every assignment of one statement, use separate calls.
+        """
+        return self._submit(
+            operations.remove_param_statement(
+                self._target(), name, scope=scope, in_definition=in_definition
+            )
+        )
+
+    def add_model_statement(
+        self,
+        name: str,
+        model_type: str,
+        params: Mapping[str, str] | None = None,
+        *,
+        scope: ScopePath = (),
+        in_definition: bool = False,
+        placement: Placement | None = None,
+    ) -> _R:
+        """Add ``.model name model_type(p1=v1 p2=v2)`` to ``scope``, in the order of
+        ``params``; ``.model name model_type`` without parameters (decision 0040).
+
+        The line goes after the last ``.model`` of the scope, else before its ``.end`` or
+        ``.ends``; ``placement`` overrides that (``BEFORE_END`` and ``AFTER_TITLE`` apply only
+        to the top level). ``EditError`` for a name the scope already defines (the same name in
+        an enclosing scope is allowed, and is then masked), and for a name, type, parameter
+        name or value that does not re-parse as that one field. The type and the parameters are
+        not validated, and flags (``pchan``) and LTspice's ``ako:`` cannot be written. In a
+        :meth:`Netlist.batch`, :meth:`set_model` to the added name needs
+        ``allow_external=True``.
+        """
+        return self._submit(
+            operations.add_model_statement(
+                self._target(),
+                name,
+                model_type,
+                params,
+                scope=scope,
+                in_definition=in_definition,
+                placement=placement,
+            ),
+            operations.upsert_target(self._target(), "add_model_statement", scope, name),
+        )
+
+    def remove_model_statement(
+        self, name: str, *, scope: ScopePath = (), in_definition: bool = False
+    ) -> _R:
+        """Remove the ``.model`` that defines ``name`` in ``scope``, with its ``+`` lines and
+        comments (decision 0040).
+
+        ``EditError`` for a name the scope does not define or defines twice, and for the name
+        of an xyce set of binned models (name one bin). References left behind are diagnosed,
+        not refused: ``UNRESOLVED_MODEL``. To replace a model, remove it and add it in separate
+        calls.
+        """
+        return self._submit(
+            operations.remove_model_statement(
+                self._target(), name, scope=scope, in_definition=in_definition
+            )
         )
 
     def add_include(self, path: str, *, placement: Placement = Placement.AFTER_TITLE) -> _R:

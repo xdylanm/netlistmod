@@ -327,9 +327,10 @@ netlistmod.errors.EditError: model `jn` has type `NJF`, but `Q1` takes a model o
 
 ```
 
-The new model must be defined where the element can see it. When an `.include`, a `.lib` or an
-opaque block is in scope, the model may be defined there, which the library does not read:
-`set_model(..., allow_external=True)` then sets it without a type check.
+The new model must be defined where the element can see it. A model that is defined in an
+`.include` or `.lib` file, which the library does not read, or that is added later, is set with
+`set_model(..., allow_external=True)`, without a type check; the result has
+`UNRESOLVED_MODEL`.
 
 ```python
 >>> external = Netlist.from_text(
@@ -559,16 +560,56 @@ netlistmod.errors.TopologyViolation: the edit changes the topology at signature 
 
 ```
 
-Parameters and models are edited, not added or removed as lines. A `.model` line can be neither
-added nor removed, and a `.param` line cannot be removed; `params.set` adds a `.param` line. So
-`set_model` can switch only to a model the netlist defines, or to one in an `.include` with
-`allow_external=True`.
+`directives` does not touch `.param` and `.model` lines, which have their own operations:
 
 ```python
 >>> netlist.directives.add(".model dm D")
 Traceback (most recent call last):
 ...
-netlistmod.errors.EditError: directives.add: `.model dm D` is a `.model` line, not a directive; a `.model` line cannot be added, and set_model_param edits an existing one
+netlistmod.errors.EditError: directives.add: `.model dm D` is a `.model` line, not a directive; use add_model_statement
+
+```
+
+## Remove parameters, add and remove models
+
+`remove_param_statement` removes a `.param` assignment, and the whole line when nothing else is
+on it. `add_model_statement` writes one `.model` line, after the last `.model` of the scope or
+before its `.end`, and `remove_model_statement` removes one with its `+` lines. `remove_param`
+also removes an X line's instance parameter. What still refers to a removed name is reported, not
+refused.
+
+```python
+>>> parts = Netlist.from_text(
+...     "t\nD1 a 0 d1\n.param rx=1k ry=2k\n.model d1 D(is=1e-14)\n.end\n",
+...     dialect=Dialect.NGSPICE,
+... )
+>>> edited = parts.remove_param_statement("rx")
+>>> edited = edited.add_model_statement("d2", "D", {"is": "1e-12", "n": "1.5"})
+>>> edited = edited.set_model("D1", "d2").remove_model_statement("d1")
+>>> print(edited.text, end="")
+t
+D1 a 0 d2
+.param ry=2k
+.model d2 D(is=1e-12 n=1.5)
+.end
+>>> [d.code.value for d in edited.remove_model_statement("d2").diagnostics]
+['UNRESOLVED_MODEL']
+
+```
+
+In a `batch()` each operation sees the netlist the batch was opened on, so a model added in the
+batch is set with `allow_external=True`, and a name is removed and added again in separate calls.
+
+```python
+>>> call = Netlist.from_text(
+...     "t\nV1 a 0 1\nX1 a 0 s p=3k\n.subckt s x y\nR1 x y {p}\n.ends\n.end\n",
+...     dialect=Dialect.LTSPICE,
+... )
+>>> without = call.remove_param("X1", "p")
+>>> print(without.text.splitlines()[2])
+X1 a 0 s
+>>> [d.code.value for d in without.diagnostics]
+['MISSING_INSTANCE_PARAM', 'UNRESOLVED_PARAM']
 
 ```
 

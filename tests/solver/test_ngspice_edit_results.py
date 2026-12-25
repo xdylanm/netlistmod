@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from netlistmod import Dialect, Netlist
+from netlistmod import DiagnosticCode, Dialect, Netlist
 from tests.support.ngspice import ac, op, run, tran_rows
 from tests.support.solvers import Solver
 
@@ -263,3 +263,63 @@ def test_a_batch_of_three_edits_gives_the_combined_result(solver: Solver, tmp_pa
     assert result.plot("Transient").real("v(out)") == pytest.approx(
         [2.25] * len(result.plot("Transient").rows), rel=LINEAR
     )
+
+
+# Removing parameters and models, and adding a model (M22; decision 0040). `V(out)` of the
+# divider is 2.25 with 3k below 1k and 1.5 with 1k; the diode carries 1 mA, so its voltage is
+# n * VT * ln(1 mA / IS + 1).
+_INSTANCE = (
+    "divider\nV1 in 0 3\nR0 in out 1k\nX1 out 0 s {params}\n"
+    ".subckt s x y r=1k\nR1 x y {{r}}\n.ends\n.op\n.end\n"
+)
+_PARAMS = "divider\n.param a=5k b=3k\nV1 in 0 3\nR1 in out 1k\nR2 out 0 {b}\n.op\n.end\n"
+_CURRENT_DIODE = "diode\nI1 0 out 1m\nD1 out 0 dm\n.model dm D(is=1e-14)\n.op\n.end\n"
+
+
+def _current_source_diode_voltage(n: float, saturation: float = 1e-14) -> float:
+    return n * VT * math.log(1e-3 / saturation + 1)
+
+
+@pytest.mark.parametrize("params", ["r=3k"])
+def test_remove_param_of_an_instance_leaves_the_default(
+    solver: Solver, tmp_path: Path, params: str
+) -> None:
+    netlist = _netlist(_INSTANCE.format(params=params))
+    assert _out(solver, tmp_path / "before", netlist) == pytest.approx(2.25, rel=LINEAR)
+    edited = netlist.remove_param("X1", "r")
+    assert _out(solver, tmp_path / "after", edited) == pytest.approx(1.5, rel=LINEAR)
+
+
+def test_remove_one_of_two_param_assignments(solver: Solver, tmp_path: Path) -> None:
+    netlist = _netlist(_PARAMS)
+    assert _out(solver, tmp_path / "before", netlist) == pytest.approx(2.25, rel=LINEAR)
+    edited = netlist.remove_param_statement("a")
+    assert "\n.param b=3k\n" in edited.text
+    assert _out(solver, tmp_path / "after", edited) == pytest.approx(2.25, rel=LINEAR)
+
+
+def test_add_a_model_and_point_the_diode_at_it(solver: Solver, tmp_path: Path) -> None:
+    netlist = _netlist(_CURRENT_DIODE)
+    assert _out(solver, tmp_path / "before", netlist) == pytest.approx(
+        _current_source_diode_voltage(1), rel=NONLINEAR
+    )
+    added = netlist.add_model_statement("dn", "D", {"is": "1e-14", "n": "2"})
+    edited = added.set_model("D1", "dn")
+    assert _out(solver, tmp_path / "after", edited) == pytest.approx(
+        _current_source_diode_voltage(2), rel=NONLINEAR
+    )
+
+
+def test_replace_a_model_by_removing_and_adding_it(solver: Solver, tmp_path: Path) -> None:
+    netlist = _netlist(_CURRENT_DIODE)
+    edited = netlist.remove_model_statement("dm").add_model_statement("dm", "D", {"is": "1e-12"})
+    assert _out(solver, tmp_path / "after", edited) == pytest.approx(
+        _current_source_diode_voltage(1, 1e-12), rel=NONLINEAR
+    )
+
+
+def test_removing_a_model_in_use_stops_ngspice(solver: Solver, tmp_path: Path) -> None:
+    netlist = _netlist(_CURRENT_DIODE)
+    edited = netlist.remove_model_statement("dm")
+    assert [entry.code for entry in edited.diagnostics] == [DiagnosticCode.UNRESOLVED_MODEL]
+    assert not run(solver, tmp_path, edited).ok

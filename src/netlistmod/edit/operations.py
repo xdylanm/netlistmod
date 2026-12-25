@@ -46,6 +46,9 @@ from netlistmod.edit._ops_sources import (
     stimulus_target,
 )
 from netlistmod.edit._ops_statements import (
+    add_model_statement,
+    remove_model_statement,
+    remove_param_statement,
     set_model_param,
     set_param_statement,
 )
@@ -55,12 +58,15 @@ __all__ = [
     "UpsertTarget",
     "add_directive",
     "add_include",
+    "add_model_statement",
     "directive_target",
     "include_target",
     "remove_directive",
     "remove_model",
     "remove_model_param",
+    "remove_model_statement",
     "remove_param",
+    "remove_param_statement",
     "remove_stimulus",
     "remove_value",
     "replace_directive",

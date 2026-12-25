@@ -23,6 +23,7 @@ from netlistmod import (
     ParamAssignment,
     ParseError,
 )
+from tests.document.test_instance_params import ROWS, circuit
 from tests.support.ngspice import ELEMENTS_HARNESS, run
 from tests.support.solvers import Solver
 
@@ -314,3 +315,10 @@ def test_document_basic_circuits_run(solver: Solver, tmp_path: Path) -> None:
             if isinstance(c.item, Capacitor) and c.item.charge is not None
         }
         assert _ngspice_nodes(solver, tmp_path, netlist) - internal == library, path.name
+
+
+def test_ngspice_stops_on_a_parameter_that_has_no_default(solver: Solver, tmp_path: Path) -> None:
+    # Unlike LTspice and Xyce (decision 0040 item 1), so the read stays unresolved.
+    text = circuit(ROWS["1"][0]).replace(".end\n", ".op\n.end\n")
+    assert not run(solver, tmp_path, text).ok
+    assert _codes(_netlist(text)) == [C.UNRESOLVED_PARAM]

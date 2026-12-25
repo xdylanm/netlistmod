@@ -14,10 +14,11 @@ from pathlib import Path
 
 import pytest
 
-from netlistmod import Netlist, ParseError
+from netlistmod import DiagnosticCode, Netlist, ParseError
 from netlistmod.dialects import _XYCE
+from tests.document.test_instance_params import ROW_15, ROWS, circuit, found
 from tests.support.solvers import Solver
-from tests.support.xyce import run
+from tests.support.xyce import op, run
 
 pytestmark = pytest.mark.solver("xyce")
 
@@ -113,3 +114,55 @@ def test_the_model_level_decides_the_list(solver: Solver, tmp_path: Path, lines:
     text = _divider(lines)
     assert run(solver, tmp_path, text).returncode == 1
     _read(lines)
+
+
+# S15: a parameter without a default comes from the X lines (decision 0040 item 1). The rows are
+# those of the probe table in m22-tasks.md section 3; `None` means Xyce stops. In row 11 the
+# second instance silently takes the value the first one passes.
+_PARAMETER_ROWS: dict[str, float | None] = {
+    "1": 0.75,
+    "2": None,
+    "5": 0.75,
+    "5-same-name": 0.75,
+    "6": None,
+    "7": None,
+    "8-default": None,
+    "8-param": None,
+    "9": 0.75,
+    "9-three-levels": 0.75,
+    "11": 0.6,
+    "13-no-instance": 0.75,
+    "13-in-an-uncalled-definition": 0.75,
+}
+
+
+def _parameter_circuit(body: str) -> str:
+    return circuit(body).replace(".end\n", ".op\n.end\n")
+
+
+def _library(body: str) -> Netlist:
+    """The library's reading, without the `.op`, which would be a diagnostic of its own."""
+    return Netlist.from_text(circuit(body), dialect=_XYCE)
+
+
+@pytest.mark.parametrize("row", list(_PARAMETER_ROWS))
+def test_an_instance_gives_a_parameter_without_a_default(
+    solver: Solver, tmp_path: Path, row: str
+) -> None:
+    body, expected = ROWS[row]
+    if row.startswith("13"):
+        body = f"R9 b 0 3k\n{body}"  # nothing else loads `b`
+    assert found(_library(body)) == sorted(expected, key=lambda pair: (pair[1], pair[0].value))
+    voltage = _PARAMETER_ROWS[row]
+    text = _parameter_circuit(body)
+    if voltage is None:
+        assert not run(solver, tmp_path, text).ok
+    else:
+        assert op(solver, tmp_path, text)["b"] == pytest.approx(voltage, rel=1e-6)
+
+
+def test_a_passed_default_is_left_unread_by_xyce(solver: Solver, tmp_path: Path) -> None:
+    assert op(solver, tmp_path, _parameter_circuit(ROW_15))["b"] == pytest.approx(0.75, rel=1e-6)
+    assert DiagnosticCode.MISSING_INSTANCE_PARAM not in [
+        entry.code for entry in _library(ROW_15).diagnostics
+    ]

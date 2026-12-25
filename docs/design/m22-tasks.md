@@ -169,30 +169,30 @@ Each operation sees the netlist the batch was opened on. To test and document:
 
 ## 5. Tasks
 
-[ ] **T1 — `params_keyword_span`.** `model/_tree.py`, `model/_rules_elements.py`, `model/nodes.py`. Tests: in `tests/grammar/ltspice/` and `tests/grammar/xyce/`, the span slices to `params:` as written (also on a `+` line) and is `None` without it, and on ngspice.
+[x] **T1 — `params_keyword_span`.** `model/_tree.py`, `model/_rules_elements.py`, `model/nodes.py`. Tests: in `tests/grammar/ltspice/` and `tests/grammar/xyce/`, the span slices to `params:` as written (also on a `+` line) and is `None` without it, and on ngspice.
 
-[ ] **T2 — Diagnostics.** `document/index.py`, `document/instance_params.py` (new), `document/diagnostics.py`; list the module in architecture §4.
+[x] **T2 — Diagnostics.** `document/index.py`, `document/instance_params.py` (new), `document/diagnostics.py`; list the module in architecture §4.
   - New `tests/document/test_instance_params.py`: the rows of section 3 that parse, on the three dialects (ngspice: unchanged codes, never M); exact messages, span and severity; two missing names on one X line; one name read twice gives one warning; a repeated definition name; a recursive uncalled definition; an xyce `.func` body and an accessor.
   - Solver tests, LTspice and xyce: rows 1, 2, 5 to 9, 11, 13 and 15 with the diagnostics beside the voltages (`tests/solver/test_ltspice_solver_document.py`, `tests/solver/test_xyce_instance_param_probes.py`); ngspice row 1 stops.
   - `tests/document/test_document_corpus.py::test_every_diagnostic_code_occurs_in_the_corpus`: add the code to the exemptions, since it is never reported on ngspice, and name the new test file in the comment.
 
-[ ] **T3 — `remove_param` on X.** `edit/_ops_remove.py`. Tests: the table of 4.2 on each dialect; remove the `X1 a 0 sub k=1` refusal from `tests/edits/test_line_edits.py`; a removal that leaves `MISSING_INSTANCE_PARAM`; a second removal is an `EditError`.
+[x] **T3 — `remove_param` on X.** `edit/_ops_remove.py`. Tests: the table of 4.2 on each dialect; remove the `X1 a 0 sub k=1` refusal from `tests/edits/test_line_edits.py`; a removal that leaves `MISSING_INSTANCE_PARAM`; a second removal is an `EditError`.
 
-[ ] **T4 — `remove_param_statement`.** `edit/_ops_statements.py`, `_ops_remove.py`, `_ops_common.py`, `operations.py` (import and `__all__`), `api.py`. Tests in `tests/edits/test_edit_statements.py` (own table; `_CASES` asserts idempotence, which a removal does not have) and `tests/edits/test_xyce_edits.py`: 4.3's table and errors, a body with `in_definition=True`, CRLF.
+[x] **T4 — `remove_param_statement`.** `edit/_ops_statements.py`, `_ops_remove.py`, `_ops_common.py`, `operations.py` (import and `__all__`), `api.py`. Tests in `tests/edits/test_edit_statements.py` (own table; `_CASES` asserts idempotence, which a removal does not have) and `tests/edits/test_xyce_edits.py`: 4.3's table and errors, a body with `in_definition=True`, CRLF.
 
-[ ] **T5 — `add_model_statement`, `remove_model_statement`.** The same files and `edit/conventions.py`. Tests: 4.4 and 4.5, every refusal, CRLF, no final newline after `.end`, a body with and without a `.model`, each placement, a name that masks an outer model, `ako:` references left behind (LTspice), a statement with `+` lines and comments.
+[x] **T5 — `add_model_statement`, `remove_model_statement`.** The same files and `edit/conventions.py`. Tests: 4.4 and 4.5, every refusal, CRLF, no final newline after `.end`, a body with and without a `.model`, each placement, a name that masks an outer model, `ako:` references left behind (LTspice), a statement with `+` lines and comments.
 
-[ ] **T6 — `set_model` and the directive messages.** `_ops_elements.py`, `_ops_directives.py`. Change the tests that pin the old behaviour, and only these: `tests/edits/test_edit_elements.py::test_external_model_needs_an_include_and_the_flag`, `tests/document/test_opaque_names_and_argument_types.py::test_set_model_refuses_a_name_with_no_opaque_source` (now a `warning` with the argument, an `EditError` without), `tests/edits/test_edit_directives.py::test_directive_operation_errors` (two rows), `tests/edits/test_edit_negative.py::test_adding_a_model_says_there_is_no_api_for_it` (rename it).
+[x] **T6 — `set_model` and the directive messages.** `_ops_elements.py`, `_ops_directives.py`. Change the tests that pin the old behaviour, and only these: `tests/edits/test_edit_elements.py::test_external_model_needs_an_include_and_the_flag`, `tests/document/test_opaque_names_and_argument_types.py::test_set_model_refuses_a_name_with_no_opaque_source` (now a `warning` with the argument, an `EditError` without), `tests/edits/test_edit_directives.py::test_directive_operation_errors` (two rows), `tests/edits/test_edit_negative.py::test_adding_a_model_says_there_is_no_api_for_it` (rename it).
 
-[ ] **T7 — Contracts, golden and properties.**
+[x] **T7 — Contracts, golden and properties.**
   - `tests/edits/test_edit_negative.py`: add the three methods to `_IN_DEFINITION`.
   - Golden cases in `tests/corpus/ngspice/edits_golden/` and `tests/corpus/ltspice/edits_golden/`: remove an X parameter, remove a parameter from a shared `.param` and a whole line, add a model with and without parameters, remove a continued model, and a batch. Write the expected files by hand, add their SHA-256 to the manifest, and add the three names to `test_the_cases_cover_every_operation`. xyce golden diffs are inline in `test_xyce_edits.py`.
   - Properties (`test_edit_properties.py`, `test_xyce_edit_properties.py`): the new operations in the generators; `add_model_statement` then `remove_model_statement` gives the original text; so does `params.set` of a new name then `remove_param_statement`; a second removal is an `EditError`.
   - Batches: the table of 4.8.
 
-[ ] **T8 — Solver tests of edited netlists.** In `tests/solver/test_ngspice_edit_results.py`, `test_ltspice_edit_results.py` and `test_xyce_edit_results.py`, each with the unedited result as well: remove an X parameter with a default (the default applies); the same with `params:` emptied (LTspice, xyce); remove one of two `.param` assignments; add a model and point a device at it; replace a model by remove and add. One case for each solver where removing a model still in use stops it, beside `UNRESOLVED_MODEL`.
+[x] **T8 — Solver tests of edited netlists.** In `tests/solver/test_ngspice_edit_results.py`, `test_ltspice_edit_results.py` and `test_xyce_edit_results.py`, each with the unedited result as well: remove an X parameter with a default (the default applies); the same with `params:` emptied (LTspice, xyce); remove one of two `.param` assignments; add a model and point a device at it; replace a model by remove and add. One case for each solver where removing a model still in use stops it, beside `UNRESOLVED_MODEL`.
 
-[ ] **T9 — Documentation.**
+[x] **T9 — Documentation.**
   - `CHANGELOG.md`: a 1.3.0 section, unreleased, on top. Added: the three methods, `MISSING_INSTANCE_PARAM`, `SubcktInstance.params_keyword_span`. Changed: `remove_param` on X, `set_model`. Fixed: #65.
   - `docs/architecture.md`: §4 (T2's module), §7.1 (`.param` and `.model` lines addable and removable), §7.2 (`set_model`, `.param`, `.model`, `remove_param` bullets), §17 (code and severity), §21 resolved question 2. Each links decision 0040.
   - Decisions 0007 and 0019: a note at the amended item that links 0040. Nothing else in them changes.
@@ -200,7 +200,7 @@ Each operation sees the netlist the batch was opened on. To test and document:
   - `docs/usage/editing.md`: the "neither added nor removed" paragraph and its example, the `allow_external` text, and an example of each new method (they are executed). `docs/usage/errors.md`: a `MISSING_INSTANCE_PARAM` section, and a sentence in `UNRESOLVED_PARAM`. `README.md` if it lists the edits.
   - `docs/grammars/ltspice/scoping.md`: S8 becomes: an unknown name defines a parameter of the instance, which the body may read; a name nothing reads is ignored. `docs/grammars/xyce/scoping.md`: a new S15 with the same rule and rows 11 and 15. Both name their solver tests and update "Validated on". The ngspice file does not change.
 
-[ ] **T10 — Verification** (section 7), and this list's log.
+[x] **T10 — Verification** (section 7), and this list's log.
 
 ## 6. Exit criteria
 
@@ -230,3 +230,15 @@ python -m pytest --no-cov -q -m solver <the solver files changed>
 - **2026-12-25, planning.** A scratch prototype of section 4 passed the document, edit and architecture tests, except those T2, T3, T6, T7 and T9 change, and gave the results of the tables above.
 - **Outside M22, not acted on (ngspice).** ngspice 47 looks a body's name up in the caller's scope (row 8), so the library's `UNRESOLVED_PARAM` is false there, and a global that the caller masks resolves to the wrong definition. It also stops when a parameter is passed to a `.subckt` without defaults, even one nothing reads, while rule S8 of its `scoping.md` says an unknown name is ignored.
 - **Unexplained (Xyce).** Two definitions named `s`, one nested in `outer` and one at the top level: Xyce 7.10 stops, and LTspice runs the nested one. The library follows the scope rule.
+- **2026-12-25, implementation.** T1 to T10 done as planned, except:
+  - The xyce cases of T2 are in `tests/document/test_xyce_missing_instance_params.py`: the folder
+    runs any other module once for ngspice and once for LTspice.
+  - `remove_param_statement`'s refusal of a function is xyce's only: ngspice and LTspice scopes
+    hold no functions ([decision 0035](../decisions/0035-xyce-public-dialect.md) item 2), so there
+    a `.func` name is "no parameter".
+  - The solver cases of row 13 add `R9 b 0 3k`, without which nothing loads the node.
+  - The generators of the property tests apply an addition only when the name is absent and a
+    removal only when it is present, so the existing idempotence property covers them.
+  - `test_set_model_refuses_a_name_with_no_opaque_source` is now `..._warns_of_...`, and the
+    LTspice golden cover test lists the new operations too.
+

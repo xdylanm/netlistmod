@@ -53,7 +53,7 @@ more than one token, and decides how that name is written.
 | `SpecialFunction` (LTspice A; decision 0020 items 3 and 7) | `function: Identifier` (one of the 13 names, as written); eight `nodes`, with `inputs` (1 to 5), `outputs` (6 and 7) and `common` (8) properties; the named parameters are `params` |
 | `FrequencyAnalyzer` (LTspice `@`; decision 0020 item 7) | `impedance: Flag \| None` (`zm`), `reference_net` and `intermediate_net: Node \| None` (what `refnode=` and `intnode=` name: node references, not terminals); two `nodes`; `params` holds every named parameter, `flist=`, `pp=`, `nmax=` and `ac=` as a `ValueList` when they hold more than one value |
 | `FraProbe` (LTspice `&`; decision 0020 item 8) | `analyzer: ElementReference` (`@` and the probe's suffix; its span is the probe's designator); four `nodes`, with `output_pair` and `input_pair` properties |
-| `SubcktInstance` | `subckt: SubcktReference` |
+| `SubcktInstance` | `subckt: SubcktReference`; `params_keyword_span: Span \| None` (the `params:` of an LTspice or xyce line; decision 0040) |
 
 Deviation from task 3.1: `AcSpec.magnitude` is required, because the manual requires ACMAG
 after `AC` (§4.1).

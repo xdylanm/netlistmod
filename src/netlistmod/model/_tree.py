@@ -118,6 +118,7 @@ class _XRest:
     nodes: tuple[Node, ...]
     subckt: SubcktReference
     params: tuple[ParamAssignment, ...]
+    params_keyword_span: Span | None
     comments: tuple[Span, ...]
     end: int
 
@@ -139,7 +140,9 @@ class _FileArgument:
 
 @dataclass(frozen=True, slots=True)
 class _ParamsMarker:
-    """An LTspice ``params:``, which adds nothing to the node."""
+    """The ``params:`` keyword of an LTspice or xyce X line or ``.subckt``."""
+
+    span: Span
 
 
 @dataclass(frozen=True, slots=True)

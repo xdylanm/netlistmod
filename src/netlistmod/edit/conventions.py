@@ -13,11 +13,13 @@ These functions compose text from the caller's strings; they never scan source t
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Final
 
 from netlistmod.source import SourceText
 
 PARAM_KEYWORD: Final = ".param"
+MODEL_KEYWORD: Final = ".model"
 INCLUDE_KEYWORD: Final = ".include"
 DC_KEYWORD: Final = "DC"
 AC_KEYWORD: Final = "AC"
@@ -57,6 +59,12 @@ def formula(expression: str) -> str:
 def param_line(name: str, value: str, terminator: str) -> str:
     """A ``.param`` line with one assignment."""
     return f"{PARAM_KEYWORD}{field(assignment(name, value))}{terminator}"
+
+
+def model_line(name: str, model_type: str, params: Sequence[str]) -> str:
+    """A ``.model`` line, its assignments in parentheses, without a terminator."""
+    listed = f"({FIELD_SEPARATOR.join(params)})" if params else ""
+    return f"{MODEL_KEYWORD}{field(name)}{field(model_type)}{listed}"
 
 
 def include_statement(path: str) -> str:

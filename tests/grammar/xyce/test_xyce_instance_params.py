@@ -167,3 +167,27 @@ def test_the_other_dialects_keep_their_own_lists(dialect: Dialect) -> None:
             parse(SourceText(text), dialect)
     else:
         assert parse(SourceText(text), dialect).items[1].params[0].name == "tce"
+
+
+@pytest.mark.parametrize(
+    ("line", "keyword"),
+    [
+        ("X1 a b s params: r=1k q=2", "params:"),
+        ("X1 a b s PARAMS: r=1k", "PARAMS:"),
+        ("X1 a b s params:", "params:"),
+        ("X1 a b s\n+ params: r=1k", "params:"),
+        ("X1 a b s r=1k", None),
+        ("X1 a b s", None),
+    ],
+)
+def test_the_params_keyword_of_an_x_line_has_a_span(line: str, keyword: str | None) -> None:
+    source = f"title\n{line}\n.end\n"
+    instance = parse(SourceText(source), _XYCE).items[1]
+    span = instance.params_keyword_span
+    assert (None if span is None else source[span.start : span.end]) == keyword
+
+
+@pytest.mark.parametrize("line", ["X1 a b s r=1k", "X1 a b s"])
+def test_ngspice_x_lines_have_no_params_keyword(line: str) -> None:
+    result = parse(SourceText(f"title\n{line}\n.end\n"), Dialect.NGSPICE)
+    assert result.items[1].params_keyword_span is None

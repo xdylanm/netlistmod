@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
 import pytest
@@ -362,8 +363,27 @@ def test_external_model_needs_an_include_and_the_flag() -> None:
     assert _body(edited).startswith("D1 a k dm2\n")
     unresolved = [d for d in edited.diagnostics if d.code is DiagnosticCode.UNRESOLVED_MODEL]
     assert [d.severity for d in unresolved] == ["info"]
-    with pytest.raises(EditError, match="is not defined \\(searched: top level\\)$"):
-        _netlist("D1 a k dm\n.model dm d").set_model("D1", "dm2", allow_external=True)
+    # Without an `.include` the argument alone is enough (decision 0040 item 7).
+    body = "D1 a k dm\n.model dm d"
+    with pytest.raises(
+        EditError,
+        match="is not defined \\(searched: top level\\); pass allow_external=True to set it "
+        "without a type check$",
+    ):
+        _netlist(body).set_model("D1", "dm2")
+    edited = _netlist(body).set_model("D1", "dm2", allow_external=True)
+    unresolved = [d for d in edited.diagnostics if d.code is DiagnosticCode.UNRESOLVED_MODEL]
+    assert [d.severity for d in unresolved] == ["warning"]
+
+
+def test_set_model_says_where_an_unread_model_may_be_defined() -> None:
+    message = (
+        "model `dm2` is not defined (searched: top level); it may be defined in an `.include` "
+        "or `.lib` file or an opaque block, which is not read; pass allow_external=True to set "
+        "it without a type check"
+    )
+    with pytest.raises(EditError, match=re.escape(message)):
+        _netlist("D1 a k dm\n.model dm d\n.include m.lib").set_model("D1", "dm2")
 
 
 def test_set_model_refuses_a_number_as_the_model_name() -> None:

@@ -258,11 +258,10 @@ def _body_line(netlist: Netlist) -> Line:
     return line.body[0]
 
 
-def test_adding_a_model_says_there_is_no_api_for_it() -> None:
+def test_adding_a_model_as_a_directive_names_the_model_operation() -> None:
     with pytest.raises(EditError) as captured:
         _netlist().directives.add(".model d1 D")
-    assert "a `.model` line cannot be added" in str(captured.value)
-    assert "set_model_param edits an existing one" in str(captured.value)
+    assert str(captured.value).endswith("not a directive; use add_model_statement")
     assert "params.set" not in str(captured.value)
 
 
@@ -318,6 +317,9 @@ _IN_DEFINITION: dict[str, Callable[..., object]] = {
     "set_instance_param": lambda n, **k: n.set_instance_param("R1", "k", "1", **k),
     "set_model_param": lambda n, **k: n.set_model_param("dm", "is", "1", **k),
     "params.set": lambda n, **k: n.params.set("k", "1", **k),
+    "remove_param_statement": lambda n, **k: n.remove_param_statement("rx", **k),
+    "add_model_statement": lambda n, **k: n.add_model_statement("new", "D", **k),
+    "remove_model_statement": lambda n, **k: n.remove_model_statement("dm", **k),
 }
 
 

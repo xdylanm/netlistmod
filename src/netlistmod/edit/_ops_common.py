@@ -392,7 +392,7 @@ def _last_field_end(node: object, before: int | None = None) -> int:
 
 
 def _removal_edit(
-    netlist: Netlist, owner: Component | ModelStatement, removed: Span, reason: str
+    netlist: Netlist, owner: Component | ModelStatement | ParamStatement, removed: Span, reason: str
 ) -> Edit:
     """The edit that removes ``removed`` from ``owner``'s statement. On LTspice, when no field
     follows it and what stays after the statement's last field is comments over ``+`` lines,
@@ -408,6 +408,8 @@ def _removal_edit(
         if field.name not in {"span", "trailing_comments"}
         for span in _spans(getattr(owner, field.name))
     ]
+    if isinstance(owner, ParamStatement):
+        spans.append(Span(owner.span.start, owner.span.start + len(owner.keyword)))
     if any(span.start >= removed.end for span in spans):
         return plain
     kept = max(span.end for span in spans if span.end <= removed.start)
