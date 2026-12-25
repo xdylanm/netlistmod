@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 — 2026-12-25
+
+Faster first parse, and corrections to how ngspice R, C and L lines are read and edited ([#28](https://github.com/xdylanm/netlistmod/issues/28), [#40](https://github.com/xdylanm/netlistmod/issues/40), [#43](https://github.com/xdylanm/netlistmod/issues/43), [#45](https://github.com/xdylanm/netlistmod/issues/45), [#47](https://github.com/xdylanm/netlistmod/issues/47), [#48](https://github.com/xdylanm/netlistmod/issues/48), [#50](https://github.com/xdylanm/netlistmod/issues/50)). Every change to the public API is a minor addition or best-effort under [decision 0024](docs/decisions/0024-the-1-0-public-api.md) items 2 and 3. The refused ngspice lines are ones ngspice 47 stops on or runs differently from how 1.1.0 read them. LTspice and xyce read every netlist as in 1.1.0; xyce only fills the new `Capacitor.charge_keyword_span`.
 
 Changed:
 
