@@ -1,7 +1,7 @@
 # M22 task list — statement and parameter edits
 
 > **Status:** READY FOR REVIEW (implemented and reviewed 2026-12-25; awaiting the maintainer)
-> **Follows:** [v1.3-plan.md](./v1.3-plan.md) section 4. **Decision:** [0040](../decisions/0040-statement-and-instance-parameter-edits.md) (proposed).
+> **Follows:** [v1.3-plan.md](./v1.3-plan.md) section 4. **Decision:** [0040](../decisions/0040-statement-and-instance-parameter-edits.md) (accepted 2026-12-25).
 > **Governed by:** [architecture.md](../architecture.md) §2, §7, §10, §17; [decision 0007](../decisions/0007-edit-lifecycle-and-edit-semantics.md), [0010](../decisions/0010-phase-1-close-out.md) item 5, [0019](../decisions/0019-transmission-lines.md) item 11, [0024](../decisions/0024-the-1-0-public-api.md).
 
 ## 1. Scope
