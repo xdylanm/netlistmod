@@ -583,3 +583,57 @@ def test_a_batch_removes_one_model_and_adds_another() -> None:
         batch.add_model_statement("dz", "D")
     assert batch.result is not None
     assert batch.result.text == "t\n.model dz D\n.end\n"
+
+
+# Each removal of a batch sees the unedited line, so two neighbours with a comma after the second
+# would leave that comma first in the list, on which LTspice stops. The batch is refused.
+_LEFT_COMMA: list[tuple[str, str, str]] = [
+    ("x line", "X1 a b s p=2k q=2k, r=3k", "pq"),
+    ("param", ".param p=0 q=1, r=3k", "pq"),
+    ("x line, line break", "X1 a b s p=0 q=1,\n+ r=2", "pq"),
+    ("param, line break", ".param p=0 q=1,\n+ r=2", "pq"),
+    ("x line, three", "X1 a b s p=0 q=1 t=2, r=3", "pqt"),
+    ("param, three", ".param p=0 q=1\n+ t=2\n+ , r=3", "pqt"),
+    ("params:", "X1 a b s params: p=0 q=1, r=3", "pq"),
+    ("comment between", "X1 a b s p=0 q=1 ; c, d\n+ , r=3", "pq"),
+]
+
+
+def _remove(netlist: Netlist | Batch, line: str, name: str) -> None:
+    if line.startswith("X1"):
+        netlist.remove_param("X1", name)
+    else:
+        netlist.remove_param_statement(name)
+
+
+@ltspice_only
+@pytest.mark.parametrize(
+    ("line", "names"),
+    [case[1:] for case in _LEFT_COMMA],
+    ids=[case[0] for case in _LEFT_COMMA],
+)
+def test_a_batch_that_would_leave_a_comma_first_is_refused(line: str, names: str) -> None:
+    netlist = _netlist(f"t\n{line}\n.end\n")
+    with pytest.raises(EditError, match="use a separate call for each removal"):
+        with netlist.batch() as batch:
+            for name in names:
+                _remove(batch, line, name)
+    # One call after another leaves no comma behind.
+    for name in names:
+        netlist = (
+            netlist.remove_param("X1", name)
+            if line.startswith("X1")
+            else (netlist.remove_param_statement(name))
+        )
+    assert ", r=" not in netlist.text
+
+
+@ltspice_only
+def test_a_comma_that_was_there_does_not_refuse_an_edit_that_removes_nothing() -> None:
+    netlist = _netlist("t\nX1 a b s, p=1 q=2\n.param, r=1 t=2\n.end\n")
+    edited = netlist.set_instance_param("X1", "p", "5")
+    assert edited.text == "t\nX1 a b s, p=5 q=2\n.param, r=1 t=2\n.end\n"
+    with netlist.batch() as batch:
+        batch.set_instance_param("X1", "q", "3")
+        batch.params.set("r", "4")
+    assert batch.result.text == "t\nX1 a b s, p=1 q=3\n.param, r=4 t=2\n.end\n"

@@ -329,7 +329,8 @@ class _Operations(Generic[_R]):
         in_definition: bool = False,
     ) -> _R:
         """Remove the named parameter ``name`` of an element line (decision 0019): any line on
-        which :meth:`set_param` sets one, and an X line's instance parameters.
+        which :meth:`set_param` sets one, and an X line's instance parameters. In a batch,
+        removing neighbours separated by a comma can be refused; use separate calls.
 
         The field goes with the separator before it (``R1 a b 1k m=2 tc1=1`` gives
         ``R1 a b 1k tc1=1``). A field that starts a ``+`` line with more after it takes the
@@ -545,7 +546,8 @@ class _Operations(Generic[_R]):
         ``EditError`` for a name the scope does not assign or assigns more than once (a
         ``.subckt`` default counts), a ``.subckt`` default (change it with ``params.set``) and
         an xyce function. Reads of the parameter that are left have ``UNRESOLVED_PARAM``. To
-        remove every assignment of one statement, use separate calls.
+        remove every assignment of one statement, use separate calls. In a batch, removing
+        neighbours separated by a comma can be refused; use separate calls.
         """
         return self._submit(
             operations.remove_param_statement(
