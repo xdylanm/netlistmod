@@ -65,7 +65,8 @@ changed. Decision 0037 (issue #50) added five ``elements_rejects`` and three
 ``statements_rejects`` files, and moved the error of ``elements_rejects/comma_hides_model.cir`` to
 its comma; no other entry changed. Issue #48 added four ``elements_rejects`` files, and no other
 entry changed. Decision 0038 (issue #43) added ``document_basic/model_ignored.cir`` and three
-``elements_rejects`` files, and no other entry changed.
+``elements_rejects`` files, and no other entry changed. M22 added ``edits_golden/statements.cir``
+and its five expected files, and no other entry changed.
 """
 
 from __future__ import annotations

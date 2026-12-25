@@ -648,15 +648,16 @@ def set_model(
             )
     else:
         searched = ", ".join(found.describe() for found in chain)
-        include = any(found.may_define_elsewhere for found in chain)
-        if not include:
-            raise EditError(f"model `{model}` is not defined (searched: {searched})")
         if not allow_external:
+            where = (
+                "it may be defined in an `.include` or `.lib` file or an opaque block, which is "
+                "not read; "
+                if any(found.may_define_elsewhere for found in chain)
+                else ""
+            )
             raise EditError(
-                f"model `{model}` is not defined (searched: {searched}); it may be defined in "
-                "an `.include` or `.lib` file or an opaque block, which is not read: pass "
-                "allow_external=True to "
-                "set it without a type check"
+                f"model `{model}` is not defined (searched: {searched}); {where}pass "
+                "allow_external=True to set it without a type check"
             )
     reason = f"set_model {designator}"
     current = getattr(element, "model", None)

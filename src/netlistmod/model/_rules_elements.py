@@ -188,7 +188,7 @@ class ElementsRules(_Rules):
         return self._field(children, build)
 
     def params_marker(self, children: list[Any]) -> _Field:
-        return self._field(children, lambda token: _ParamsMarker())
+        return self._field(children, lambda token: _ParamsMarker(_span(token)))
 
     def load_flag(self, children: list[Any]) -> _Field:
         return self.flag(children)
@@ -557,6 +557,7 @@ class ElementsRules(_Rules):
             lambda span: SubcktInstance(
                 **_common(element, span, nodes=nodes, params=rest.params),
                 subckt=rest.subckt,
+                params_keyword_span=rest.params_keyword_span,
             ),
         )
 
@@ -568,6 +569,7 @@ class ElementsRules(_Rules):
             (Node(str(name.node), _span(name.node)), *rest.nodes),
             rest.subckt,
             rest.params,
+            rest.params_keyword_span,
             (*name.comments, *rest.comments),
             rest.end,
         )
@@ -584,7 +586,15 @@ class ElementsRules(_Rules):
                 "and a subcircuit name cannot hold `:`",
             )
         subckt = SubcktReference(str(name), _span(name))
-        return _XRest((), subckt, element.all(ParamAssignment), element.comments, element.end)
+        marker = element.optional(_ParamsMarker)
+        return _XRest(
+            (),
+            subckt,
+            element.all(ParamAssignment),
+            marker.span if marker is not None else None,
+            element.comments,
+            element.end,
+        )
 
     model_param_first = param
 

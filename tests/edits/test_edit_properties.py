@@ -11,10 +11,11 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from netlistmod import Dialect, EditPlan, Netlist, Placement
+from netlistmod import Dialect, EditError, EditPlan, Netlist, Placement
 from netlistmod.edit import operations
 from netlistmod.edit.plan import apply_edits
 from netlistmod.edit.verify import check_outside
@@ -36,6 +37,33 @@ def _load(circuit: _Circuit, style: _Style, dialect: Dialect) -> Netlist:
 def _probe(dialect: Dialect) -> str:
     """A directive line to add: xyce has no `.save` and prints instead."""
     return ".print tran v(in)" if is_xyce(dialect) else ".save v(in)"
+
+
+# The additions and removals of M22 are written so that each may be applied any number of times,
+# in any order: an addition only when the name is absent, a removal only when it is present.
+def _add_model(netlist: Netlist) -> Netlist:
+    if "dnew" in netlist.scope().models:
+        return netlist
+    return netlist.add_model_statement("dnew", "D", {"is": "1e-14"})
+
+
+def _remove_model(netlist: Netlist) -> Netlist:
+    if "dnew" not in netlist.scope().models:
+        return netlist
+    return netlist.remove_model_statement("dnew")
+
+
+def _remove_param_ry(netlist: Netlist) -> Netlist:
+    if "ry" not in netlist.scope().params:
+        return netlist
+    return netlist.remove_param_statement("ry")
+
+
+def _remove_instance_param(netlist: Netlist, designator: str) -> Netlist:
+    instance = netlist.element(designator)
+    if not any(param.name.lower() == "k" for param in instance.params):
+        return netlist
+    return netlist.remove_param(designator, "k")
 
 
 @st.composite
@@ -63,6 +91,9 @@ def _operations(draw: st.DrawFn, circuit: _Circuit, dialect: Dialect) -> tuple[s
             )
     for index in range(len(circuit.instances)):
         choices.append((f"X{index} k", lambda n, d=f"X{index}": n.set_instance_param(d, "k", "2")))
+        choices.append(
+            (f"remove X{index} k", lambda n, d=f"X{index}": _remove_instance_param(n, d))
+        )
     choices += [
         ("params.set rx", lambda n: n.params.set("rx", "5k")),
         ("params.set ry", lambda n: n.params.set("ry", "{rx}")),
@@ -71,6 +102,9 @@ def _operations(draw: st.DrawFn, circuit: _Circuit, dialect: Dialect) -> tuple[s
             lambda n: n.params.set("k", "1", scope=("sub",), in_definition=True),
         ),
         ("directives.set .tran", lambda n: n.directives.set(".tran 1u 1m")),
+        ("add_model_statement", _add_model),
+        ("remove_model_statement", _remove_model),
+        ("remove_param_statement", _remove_param_ry),
     ]
     if is_xyce(dialect):
         # Xyce has no `.temp` (it is `.OPTIONS DEVICE TEMP=`, a repeatable directive).
@@ -184,3 +218,33 @@ def check_save_then_load_gives_the_same_items(dialect: Dialect, case: Case) -> N
 @given(_cases())
 def test_save_then_load_gives_the_same_items(case: Case) -> None:
     check_save_then_load_gives_the_same_items(current_dialect(), case)
+
+
+def check_an_addition_and_its_removal_give_the_original(
+    dialect: Dialect, circuit: _Circuit, style: _Style, value: str
+) -> None:
+    netlist = _load(circuit, style, dialect)
+    added = netlist.add_model_statement("dnew", "D", {"is": "1e-14"})
+    removed = added.remove_model_statement("dnew")
+    assert removed.text == netlist.text
+    with pytest.raises(EditError, match="no model `dnew`"):
+        removed.remove_model_statement("dnew")
+    added = netlist.params.set("rnew", value)
+    removed = added.remove_param_statement("rnew")
+    assert removed.text == netlist.text
+    with pytest.raises(EditError, match="no parameter `rnew`"):
+        removed.remove_param_statement("rnew")
+    for index in range(len(circuit.instances)):
+        added = netlist.set_instance_param(f"X{index}", "knew", "2")
+        removed = added.remove_param(f"X{index}", "knew")
+        assert removed.text == netlist.text
+        with pytest.raises(EditError, match="has no parameter `knew`"):
+            removed.remove_param(f"X{index}", "knew")
+
+
+@settings(max_examples=60, deadline=None)
+@given(_circuits(), _STYLES, st.sampled_from(_VALUES))
+def test_an_addition_and_its_removal_give_the_original(
+    circuit: _Circuit, style: _Style, value: str
+) -> None:
+    check_an_addition_and_its_removal_give_the_original(current_dialect(), circuit, style, value)

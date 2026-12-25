@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
 import pytest
 
-from netlistmod import DiagnosticCode, EditError, Netlist, Placement
-from tests.support.dialects import current_dialect
+from netlistmod import Batch, DiagnosticCode, EditError, Netlist, Placement
+from tests.support.dialects import current_dialect, ltspice_only
 
 # Cases whose text only ngspice reads (tests/support/dialects.py).
 NGSPICE_ONLY_CASES = {
@@ -205,3 +206,350 @@ def test_a_body_param_can_be_placed_by_a_body_anchor() -> None:
     assert before.text == after.text == expected
     with pytest.raises(EditError, match="not a line of the body of subcircuit `amp`"):
         netlist.params.set("k", "2", placement=Placement.after(netlist.lines[0]), **scope)
+
+
+# `remove_param_statement`, `add_model_statement` and `remove_model_statement` (M22; decision
+# 0040 items 3 to 5). A removal is not idempotent, so these rows are not in `_CASES`.
+_PARAM_REMOVALS: list[tuple[str, str, str]] = [
+    ("alone", ".param a=1", ""),
+    ("alone with a comment", ".param a=1 ; c", ""),
+    ("alone with an empty plus line", ".param a=1\n+", ""),
+    ("first of two", ".param a=1 b=2", ".param b=2"),
+    ("last of two", ".param b=2 a=1", ".param b=2"),
+    ("middle", ".PARAM b=2 a={b*2} c=3", ".PARAM b=2 c=3"),
+    ("on its own plus line", ".param\n+ a=1\n+ b=2", ".param\n+ b=2"),
+    ("comment of the plus line", ".param b=2 ; k\n+ a=1 ; note", ".param b=2 ; k ; note"),
+    ("comment of the keyword line", ".param a=1 ; c1\n+ b=2 ; c2", ".param ; c1\n+ b=2 ; c2"),
+]
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [case[1:] for case in _PARAM_REMOVALS],
+    ids=[case[0] for case in _PARAM_REMOVALS],
+)
+def test_remove_param_statement(before: str, after: str) -> None:
+    netlist = _netlist(f"t\n{before}\nR1 a 0 1k\n.end\n")
+    edited = netlist.remove_param_statement("A")
+    assert edited.text == ("t\n" + (f"{after}\n" if after else "") + "R1 a 0 1k\n.end\n")
+    with pytest.raises(EditError, match="no parameter `A` in top level"):
+        edited.remove_param_statement("A")
+
+
+def test_remove_param_statement_in_a_body_and_with_crlf() -> None:
+    netlist = _netlist("t\r\n.subckt s x y\r\n  .param a=1 b=2\r\n.ends\r\n.end\r\n")
+    edited = netlist.remove_param_statement("a", scope=("s",), in_definition=True)
+    assert edited.text == "t\r\n.subckt s x y\r\n  .param b=2\r\n.ends\r\n.end\r\n"
+    edited = edited.remove_param_statement("b", scope=("s",), in_definition=True)
+    assert edited.text == "t\r\n.subckt s x y\r\n.ends\r\n.end\r\n"
+
+
+def test_remove_param_statement_leaves_the_reads_to_the_diagnostics() -> None:
+    netlist = _netlist("t\n.param a=1\nR1 n 0 {a}\n.end\n")
+    edited = netlist.remove_param_statement("a")
+    assert [d.code for d in edited.diagnostics] == [DiagnosticCode.UNRESOLVED_PARAM]
+
+
+@pytest.mark.parametrize(
+    ("body", "name", "scope", "message"),
+    [
+        (".param b=1", "a", (), "no parameter `a` in top level"),
+        (
+            ".param a=1\n.param A=2",
+            "a",
+            (),
+            "remove_param_statement a: parameter `a` is defined 2 times in top level; the edit "
+            "has no single target",
+        ),
+        (
+            ".subckt s x y a=1\n.param a=2\n.ends",
+            "a",
+            ("s",),
+            "parameter `a` is defined 2 times in subcircuit `s`",
+        ),
+        (
+            ".subckt s x y a=1\n.ends",
+            "a",
+            ("s",),
+            "`a` is a default on the `.subckt` line of subcircuit `s`, not a `.param` line; "
+            "params.set changes its value",
+        ),
+        (".subckt s x y\n.ends\n.param a=1", "a", ("s",), "no parameter `a` in subcircuit `s`"),
+    ],
+)
+def test_remove_param_statement_errors(
+    body: str, name: str, scope: tuple[str, ...], message: str
+) -> None:
+    netlist = _netlist(f"t\n{body}\n.end\n")
+    with pytest.raises(EditError, match=re.escape(message)):
+        netlist.remove_param_statement(name, scope=scope, in_definition=bool(scope))
+
+
+@pytest.mark.parametrize(
+    ("params", "line"),
+    [
+        (None, ".model dm D"),
+        ({}, ".model dm D"),
+        ({"is": "1e-14", "n": "1.5"}, ".model dm D(is=1e-14 n=1.5)"),
+        ({"n": "{k}", "rs": "1"}, ".model dm D(n={k} rs=1)"),
+    ],
+)
+def test_add_model_statement_writes_one_line(params: dict[str, str] | None, line: str) -> None:
+    netlist = _netlist("t\nD1 a 0 dm\n.param k=2\n.end\n")
+    edited = netlist.add_model_statement("dm", "D", params)
+    assert edited.text == f"t\nD1 a 0 dm\n.param k=2\n{line}\n.end\n"
+    assert edited.diagnostics == ()
+
+
+_TWO_MODELS = "t\n.model a D\n.param k=1\n.model b D\nR1 x 0 1k\n.end\n"
+_BODY = "t\n.subckt s x y\n.model a D\n.param k=1\nR1 x y 1k\n.ends\n.end\n"
+_PLAIN_BODY = "t\n.subckt s x y\nR1 x y 1k\n.ends\n.end\n"
+
+
+@pytest.mark.parametrize(
+    ("text", "scope", "placement", "after"),
+    [
+        (_TWO_MODELS, (), None, ".model b D\n"),
+        ("t\nR1 x 0 1k\n.end\n", (), None, "R1 x 0 1k\n"),
+        (_BODY, ("s",), None, ".model a D\n"),
+        (_PLAIN_BODY, ("s",), None, "R1 x y 1k\n"),
+        (_TWO_MODELS, (), Placement.AFTER_TITLE, "t\n"),
+        (_TWO_MODELS, (), Placement.AFTER_LAST_PARAM, ".param k=1\n"),
+        (_TWO_MODELS, (), Placement.BEFORE_END, "R1 x 0 1k\n"),
+        (_BODY, ("s",), Placement.AFTER_LAST_PARAM, ".param k=1\n"),
+    ],
+    ids=[
+        "after the last model",
+        "before .end",
+        "body, after the last model",
+        "body, before .ends",
+        "after the title",
+        "after the last param",
+        "before the end",
+        "body, after the last param",
+    ],
+)
+def test_add_model_statement_placement(
+    text: str, scope: tuple[str, ...], placement: Placement | None, after: str
+) -> None:
+    edited = _netlist(text).add_model_statement(
+        "new", "D", scope=scope, in_definition=bool(scope), placement=placement
+    )
+    assert edited.text == text.replace(after, f"{after}.model new D\n", 1)
+
+
+def test_add_model_statement_before_and_after_a_line() -> None:
+    netlist = _netlist(_TWO_MODELS)
+    line = netlist.lines[2]
+    before = netlist.add_model_statement("new", "D", placement=Placement.before(line))
+    assert before.text == _TWO_MODELS.replace(".param", ".model new D\n.param")
+    after = netlist.add_model_statement("new", "D", placement=Placement.after(line))
+    assert after.text == _TWO_MODELS.replace(".model b", ".model new D\n.model b")
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("t\r\n.end\r\n", "t\r\n.model dm D\r\n.end\r\n"),
+        ("t\n.end", "t\n.model dm D\n.end"),
+        ("t\r\n.end", "t\r\n.model dm D\r\n.end"),
+    ],
+)
+def test_add_model_statement_keeps_the_line_endings(text: str, expected: str) -> None:
+    assert _netlist(text).add_model_statement("dm", "D").text == expected
+
+
+def test_an_added_model_may_mask_an_outer_one() -> None:
+    netlist = _netlist("t\n.subckt s x y\nD1 x y dm\n.ends\n.model dm D\n.end\n")
+    edited = netlist.add_model_statement("DM", "D", scope=("s",), in_definition=True)
+    assert edited.text == ("t\n.subckt s x y\nD1 x y dm\n.model DM D\n.ends\n.model dm D\n.end\n")
+
+
+@pytest.mark.parametrize(
+    ("name", "model_type", "params"),
+    [
+        ("dm n=1", "D", None),
+        ("dm", "D n=1", None),
+        ("dm", "D(is=1)", None),
+        ("dm", "VDMOS pchan", None),
+        ("dm", "D", {"is": "1e-14 n=2"}),
+        ("dm", "D", {"is": " 1"}),
+        ("dm", "D", {"is": "1 ; c"}),
+        ("dm", "D", {"is": "1\n+ n=2"}),
+        ("dm", "D", {"is n": "1"}),
+        ("dm", "D", {"is": "("}),
+        ("dm", "D\nR2 a 0 1", None),
+    ],
+)
+def test_add_model_statement_takes_each_argument_as_one_field(
+    name: str, model_type: str, params: dict[str, str] | None
+) -> None:
+    netlist = _netlist("t\n.end\n")
+    with pytest.raises(EditError, match="add_model_statement"):
+        netlist.add_model_statement(name, model_type, params)
+
+
+def test_the_message_of_an_argument_that_is_not_one_field() -> None:
+    message = (
+        "add_model_statement: `.model dm D n=1` does not re-parse as model `dm` of type "
+        "`D n=1` with the parameters given; pass a name, a type and each value as one field"
+    )
+    with pytest.raises(EditError, match=re.escape(message)):
+        _netlist("t\n.end\n").add_model_statement("dm", "D n=1")
+
+
+def test_add_model_statement_refuses_a_name_defined_in_the_scope() -> None:
+    netlist = _netlist("t\n.model dx D\n.end\n")
+    message = (
+        "add_model_statement: model `DX` is already defined in top level; set_model_param edits "
+        "it and remove_model_statement removes it"
+    )
+    with pytest.raises(EditError, match=re.escape(message)):
+        netlist.add_model_statement("DX", "D")
+
+
+def test_add_model_statement_checks_the_scope_first_and_the_strings_next() -> None:
+    netlist = _netlist("t\n.model dx D\n.end\n")
+    with pytest.raises(EditError, match="subcircuit"):
+        netlist.add_model_statement("dx", "D n=1", scope=("no",), in_definition=True)
+    with pytest.raises(EditError, match="does not re-parse"):
+        netlist.add_model_statement("dx", "D n=1")
+
+
+@pytest.mark.parametrize("placement", [Placement.BEFORE_END, Placement.AFTER_TITLE])
+def test_add_model_statement_refuses_a_top_level_placement_in_a_body(
+    placement: Placement,
+) -> None:
+    with pytest.raises(EditError, match="does not apply inside subcircuit `s`"):
+        _netlist(_PLAIN_BODY).add_model_statement(
+            "new", "D", scope=("s",), in_definition=True, placement=placement
+        )
+
+
+def test_remove_model_statement_takes_the_whole_statement() -> None:
+    netlist = _netlist(
+        "t\nR1 a 0 1k\n.model dm D(is=1e-14 ; a\n+ n=1.5 ; b\n+ rs=1) ; c\n.model o D\n.end\n"
+    )
+    edited = netlist.remove_model_statement("DM")
+    assert edited.text == "t\nR1 a 0 1k\n.model o D\n.end\n"
+    with pytest.raises(EditError, match="no model `DM` in top level"):
+        edited.remove_model_statement("DM")
+
+
+def test_remove_model_statement_in_a_body_and_with_crlf() -> None:
+    netlist = _netlist("t\r\n.subckt s x y\r\nD1 x y dm\r\n.model dm D\r\n.ends\r\n.end\r\n")
+    edited = netlist.remove_model_statement("dm", scope=("s",), in_definition=True)
+    assert edited.text == "t\r\n.subckt s x y\r\nD1 x y dm\r\n.ends\r\n.end\r\n"
+    assert [d.code for d in edited.diagnostics] == [DiagnosticCode.UNRESOLVED_MODEL]
+
+
+@pytest.mark.parametrize(
+    ("body", "name", "message"),
+    [
+        (".subckt s x y\n.model zz D\n.ends", "zz", "no model `zz` in top level"),
+        (
+            ".model DX D\n.model dx D",
+            "DX",
+            "remove_model_statement DX: model `DX` is defined 2 times in top level; the edit has "
+            "no single target",
+        ),
+    ],
+)
+def test_remove_model_statement_errors(body: str, name: str, message: str) -> None:
+    with pytest.raises(EditError, match=re.escape(message)):
+        _netlist(f"t\n{body}\n.end\n").remove_model_statement(name)
+
+
+@ltspice_only
+def test_removing_the_base_of_an_ako_model_is_diagnosed() -> None:
+    netlist = _netlist("t\nD1 a 0 d2\n.model d1 D\n.model d2 ako:d1 D(n=2)\n.end\n")
+    edited = netlist.remove_model_statement("d1")
+    assert edited.text == "t\nD1 a 0 d2\n.model d2 ako:d1 D(n=2)\n.end\n"
+    assert [d.code for d in edited.diagnostics] == [DiagnosticCode.UNRESOLVED_MODEL]
+
+
+# In a batch each operation sees the netlist the batch was opened on (decision 0010 item 5).
+def test_a_batch_removes_several_parameters() -> None:
+    netlist = _netlist("t\n.param a=1 b=2 c=3\nX1 n 0 s p=1 q=2\n.end\n")
+    with netlist.batch() as batch:
+        batch.remove_param_statement("a")
+        batch.remove_param_statement("b")
+        batch.remove_param("X1", "p")
+        batch.remove_param("X1", "q")
+    assert batch.result is not None
+    assert batch.result.text == "t\n.param c=3\nX1 n 0 s\n.end\n"
+
+
+def test_a_batch_cannot_remove_every_assignment_of_a_param() -> None:
+    netlist = _netlist("t\n.param a=1 b=2\n.end\n")
+    with pytest.raises(EditError, match="does not parse"):
+        with netlist.batch() as batch:
+            batch.remove_param_statement("a")
+            batch.remove_param_statement("b")
+    assert netlist.remove_param_statement("a").remove_param_statement("b").text == "t\n.end\n"
+
+
+@ltspice_only
+def test_a_batch_removal_of_comma_separated_assignments_overlaps() -> None:
+    netlist = _netlist("t\n.param a=1, b=2\n.end\n")
+    with pytest.raises(EditError, match="overlapping"):
+        with netlist.batch() as batch:
+            batch.remove_param_statement("a")
+            batch.remove_param_statement("b")
+
+
+def test_a_batch_cannot_remove_and_set_one_parameter() -> None:
+    netlist = _netlist("t\n.param a=1 b=2\n.end\n")
+    with pytest.raises(EditError, match="overlapping"):
+        with netlist.batch() as batch:
+            batch.remove_param_statement("a")
+            batch.params.set("a", "5")
+
+
+def test_a_batch_adds_a_model_and_points_a_device_at_it() -> None:
+    netlist = _netlist("t\nD1 a 0 dm\n.model dm D\n.end\n")
+    with pytest.raises(EditError, match="pass allow_external=True"):
+        with netlist.batch() as batch:
+            batch.add_model_statement("dz", "D")
+            batch.set_model("D1", "dz")
+    with netlist.batch() as batch:
+        batch.add_model_statement("dz", "D")
+        batch.set_model("D1", "dz", allow_external=True)
+    assert batch.result is not None
+    assert batch.result.text == "t\nD1 a 0 dz\n.model dm D\n.model dz D\n.end\n"
+    assert batch.result.diagnostics == ()
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "message"),
+    [
+        (
+            lambda b: b.remove_model_statement("dx"),
+            lambda b: b.add_model_statement("DX", "D"),
+            "is already defined in top level",
+        ),
+        (
+            lambda b: b.add_model_statement("dz", "D"),
+            lambda b: b.add_model_statement("DZ", "D"),
+            "add_model_statement DZ in top level",
+        ),
+    ],
+    ids=["remove and add one name", "add one name twice"],
+)
+def test_a_batch_refuses_a_name_twice(
+    first: Callable[[Batch], None], second: Callable[[Batch], None], message: str
+) -> None:
+    netlist = _netlist("t\n.model dx D\n.end\n")
+    with pytest.raises(EditError, match=message):
+        with netlist.batch() as batch:
+            first(batch)
+            second(batch)
+
+
+def test_a_batch_removes_one_model_and_adds_another() -> None:
+    netlist = _netlist("t\n.model dx D\n.end\n")
+    with netlist.batch() as batch:
+        batch.remove_model_statement("dx")
+        batch.add_model_statement("dz", "D")
+    assert batch.result is not None
+    assert batch.result.text == "t\n.model dz D\n.end\n"

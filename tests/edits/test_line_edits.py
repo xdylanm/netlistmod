@@ -10,7 +10,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from netlistmod import EditError, Netlist
+from netlistmod import DiagnosticCode, EditError, Netlist
 from tests.support.dialects import current_dialect, is_ltspice, ltspice_only, ngspice_only
 
 Operation = Callable[[Netlist], Netlist]
@@ -431,7 +431,6 @@ def test_remove_model_param_never_leaves_a_comment_alone_on_the_last_ltspice_lin
     [
         ("D1 a 0 dm off", "off", "is a flag"),
         ("R1 a 0 1k", "m", "has no parameter `m`"),
-        ("X1 a 0 sub k=1", "k", "subcircuit call"),
         ("K1 L1 L2 0.5", "x", "takes no parameters"),
         ("T1 a 0 b 0 Z0=50\n+ TD=1n ; delay", "td", "length must be given"),
     ],
@@ -546,3 +545,60 @@ def test_no_sequence_of_line_edits_changes_the_signature(choices: list[int]) -> 
             continue
         netlist = operation(netlist)
         assert netlist.signature() == baseline
+
+
+# `remove_param` on an X line (decision 0040 item 2). ngspice refuses a comma on an X line, and
+# only LTspice and xyce write `params:`; the xyce rows are in test_xyce_line_edits.py.
+_BOTH = ("ngspice", "ltspice")
+_LT = ("ltspice",)
+X_REMOVALS: list[tuple[str, str, str, tuple[str, ...]]] = [
+    ("first", "X1 a b s p=3 q=4", "X1 a b s q=4", _BOTH),
+    ("last", "X1 a b s q=4 p=3", "X1 a b s q=4", _BOTH),
+    ("blanks", "X1 a b s P = 3   q=4", "X1 a b s   q=4", _BOTH),
+    ("comment", "X1 a b s p=3 ; note", "X1 a b s ; note", _BOTH),
+    ("own lines", "X1 a b s\n+ p=3\n+ q=4", "X1 a b s\n+ q=4", _BOTH),
+    ("first on a plus line", "X1 a b s\n+ p=3 q=4", "X1 a b s\n+ q=4", _BOTH),
+    ("last plus line", "X1 a b s q=4\n+ p=3 ; c", "X1 a b s q=4 ; c", _BOTH),
+    ("comma", "X1 a b s p=3, q=4", "X1 a b s q=4", _LT),
+    ("keyword, comma", "X1 a b s params: p=3, q=4", "X1 a b s params: q=4", _LT),
+    ("keyword, last", "X1 a b s params: q=4, p=3", "X1 a b s params: q=4", _LT),
+    ("keyword emptied", "X1 a b s params: p=3", "X1 a b s params:", _LT),
+    ("keyword, plus line", "X1 a b s params:\n+ p=3 ; c", "X1 a b s params: ; c", _LT),
+]
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "dialects"),
+    [case[1:] for case in X_REMOVALS],
+    ids=[case[0] for case in X_REMOVALS],
+)
+def test_remove_param_on_an_x_line(before: str, after: str, dialects: tuple[str, ...]) -> None:
+    if current_dialect().value not in dialects:
+        return
+    netlist = _netlist(f"title\n{before}\n.end\n")
+    edited = netlist.remove_param("X1", "p")
+    assert edited.source.text == f"title\n{after}\n.end\n"
+    assert edited.signature() == netlist.signature()
+    with pytest.raises(EditError, match="has no parameter `p`"):
+        edited.remove_param("X1", "p")
+
+
+def test_remove_param_on_an_x_line_refuses_an_unknown_or_repeated_name() -> None:
+    netlist = _netlist("title\nX1 a b s p=1 P=2\n.end\n")
+    with pytest.raises(EditError, match="`X1` has no parameter `q`"):
+        netlist.remove_param("X1", "q")
+    with pytest.raises(
+        EditError, match="remove_param X1 p: parameter `p` is repeated; the edit has no single"
+    ):
+        netlist.remove_param("X1", "p")
+
+
+@ltspice_only
+def test_removing_an_instance_parameter_without_a_default_is_reported() -> None:
+    netlist = _netlist("title\nV1 a 0 1\nX1 a 0 s p=3k\n.subckt s x y\nR1 x y {p}\n.ends\n.end\n")
+    assert netlist.diagnostics == ()
+    edited = netlist.remove_param("X1", "p")
+    assert [entry.code for entry in edited.diagnostics] == [
+        DiagnosticCode.MISSING_INSTANCE_PARAM,
+        DiagnosticCode.UNRESOLVED_PARAM,
+    ]

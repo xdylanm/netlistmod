@@ -18,6 +18,7 @@ from tests.edits.test_edit_properties import (
     _VALUES,
     Case,
     _cases,
+    check_an_addition_and_its_removal_give_the_original,
     check_an_empty_plan_returns_identical_bytes,
     check_each_operation_is_idempotent,
     check_edits_preserve_the_signature,
@@ -56,3 +57,11 @@ def test_text_outside_the_edited_spans_is_unchanged_on_xyce(
 @given(_cases(_XYCE))
 def test_save_then_load_gives_the_same_items_on_xyce(case: Case) -> None:
     check_save_then_load_gives_the_same_items(_XYCE, case)
+
+
+@settings(max_examples=60, deadline=None)
+@given(_circuits(), _STYLES, st.sampled_from(_VALUES))
+def test_an_addition_and_its_removal_give_the_original_on_xyce(
+    circuit: _Circuit, style: _Style, value: str
+) -> None:
+    check_an_addition_and_its_removal_give_the_original(_XYCE, circuit, style, value)

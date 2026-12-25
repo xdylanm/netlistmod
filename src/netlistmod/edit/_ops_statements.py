@@ -1,8 +1,9 @@
-"""Statement operations: ``.param`` and ``.model`` parameters (decision 0007 item 7)."""
+"""Statement operations: ``.param`` lines and ``.model`` lines and their parameters (decisions
+0007 item 7 and 0040)."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from netlistmod.dialects import _XYCE, Dialect
 from netlistmod.document import Scope, ScopePath
@@ -18,9 +19,12 @@ from netlistmod.edit._ops_common import (
     _comment_inside,
     _insert,
     _refuse_over_comment,
+    _removal_edit,
     resolve_scope,
 )
+from netlistmod.edit._ops_directives import classify_text
 from netlistmod.edit._ops_elements import _assign
+from netlistmod.edit._ops_remove import _removal
 from netlistmod.edit.placement import Placement, insertion_point
 from netlistmod.edit.plan import Edit, SlotCheck
 from netlistmod.errors import EditError, ParseError, UnsupportedConstruct
@@ -105,7 +109,9 @@ def set_model_param(
     found = resolve_scope(netlist, scope, in_definition)
     definitions = found.models.get(found.fold(model))
     if not definitions:
-        _refuse_bin_set(netlist, found, model)
+        _refuse_bin_set(
+            netlist, found, model, "set the parameter on the bin it belongs to, by its full name"
+        )
         raise EditError(f"no model `{model}` in {found.describe()}")
     statement = definitions[0]  # ngspice uses the first definition (decision 0006)
     _refuse_blank_path(netlist.dialect, statement.model_type, name, value)
@@ -160,15 +166,15 @@ def _refuse_blank_path(dialect: Dialect, model_type: str, name: str, value: str)
     )
 
 
-def _refuse_bin_set(netlist: Netlist, scope: Scope, model: str) -> None:
+def _refuse_bin_set(netlist: Netlist, scope: Scope, model: str, remedy: str) -> None:
     """Refuse the name of an xyce set of bins (``nch`` for ``nch.1``, ``nch.2``): it names no
-    one model, so the caller names the bin (decision 0031 item 9)."""
+    one model, so the caller names the bin (decision 0031 item 9). ``remedy`` ends the
+    message with what to do instead."""
     bins = model_set(scope, model, Mosfet, binning=model_binning(netlist.scope()))
     if bins:
         listed = ", ".join(f"`{entry.name}`" for entry in bins)
         raise EditError(
-            f"`{model}` names a set of binned models ({listed}), not one model; set the "
-            "parameter on the bin it belongs to, by its full name"
+            f"`{model}` names a set of binned models ({listed}), not one model; {remedy}"
         )
 
 
@@ -200,3 +206,125 @@ def _list_values(
         )
     values = parsed.values if isinstance(parsed, ValueList) else (parsed,)
     return [probe.text[v.span.start : v.span.end] for v in values]
+
+
+def remove_param_statement(
+    netlist: Netlist, name: str, *, scope: ScopePath = (), in_definition: bool = False
+) -> list[Edit]:
+    """Remove the ``.param`` assignment of ``name`` in ``scope`` (on xyce also a
+    ``.GLOBAL_PARAM`` one), and the whole statement when nothing else is on it (decision 0040
+    item 3). ``EditError`` for an unknown name, a name assigned more than once, a ``.subckt``
+    default and a function."""
+    found = resolve_scope(netlist, scope, in_definition)
+    reason = f"remove_param_statement {name}"
+    key = found.fold(name)
+    if key in found.functions:
+        raise EditError(
+            f"{reason}: `{name}` is a function defined in {found.describe()}, not a parameter; "
+            "the library does not edit functions, so edit its line by hand"
+        )
+    assignments = found.params.get(key)
+    if not assignments:
+        raise EditError(f"no parameter `{name}` in {found.describe()}")
+    if len(assignments) > 1:
+        raise EditError(
+            f"{reason}: parameter `{name}` is defined {len(assignments)} times in "
+            f"{found.describe()}; the edit has no single target"
+        )
+    target = assignments[0]
+    if found.definition is not None and any(p is target for p in found.definition.params):
+        raise EditError(
+            f"`{name}` is a default on the `.subckt` line of {found.describe()}, not a `.param` "
+            "line; params.set changes its value"
+        )
+    statement = next(
+        line.item
+        for line in found.lines.find_all(ParamStatement)
+        if isinstance(line.item, ParamStatement)
+        and any(entry is target for entry in line.item.assignments)
+    )
+    # A statement that would be left without an assignment or a function is removed whole.
+    if len(statement.assignments) == 1 and not statement.functions:
+        return [Edit(statement.span, "", reason)]
+    return [_removal_edit(netlist, statement, _removal(netlist, statement, target), reason)]
+
+
+def add_model_statement(
+    netlist: Netlist,
+    name: str,
+    model_type: str,
+    params: Mapping[str, str] | None = None,
+    *,
+    scope: ScopePath = (),
+    in_definition: bool = False,
+    placement: Placement | None = None,
+) -> list[Edit]:
+    """Add ``.model name type(p=v …)`` to ``scope`` (decision 0040 item 4): after its last
+    ``.model``, else before its ``.end`` or ``.ends``, unless ``placement`` says where.
+
+    Each argument must re-parse as exactly the field given, so none can add a second one; the
+    type and the parameters are not validated. ``EditError`` otherwise, and for a name the
+    scope already defines."""
+    found = resolve_scope(netlist, scope, in_definition)
+    what = "add_model_statement"
+    given = dict(params or {})
+    text = conventions.model_line(
+        name, model_type, [conventions.assignment(key, value) for key, value in given.items()]
+    )
+    item = classify_text(netlist, (text,), what)
+    lead = len("probe") + len(conventions.DEFAULT_TERMINATOR)  # classify_text's title line
+    if (
+        not isinstance(item, ModelStatement)
+        or item.name != name
+        or item.model_type != model_type
+        or item.flags
+        or item.trailing_comments
+        or [entry.name for entry in item.params] != list(given)
+        or [
+            text[entry.value.span.start - lead : entry.value.span.end - lead]
+            for entry in item.params
+        ]
+        != list(given.values())
+    ):
+        raise EditError(
+            f"{what}: `{text}` does not re-parse as model `{name}` of type `{model_type}` with "
+            "the parameters given; pass a name, a type and each value as one field"
+        )
+    if found.fold(name) in found.models:
+        raise EditError(
+            f"{what}: model `{name}` is already defined in {found.describe()}; "
+            "set_model_param edits it and remove_model_statement removes it"
+        )
+    if placement is None:
+        models = found.lines.find_all(ModelStatement)
+        if models:
+            point = models[-1].span.end
+        elif found.definition is not None:
+            point = found.definition.ends.span.start
+        else:
+            point = insertion_point(Placement.BEFORE_END, netlist)
+    else:
+        point = insertion_point(placement, netlist, found.path)
+    terminator = conventions.terminator_before(netlist.source, point)
+    slot = SlotCheck((ModelStatement,), "one `.model` line")
+    return [Edit(Span(point, point), text + terminator, f"{what} {name}", (slot,))]
+
+
+def remove_model_statement(
+    netlist: Netlist, name: str, *, scope: ScopePath = (), in_definition: bool = False
+) -> list[Edit]:
+    """Remove the ``.model`` statement that defines ``name`` in ``scope``, with its ``+`` lines
+    and comments (decision 0040 item 5). ``EditError`` for an unknown name, a name defined
+    twice in the scope and the name of an xyce set of bins."""
+    found = resolve_scope(netlist, scope, in_definition)
+    definitions = found.models.get(found.fold(name))
+    if not definitions:
+        _refuse_bin_set(netlist, found, name, "remove each bin by its full name")
+        raise EditError(f"no model `{name}` in {found.describe()}")
+    reason = f"remove_model_statement {name}"
+    if len(definitions) > 1:
+        raise EditError(
+            f"{reason}: model `{name}` is defined {len(definitions)} times in "
+            f"{found.describe()}; the edit has no single target"
+        )
+    return [Edit(definitions[0].span, "", reason)]

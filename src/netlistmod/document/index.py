@@ -510,8 +510,14 @@ class Index:
         conditions: list[Reference] = []
         bins: dict[Reference, tuple[ModelStatement, ...]] = {}
         binning = model_binning(self.root)
+        made: dict[Scope, tuple[Reference, ...]] = {}
         for scope in self.scopes:
+            first = len(references)
             _collect(scope, references, late, targets, conditions, bins, binning)
+            made[scope] = tuple(references[first:])
+        # The references made from each scope, by the scope itself: a repeated definition name
+        # gives two scopes of one path, which `Reference.scope` does not tell apart.
+        self.scope_references: Mapping[Scope, tuple[Reference, ...]] = MappingProxyType(made)
         self.references = tuple(sorted(references, key=lambda ref: ref.span.start))
         self.late_param_uses = frozenset(late)
         # The xyce `.DC` and `.STEP` targets among the references, with what they may name.

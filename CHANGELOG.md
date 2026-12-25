@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.3.0 — unreleased
+
+Removing parameters and models, and adding a model ([#56](https://github.com/xdylanm/netlistmod/issues/56), [#57](https://github.com/xdylanm/netlistmod/issues/57), [#58](https://github.com/xdylanm/netlistmod/issues/58), [decision 0040](docs/decisions/0040-statement-and-instance-parameter-edits.md)). Every change to the public API is an addition, or turns an `EditError` into a success, under [decision 0024](docs/decisions/0024-the-1-0-public-api.md).
+
+Added:
+
+- **`remove_param_statement(name)`**, on `Netlist` and in a batch: removes a `.param` assignment (on xyce also a `.GLOBAL_PARAM` one), and the whole statement when nothing else is on it (#56).
+- **`add_model_statement(name, model_type, params=None)`** and **`remove_model_statement(name)`**: add a `.model` line, or remove one with its `+` lines (#57).
+- **`MISSING_INSTANCE_PARAM`**, a warning on LTspice and xyce on an `X` line that leaves out a parameter its subcircuit reads without a default (#65).
+- **`SubcktInstance.params_keyword_span`** (best-effort), the span of an X line's `params:`, or `None`.
+
+Changed:
+
+- **`remove_param` removes an X line's parameter**, which it refused (#58).
+- **`set_model` to a model that is not defined** needs only `allow_external=True`; it no longer needs an `.include` or `.lib` in scope. The result has `UNRESOLVED_MODEL` (#57).
+
+Fixed:
+
+- **A false `UNRESOLVED_PARAM` on LTspice and xyce** for a parameter without a default that every instance passes, which both solvers run (#65).
+
 ## 1.2.0 — 2026-12-25
 
 Faster first parse, and corrections to how ngspice R, C and L lines are read and edited ([#28](https://github.com/xdylanm/netlistmod/issues/28), [#40](https://github.com/xdylanm/netlistmod/issues/40), [#43](https://github.com/xdylanm/netlistmod/issues/43), [#45](https://github.com/xdylanm/netlistmod/issues/45), [#47](https://github.com/xdylanm/netlistmod/issues/47), [#48](https://github.com/xdylanm/netlistmod/issues/48), [#50](https://github.com/xdylanm/netlistmod/issues/50)). Every change to the public API is a minor addition or best-effort under [decision 0024](docs/decisions/0024-the-1-0-public-api.md) items 2 and 3. The refused ngspice lines are ones ngspice 47 stops on or runs differently from how 1.1.0 read them. LTspice and xyce read every netlist as in 1.1.0; xyce only fills the new `Capacitor.charge_keyword_span`.

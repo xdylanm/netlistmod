@@ -150,6 +150,7 @@ separators=(",", ":"))` encoded as UTF-8.
 | Code | Severity | Span | When |
 |---|---|---|---|
 | `UNRESOLVED_MODEL`, `UNRESOLVED_SUBCKT`, `UNRESOLVED_PARAM`, `UNRESOLVED_ELEMENT` | warning; info if a searched scope has `.include`/`.lib`, or for an LTspice controlling source inside an instance (`X1:Vq`) | the name | reference not found; the message lists the scopes searched. An element reference (K's inductors, a controlling source of F, H or W) is searched in its own scope only |
+| `MISSING_INSTANCE_PARAM` | warning; info if a scope of the definition's chain has `.include`/`.lib` or an opaque block | the X line's subcircuit name | LTspice and xyce: the line leaves out a parameter that its definition reads without a default; one for each line and name (decision 0040 item 1; see below) |
 | `DUPLICATE_DEFINITION` | info (`.param`), warning (`.model`, `.subckt`) | the repeated name | a name defined again in one scope (defaults count as parameters) |
 | `DUPLICATE_ELEMENT` | warning | the repeated designator | case-insensitive |
 | `SUBCKT_PORT_MISMATCH` | warning | the X line's subcircuit name | node count ≠ port count |
@@ -182,6 +183,16 @@ separators=(",", ":"))` encoded as UTF-8.
 Order: by span start, then span end, then code order. `MODEL_TYPE_MISMATCH` (warning, at
 the model name) is specified with the edit layer ([edit-layer.md](./edit-layer.md) §6), because
 its element-to-model-type table serves the same-type rule of `set_model`.
+
+**Parameters without a default** (`instance_params.py`, decision 0040 item 1). On LTspice and
+xyce an unresolved parameter read in a definition is *supplied* when the definition has an
+instance and every instance passes the name, or when the same holds for a definition that
+encloses it; on xyce a read inside a default `q=…` is also satisfied by passing `q`. A supplied
+read gets no `UNRESOLVED_PARAM` (its `Reference.target` stays `None`). Otherwise the read keeps
+it, and each instance that does not pass the name gets `MISSING_INSTANCE_PARAM`. Accessors
+(`R1:R`), sweep targets and function calls are not parameter reads. The index keeps the
+references made from each scope object, since a repeated definition name gives two scopes of one
+path. ngspice stops on a passed parameter without a default, so there nothing is supplied.
 
 ## 5. Formula scan
 

@@ -28,6 +28,7 @@ from netlistmod.document.index import (
     step_quantity,
     walk_nodes,
 )
+from netlistmod.document.instance_params import MissingParam, instance_params
 from netlistmod.document.lines import Line
 from netlistmod.document.models import (
     model_type_allowed,
@@ -124,6 +125,7 @@ class DiagnosticCode(StrEnum):
     NODE_COUNT_MISMATCH = "NODE_COUNT_MISMATCH"
     DIGIT_LEADING_MODEL = "DIGIT_LEADING_MODEL"
     MODEL_IGNORED = "MODEL_IGNORED"
+    MISSING_INSTANCE_PARAM = "MISSING_INSTANCE_PARAM"
 
 
 @dataclass(frozen=True, slots=True)
@@ -266,7 +268,11 @@ def collect_diagnostics(
     ``indented_comments``), which are reported as an :class:`IndentedLine` is."""
     found: list[tuple[DiagnosticCode, Severity, str, Span]] = []
     binning = model_binning(index.root)
+    supplied, missing = instance_params(index)
+    found.extend(_missing_param_finding(index, entry) for entry in missing)
     for reference in index.references:
+        if reference in supplied:
+            continue  # every instance passes it (decision 0040 item 1)
         found.extend(_reference_findings(index, reference))
         if _NODE_COUNT_CHECKS[index.dialect]:
             found.extend(_node_count_findings(index, reference, binning))
@@ -567,6 +573,37 @@ def _reference_findings(
             )
         )
     return findings
+
+
+# What the solver does with an instance that leaves out a parameter without a default.
+_MISSING_PARAM: dict[Dialect, str] = {
+    Dialect.LTSPICE: f"{_SOLVER[Dialect.LTSPICE]} stops on it",
+    _XYCE: (
+        f"{_SOLVER[_XYCE]} stops on it, or silently uses the value that an earlier instance of "
+        "the subcircuit passes"
+    ),
+}
+
+
+def _missing_param_finding(index: Index, entry: MissingParam) -> Finding:
+    """An X line that leaves out a parameter its definition reads (decision 0040 item 1)."""
+    definition = entry.definition
+    searched = tuple(definition.chain())
+    severity: Severity = "warning"
+    message = (
+        f"`{entry.instance.designator}` does not pass `{entry.name}`, which "
+        f"{definition.describe()} reads without a default (searched: "
+        f"{', '.join(candidate.describe() for candidate in searched)})"
+    )
+    if any(candidate.may_define_elsewhere for candidate in searched):
+        severity = "info"
+        message += (
+            "; it may be defined in an `.include` or `.lib` file or an opaque block, which is "
+            "not read"
+        )
+    else:
+        message += f"; {_MISSING_PARAM[index.dialect]}"
+    return (DiagnosticCode.MISSING_INSTANCE_PARAM, severity, message, entry.instance.subckt.span)
 
 
 def _model_place_note(index: Index, scope: Scope, reference: Reference) -> str:

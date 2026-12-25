@@ -357,6 +357,10 @@ def test_the_cases_cover_the_task_list() -> None:
         "directives.replace",
         "directives.remove",
         "add_include",
+        "remove_param",
+        "remove_param_statement",
+        "add_model_statement",
+        "remove_model_statement",
     }
     steps = [step for case in CASES.values() for step in case["steps"]]
     assert any(step[0] == "set_param" and step[2] == "Rser" for step in steps)

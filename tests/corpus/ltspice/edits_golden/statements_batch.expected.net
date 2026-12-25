@@ -1,0 +1,15 @@
+* statements.net: M22 golden input, parameter and model statements (netlistmod)
+V1 in 0 1
+R1 in a {r1}
+X1 a 0 load params: p=3k
+X2 a 0 load params: p=2k
+D1 a 0 dm
+.param r1=1k r2={r1*2}
+.param unused=5 ; read by nothing
+.model dm D(is=1e-14)
+.model dm2 D
+.subckt load x y p=1k q=1
+R1 x y {p*q}
+.ends
+.op
+.end

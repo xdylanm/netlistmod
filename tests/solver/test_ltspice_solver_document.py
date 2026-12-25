@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from netlistmod import DiagnosticCode, Dialect, Netlist, ParseError
+from tests.document.test_instance_params import ROW_15, ROWS, circuit, found
 from tests.support.ltspice import Run, op_steps, run
 from tests.support.solvers import Solver
 
@@ -691,3 +692,51 @@ def test_sweeping_a_quantity_twice_stops_ltspice(solver: Solver, tmp_path: Path)
     )
     assert not run(solver, tmp_path, text).ok
     assert codes(text) == [DiagnosticCode.DUPLICATE_DEFINITION]
+
+
+# S8: a parameter without a default comes from the X lines (decision 0040 item 1). The rows are
+# those of the probe table in m22-tasks.md section 3; `None` means LTspice stops.
+_MISSING_M = DiagnosticCode.MISSING_INSTANCE_PARAM
+_PARAMETER_ROWS: dict[str, float | None] = {
+    "1": 0.75,
+    "2": None,
+    "5": 0.75,
+    "5-same-name": 0.75,
+    "6": None,
+    "7": None,
+    "8-default": None,
+    "8-param": None,
+    "9": 0.75,
+    "9-three-levels": 0.75,
+    "11": None,
+    "13-no-instance": 0.75,
+    "13-in-an-uncalled-definition": 0.75,
+}
+
+
+def _parameter_circuit(body: str) -> str:
+    return circuit(body).replace(".end\n", ".op\n.end\n")
+
+
+@pytest.mark.parametrize("row", list(_PARAMETER_ROWS))
+def test_an_instance_gives_a_parameter_without_a_default(
+    solver: Solver, tmp_path: Path, row: str
+) -> None:
+    body, expected = ROWS[row]
+    if row.startswith("13"):
+        body = f"R9 b 0 3k\n{body}"  # nothing else loads `b`
+    text = _parameter_circuit(body)
+    assert found(netlist(text)) == sorted(expected, key=lambda pair: (pair[1], pair[0].value))
+    voltage = _PARAMETER_ROWS[row]
+    if voltage is None:
+        assert not run(solver, tmp_path, text).ok
+    else:
+        assert succeeds(solver, tmp_path, text).voltage("b") == pytest.approx(voltage, rel=LINEAR)
+
+
+def test_a_default_that_reads_a_missing_parameter_stops_ltspice(
+    solver: Solver, tmp_path: Path
+) -> None:
+    text = _parameter_circuit(ROW_15)
+    assert not run(solver, tmp_path, text).ok
+    assert _MISSING_M in codes(text)

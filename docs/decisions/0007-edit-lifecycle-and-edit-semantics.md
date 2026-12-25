@@ -41,6 +41,8 @@
      otherwise `EditError`. When it does not resolve, `EditError`, unless the caller passes
      `allow_external=True` **and** a searched scope has an opaque `.include`/`.lib`: then the
      edit is made and the new netlist carries the usual `UNRESOLVED_MODEL` info diagnostic.
+     (Amended by [decision 0040](0040-statement-and-instance-parameter-edits.md) item 7:
+     `allow_external=True` suffices, with or without an `.include`.)
      `set_model` replaces an existing model name; adding a model to an element that has none is
      an `EditError`. At load, the new warning `MODEL_TYPE_MISMATCH` marks an element whose
      resolved model has a type not allowed for its letter (the table is data,

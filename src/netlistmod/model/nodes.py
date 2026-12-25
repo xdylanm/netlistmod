@@ -810,6 +810,7 @@ class SubcktInstance(Component):
     """An ``X`` line: its nodes, the subcircuit name and the parameter overrides."""
 
     subckt: SubcktReference
+    params_keyword_span: Span | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

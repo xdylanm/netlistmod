@@ -78,4 +78,7 @@ def test_the_cases_cover_every_operation() -> None:
         "remove_value",
         "remove_param",
         "remove_model_param",
+        "remove_param_statement",
+        "add_model_statement",
+        "remove_model_statement",
     }

@@ -562,3 +562,26 @@ def test_a_crafted_change_of_a_y_type_is_refused() -> None:
     netlist = _netlist("YDELAY d1 a 0 in 0 TD=1n\nR1 a 0 1\n")
     with pytest.raises(EditError, match="does not parse"):
         netlist.apply([Edit(_token(netlist, "YDELAY"), "YACC")])
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("X1 a b s p=3 q=4", "X1 a b s q=4"),
+        ("X1 a b s q=4 p=3", "X1 a b s q=4"),
+        ("X1 a b s P = 3   q=4", "X1 a b s   q=4"),
+        ("X1 a b s p=3 ; note", "X1 a b s ; note"),
+        ("X1 a b s\n+ p=3\n+ q=4", "X1 a b s\n+ q=4"),
+        ("X1 a b s\n+ p=3 q=4", "X1 a b s\n+ q=4"),
+        ("X1 a b s q=4\n+ p=3 ; c", "X1 a b s q=4 ; c"),
+        ("X1 a b s params: p=3", "X1 a b s params:"),
+        ("X1 a b s params:\n+ p=3 ; c", "X1 a b s params: ; c"),
+    ],
+)
+def test_remove_param_on_an_x_line(before: str, after: str) -> None:
+    netlist = Netlist.from_text(f"title\n{before}\n.end\n", dialect=_XYCE)
+    edited = netlist.remove_param("X1", "p")
+    assert edited.source.text == f"title\n{after}\n.end\n"
+    assert edited.signature() == netlist.signature()
+    with pytest.raises(EditError, match="has no parameter `p`"):
+        edited.remove_param("X1", "p")

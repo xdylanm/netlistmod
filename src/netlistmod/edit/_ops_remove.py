@@ -52,6 +52,7 @@ from netlistmod.model.nodes import (
     Mesfet,
     ModelStatement,
     OsdiDevice,
+    ParamStatement,
     PortSource,
     Resistor,
     SpecialFunction,
@@ -88,11 +89,6 @@ def remove_param(
     fold = netlist.scope(scope).fold
     folded = fold(name)
     ltspice = _LTSPICE_FORMS[netlist.dialect]
-    if isinstance(element, SubcktInstance):
-        raise EditError(
-            f"`{designator}` is a subcircuit call: its instance parameters cannot be removed "
-            "(set_instance_param sets them)"
-        )
     held = _values_in_model(element)
     if held is not None:
         raise EditError(
@@ -121,6 +117,7 @@ def remove_param(
         AcceleratedMass,
         Memristor,
         DigitalDevice,
+        SubcktInstance,
     )
     if not isinstance(element, takes):
         raise EditError(f"`{designator}` is {_a_kind(element)} line and takes no parameters")
@@ -237,7 +234,7 @@ def remove_model_param(
 
 def _removal(
     netlist: Netlist,
-    owner: Component | ModelStatement,
+    owner: Component | ModelStatement | ParamStatement,
     param: ParamAssignment,
 ) -> Span:
     """The text a removed field takes with it, chosen from where the field sits on its physical
@@ -253,12 +250,18 @@ def _removal(
     3. alone on its line: from the line break that ends the line before (with a ``\\``
        continuation's backslashes and the blanks before them) to the end of the field, so that
        what followed the field, a comment say, moves to the end of the line before.
+
+    The first parameter of an X line's list (after ``params:``, else after the subcircuit's
+    name) or of a ``.param`` goes with the separator after it, as in case 1's ``(``, only when
+    that separator holds a comma, which may not stand first in the list (decision 0040 item 2).
     """
     comment = _comment_inside(owner, param.span)
     if comment is not None:
         where = (
             f"model `{owner.name}`"
             if isinstance(owner, ModelStatement)
+            else f"`{owner.keyword}`"
+            if isinstance(owner, ParamStatement)
             else f"`{owner.designator}`"
         )
         raise _refuse_over_comment(netlist, comment, f"`{param.name}=` of {where}")
@@ -269,10 +272,9 @@ def _removal(
     after = min((span.start for span in spans if span.start >= param.span.end), default=None)
     followed = after is not None and "\n" not in text[param.span.end : after]
     if "\n" not in text[before : param.span.start]:
-        opened = (
+        opened = before == _list_start(owner) and (
             isinstance(owner, ModelStatement)
-            and owner.open_paren_span is not None
-            and before == owner.open_paren_span.end
+            or (after is not None and "," in text[param.span.end : after])
         )
         if opened and followed and after is not None:
             return Span(param.span.start, after)
@@ -292,11 +294,25 @@ def _removal(
     return Span(start, param.span.end)
 
 
-def _field_spans(owner: Component | ModelStatement) -> list[Span]:
+def _list_start(owner: Component | ModelStatement | ParamStatement) -> int | None:
+    """Where the list of parameters starts, on a line where no comma may follow that place: the
+    first parameter goes with the separator after it, so that no comma is left there."""
+    if isinstance(owner, ModelStatement):
+        return owner.open_paren_span.end if owner.open_paren_span is not None else None
+    if isinstance(owner, ParamStatement):
+        return owner.span.start + len(owner.keyword)
+    if isinstance(owner, SubcktInstance):
+        return (owner.params_keyword_span or owner.subckt.span).end
+    return None
+
+
+def _field_spans(owner: Component | ModelStatement | ParamStatement) -> list[Span]:
     """The spans of a line's fields, its designator or keyword among them; not its own span or
     its comments."""
     assert is_dataclass(owner)
     found: list[Span] = []
+    if isinstance(owner, ParamStatement):
+        found.append(Span(owner.span.start, owner.span.start + len(owner.keyword)))
     for field in fields(owner):
         if field.name in {"span", "trailing_comments"}:
             continue

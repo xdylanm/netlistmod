@@ -164,10 +164,12 @@ def test_set_model_accepts_a_name_from_an_opaque_source_when_told() -> None:
         assert "D1 a 0 elsewhere" in edited.source.text
 
 
-def test_set_model_refuses_a_name_with_no_opaque_source() -> None:
+def test_set_model_warns_of_a_name_with_no_opaque_source() -> None:
     netlist = _netlist("D1 a 0 dm\n.model dm D\n")
-    with pytest.raises(EditError, match="is not defined"):
-        netlist.set_model("D1", "elsewhere", allow_external=True)
+    with pytest.raises(EditError, match="is not defined .*pass allow_external=True"):
+        netlist.set_model("D1", "elsewhere")
+    edited = netlist.set_model("D1", "elsewhere", allow_external=True)
+    assert [entry.severity for entry in edited.diagnostics] == ["warning"]
 
 
 def test_may_define_elsewhere_marks_the_scope_of_an_opaque_source() -> None:

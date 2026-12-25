@@ -264,11 +264,25 @@ def test_set_is_idempotent() -> None:
         (
             "t\n.end\n",
             lambda n: n.directives.add(".model dm d"),
-            "`.model` line cannot be added, and set_model_param edits an existing one",
+            "`.model` line, not a directive; use add_model_statement$",
+        ),
+        (
+            "t\n.model dm d\n.end\n",
+            lambda n: n.directives.remove(n.lines[1]),
+            "set_model_param edits a model and remove_model_statement removes it$",
+        ),
+        (
+            "t\n.model dm d\n.end\n",
+            lambda n: n.directives.replace(n.lines[1], ".op"),
+            "set_model_param edits a model and remove_model_statement removes it$",
         ),
         ("t\n.end\n", lambda n: n.directives.add("* comment"), "comment line, not a directive"),
         ("t\n.end\n", lambda n: n.directives.add(".title other"), "`.title` line"),
-        ("t\n.param a=1\n.end\n", lambda n: n.directives.remove(n.lines[1]), "edited, not removed"),
+        (
+            "t\n.param a=1\n.end\n",
+            lambda n: n.directives.remove(n.lines[1]),
+            "params.set edits a parameter and remove_param_statement removes one$",
+        ),
         ("t\n.end\n", lambda n: n.directives.remove(n.lines[0]), "title line"),
         ("t\n\n.end\n", lambda n: n.directives.remove(n.lines[1]), "blank line"),
         ("t\n.end\n", lambda n: n.directives.remove(n.lines[1]), "`.end` line"),

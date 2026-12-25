@@ -123,14 +123,18 @@ def _property_hint(item: TopLevelItem) -> str:
     if isinstance(item, ParamStatement):
         return "; use params.set"
     if isinstance(item, ModelStatement):
-        return "; a `.model` line cannot be added, and set_model_param edits an existing one"
+        return "; use add_model_statement"
     if isinstance(item, FuncStatement):
         return "; a `.func` line cannot be added or edited by the library; edit it by hand"
     return ""
 
 
-def _is_property(item: TopLevelItem) -> bool:
-    return isinstance(item, ModelStatement | ParamStatement)
+def _removal_hint(item: TopLevelItem) -> str:
+    if isinstance(item, ParamStatement):
+        return "; params.set edits a parameter and remove_param_statement removes one"
+    if isinstance(item, ModelStatement):
+        return "; set_model_param edits a model and remove_model_statement removes it"
+    return ""
 
 
 def _describe_item(item: object) -> str:
@@ -233,7 +237,7 @@ def _directive_line(netlist: Netlist, target: Line | object, what: str) -> Line:
     if not isinstance(item, _DIRECTIVE_LINES):
         raise EditError(
             f"{what}: line {line.first_line} is a {_describe_item(item)}, not a directive"
-            + ("; parameters and models are edited, not removed" if _is_property(item) else "")
+            + _removal_hint(item)
         )
     if line.scope:
         raise EditError(
