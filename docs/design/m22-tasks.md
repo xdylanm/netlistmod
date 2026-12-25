@@ -175,6 +175,7 @@ Each operation sees the netlist the batch was opened on. To test and document:
 | remove `a` and `b` of `.param a=1 b=2 c=3`; `p` and `q` of an X line | works |
 | remove every assignment of a `.param` with several | `EditError` (`.param` alone does not parse); use separate calls |
 | the same with commas between | `EditError`, overlapping edits |
+| LTspice: remove `p` and `q` of `X1 … p=2 q=2, r=3` or `.param p=0 q=1, r=3` (a comma left first) | `EditError` from verification; use separate calls |
 | remove `a` and `params.set("a", …)` | `EditError`, overlapping edits |
 | add a model and `set_model` to it | needs `allow_external=True`; the result has no `UNRESOLVED_MODEL` |
 | remove a model and add the same name | `EditError`, already defined; use separate calls |
@@ -258,3 +259,7 @@ python -m pytest --no-cov -q -m solver <the solver files changed>
   comma rules of 4.2 and 4.3 no longer ask for the same line. On xyce an X line's `m=` defines
   nothing (4.1). `instance_params` looked at every instance for every read; it now folds each
   line's names once and caches the lines that lack a name.
+- **2026-12-25, recheck.** A batch removing two neighbours left the comma after the second first
+  in the list, which LTspice loads and stops on. Verification now refuses that for a statement
+  that lost a parameter (`verify.check_first_comma`). This includes a single removal from a line
+  that already had such a comma.

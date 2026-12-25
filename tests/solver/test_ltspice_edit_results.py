@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from netlistmod import DiagnosticCode, Dialect, Netlist, OpDirective
+from netlistmod import DiagnosticCode, Dialect, EditError, Netlist, OpDirective
 from tests.support.ltspice import ac, op, op_steps, run, tran_rows
 from tests.support.raw import sweeps
 from tests.support.solvers import Solver
@@ -398,3 +398,16 @@ def test_remove_param_beside_a_comma_and_a_line_break(
     assert _out(solver, tmp_path / "before", netlist) == pytest.approx(2.25, rel=LINEAR)
     edited = netlist.remove_param("X1", "p")
     assert _out(solver, tmp_path / "after", edited) == pytest.approx(2.4, rel=LINEAR)
+
+
+@pytest.mark.parametrize("left", ["X1 out 0 s, r=1k", "X1 out 0 s r=1k\n.param, t=1"])
+def test_a_comma_before_the_first_parameter_stops_ltspice(
+    solver: Solver, tmp_path: Path, left: str
+) -> None:
+    # What a batch removing `p` and `q` before such a comma would write; the batch is refused.
+    text = f"divider\nV1 in 0 3\nR0 in out 1k\n{left}\n.subckt s x y r=1k\nR1 x y {{r}}\n.ends\n"
+    assert not run(solver, tmp_path, f"{text}.op\n.end\n").ok
+    netlist = _netlist(_INSTANCE.format(params="p=2k q=2k, r=3k"))
+    with pytest.raises(EditError, match="use a separate call"), netlist.batch() as batch:
+        batch.remove_param("X1", "p")
+        batch.remove_param("X1", "q")

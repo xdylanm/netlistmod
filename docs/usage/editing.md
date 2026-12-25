@@ -576,7 +576,8 @@ netlistmod.errors.EditError: directives.add: `.model dm D` is a `.model` line, n
 on it. `add_model_statement` writes one `.model` line, after the last `.model` of the scope or
 before its `.end`, and `remove_model_statement` removes one with its `+` lines. `remove_param`
 also removes an X line's instance parameter. What still refers to a removed name is reported, not
-refused.
+refused. In a batch, removing neighbouring parameters separated by a comma can be refused; use
+separate calls.
 
 ```python
 >>> parts = Netlist.from_text(
