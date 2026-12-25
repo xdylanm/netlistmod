@@ -19,12 +19,11 @@ from netlistmod.edit._ops_common import (
     _comment_inside,
     _insert,
     _refuse_over_comment,
-    _removal_edit,
     resolve_scope,
 )
 from netlistmod.edit._ops_directives import classify_text
 from netlistmod.edit._ops_elements import _assign
-from netlistmod.edit._ops_remove import _removal
+from netlistmod.edit._ops_remove import _removal_edits
 from netlistmod.edit.placement import Placement, insertion_point
 from netlistmod.edit.plan import Edit, SlotCheck
 from netlistmod.errors import EditError, ParseError, UnsupportedConstruct
@@ -246,7 +245,7 @@ def remove_param_statement(
     # A statement that would be left without an assignment or a function is removed whole.
     if len(statement.assignments) == 1 and not statement.functions:
         return [Edit(statement.span, "", reason)]
-    return [_removal_edit(netlist, statement, _removal(netlist, statement, target), reason)]
+    return _removal_edits(netlist, statement, target, reason)
 
 
 def add_model_statement(

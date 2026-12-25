@@ -287,7 +287,7 @@ On xyce a call to a function that no visible `.FUNC` (or `.PARAM` function) defi
 
 ### `MISSING_INSTANCE_PARAM`
 
-On LTspice and xyce, a subcircuit may read a parameter that has no default and no `.param`, and each `X` line passes it. An `X` line that leaves it out gets this warning on its subcircuit name, one for each name; LTspice stops on it, and Xyce stops or silently uses the value an earlier instance passes. `info` when an `.include`, a `.lib` or an opaque block may define the name. ngspice stops on a passed parameter without a default, so there this is never reported and the read is `UNRESOLVED_PARAM`.
+On LTspice and xyce, a subcircuit may read a parameter that has no default and no `.param`, and each `X` line passes it. An `X` line that leaves it out gets this warning on its subcircuit name, one for each name; LTspice stops on it, and Xyce stops or silently uses the value an earlier instance passes. `info` when an `.include`, a `.lib` or an opaque block may define the name. On Xyce `m=` on an `X` line is the multiplier and defines no `m` in the body, so a read of `m` is `UNRESOLVED_PARAM` only. ngspice stops on a passed parameter without a default, so there this is never reported and the read is `UNRESOLVED_PARAM`.
 
 ```python
 >>> report("t\nX1 a 0 s\n.subckt s x y\nR1 x y {p}\n.ends\n.end\n", Dialect.LTSPICE)

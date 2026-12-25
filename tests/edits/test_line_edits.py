@@ -567,6 +567,44 @@ X_REMOVALS: list[tuple[str, str, str, tuple[str, ...]]] = [
 ]
 
 
+# A comma beside a line break, which only LTspice takes on an X line: the line break and the
+# comments stay, and the comma goes.
+X_COMMA_REMOVALS: list[tuple[str, str, str]] = [
+    ("ends the line", "X1 a b s p=1k,\n+ q=2k", "X1 a b s\n+ q=2k"),
+    ("starts the next line", "X1 a b s p=1k\n+ , q=2k", "X1 a b s\n+ q=2k"),
+    ("no blank", "X1 a b s p=1k\n+ ,q=2k", "X1 a b s\n+ q=2k"),
+    ("blank before", "X1 a b s p=1k ,\n+ q=2k", "X1 a b s\n+ q=2k"),
+    ("own line", "X1 a b s p=1k\n+ ,\n+ q=2k", "X1 a b s\n+ \n+ q=2k"),
+    ("keyword, ends", "X1 a b s params: p=1k,\n+ q=2k", "X1 a b s params:\n+ q=2k"),
+    ("keyword, starts", "X1 a b s params:\n+ p=1k\n+ , q=2k", "X1 a b s params:\n+ q=2k"),
+    ("comment after", "X1 a b s p=1k\n+ , q=2k ; c", "X1 a b s\n+ q=2k ; c"),
+    ("comma in a comment", "X1 a b s p=1k ; a, b\n+ q=2", "X1 a b s ; a, b\n+ q=2"),
+    ("last, ends before", "X1 a b s q=4,\n+ p=3", "X1 a b s q=4"),
+    ("last, starts its line", "X1 a b s q=4\n+ , p=3", "X1 a b s q=4"),
+    ("last, blank before", "X1 a b s q=4 ,\n+ p=3 ; c", "X1 a b s q=4 ; c"),
+    ("last, comment line after", "X1 a b s q=4,\n+ p=3\n+ ; c", "X1 a b s q=4 ; c"),
+    ("middle", "X1 a b s q=4,\n+ p=3, r=1", "X1 a b s q=4,\n+ r=1"),
+    ("middle, both lines", "X1 a b s q=4,\n+ p=3\n+ , r=1", "X1 a b s q=4\n+ , r=1"),
+]
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [case[1:] for case in X_COMMA_REMOVALS],
+    ids=[case[0] for case in X_COMMA_REMOVALS],
+)
+def test_remove_param_beside_a_comma_and_a_line_break(
+    before: str, after: str, newline: str
+) -> None:
+    if current_dialect().value != "ltspice":
+        return
+    netlist = _netlist(f"title\n{before}\n.end\n".replace("\n", newline))
+    edited = netlist.remove_param("X1", "p")
+    assert edited.source.text == f"title\n{after}\n.end\n".replace("\n", newline)
+    assert edited.signature() == netlist.signature()
+
+
 @pytest.mark.parametrize(
     ("before", "after", "dialects"),
     [case[1:] for case in X_REMOVALS],

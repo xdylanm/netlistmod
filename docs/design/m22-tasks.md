@@ -1,6 +1,6 @@
 # M22 task list — statement and parameter edits
 
-> **Status:** ACTIVE (planned 2026-12-25; not implemented)
+> **Status:** ACTIVE (implemented 2026-12-25; in review)
 > **Follows:** [v1.3-plan.md](./v1.3-plan.md) section 4. **Decision:** [0040](../decisions/0040-statement-and-instance-parameter-edits.md) (proposed).
 > **Governed by:** [architecture.md](../architecture.md) §2, §7, §10, §17; [decision 0007](../decisions/0007-edit-lifecycle-and-edit-semantics.md), [0010](../decisions/0010-phase-1-close-out.md) item 5, [0019](../decisions/0019-transmission-lines.md) item 11, [0024](../decisions/0024-the-1-0-public-api.md).
 
@@ -60,6 +60,7 @@ New module `src/netlistmod/document/instance_params.py`, used by `diagnostics.py
 - **Which scope made a reference:** `Reference.scope` is a path, and a repeated definition name gives two scopes with one path. So `Index` keeps `scope_references: Mapping[Scope, tuple[Reference, ...]]`, filled in the `_collect` loop.
 - **Instances of a definition:** every `SubcktInstance` of every scope, grouped by `definition_scope(scope, element.subckt.name)` (the scope object, so a second definition of a name has none).
 - **An X line passes a read** when it has a parameter of the same folded name. On xyce a read inside a default `q=…` (the reference's owner is the definition and its span lies in that `ParamAssignment`) is also satisfied by passing `q`.
+- **Names that define nothing:** a third per-dialect table. On xyce `m=` on an X line is the multiplier and defines nothing in the body, so a read of `m` keeps `UNRESOLVED_PARAM` and gets no `MISSING_INSTANCE_PARAM`. LTspice reads it. ngspice has no entry to apply.
 - **Supplied:** an enclosing definition has at least one instance and all of them pass the name; or this definition has at least one instance and all of them pass the read. Only the lexical `parent` chain is walked, so recursion ends.
 - **Effect.** A supplied read: no diagnostic. Otherwise the read keeps `UNRESOLVED_PARAM` exactly as now. If no enclosing definition supplies the name, each direct instance that does not pass it gets one `MISSING_INSTANCE_PARAM` for each folded name, spelled as in the first read.
 - `Reference.target` stays `None`, and the references are unchanged.
@@ -75,7 +76,13 @@ Use `scope.describe()` and the existing `_SOLVER` names. Expected codes for the 
 
 ### 4.2 `remove_param` on an X line (#58)
 
-Drop the refusal in `edit/_ops_remove.py` and add `SubcktInstance` to `takes`. `_removal` keeps its rules, with one addition: when the parameter is the first of its list, a field follows it on the same line, **and the gap between them holds a comma**, the field goes with the separator after it. The list starts after `params:` when the line has one, else after the subcircuit's name.
+Drop the refusal in `edit/_ops_remove.py` and add `SubcktInstance` to `takes`. `_removal` keeps its rules, with two additions about commas. A comma is one in the source between two fields, outside comments, on the same line or across line breaks. The list starts after `params:` when the line has one, else after the subcircuit's name.
+
+- When the parameter is the first of its list and **the gap to the next field holds a comma**, that comma goes: with the separator after the field when the field and the comma share a line, else on its own, keeping the line break and any comments.
+- When the parameter is not the first, the gap before it holds a comma, and no field follows it or another comma does (the comma after it survives the removal), the comma before it goes in the same way. So `X1 a b s q=4,` / `+ p=3` gives `X1 a b s q=4`.
+- Removals on other lines do not change.
+
+A comma removed on its own takes the blanks after it, unless it ends a line. In one batch, removing two parameters may then overlap (`p=1` / `+ , q=2`, remove both): an `EditError`; use separate calls.
 
 This needs the span of `params:`: `SubcktInstance.params_keyword_span: Span | None = None` (last field), from `_ParamsMarker(span)` through `_XRest` in `model/_tree.py` and `model/_rules_elements.py`. `_field_spans` then sees it as a field, which is also what keeps `params:` in place.
 
@@ -93,6 +100,9 @@ This needs the span of `params:`: `SubcktInstance.params_keyword_span: Span | No
 | LTspice `X1 a b s params: q=4, p=3` | `X1 a b s params: q=4` |
 | LTspice, xyce `X1 a b s params: p=3` | `X1 a b s params:` |
 | LTspice, xyce `X1 a b s params:` / `+ p=3 ; c` | `X1 a b s params: ; c` |
+| LTspice `X1 a b s p=3,` / `+ q=4` | `X1 a b s` / `+ q=4` |
+| LTspice `X1 a b s p=3` / `+ , q=4` | `X1 a b s` / `+ q=4` |
+| LTspice `X1 a b s q=4,` / `+ p=3` | `X1 a b s q=4` |
 
 ngspice and xyce refuse a comma there at load. Errors: ``` `X1` has no parameter `p` ``` and ``remove_param X1 p: parameter `p` is repeated; the edit has no single target`` (both exist; xyce refuses a repeat at load).
 
@@ -106,7 +116,7 @@ ngspice and xyce refuse a comma there at load. Errors: ``` `X1` has no parameter
 4. More than one entry (defaults and `.GLOBAL_PARAM` count): ``remove_param_statement a: parameter `a` is defined 2 times in top level; the edit has no single target``
 5. A `.subckt` default, by identity: ``` `a` is a default on the `.subckt` line of subcircuit `s`, not a `.param` line; params.set changes its value ```
 
-Then find the `ParamStatement` that holds the assignment, by identity. If it has no other assignment and no function, remove `statement.span` (its `+` lines and comments go too). Otherwise use `_removal_edit(_removal(…))`, extended to `ParamStatement`: the keyword counts as a field (its span is `span.start` plus `len(keyword)`), the list starts after it, and the comma rule of 4.2 applies.
+Then find the `ParamStatement` that holds the assignment, by identity. If it has no other assignment and no function, remove `statement.span` (its `+` lines and comments go too). Otherwise use `_removal_edit(_removal(…))`, extended to `ParamStatement`: the keyword counts as a field (its span is `span.start` plus `len(keyword)`), the list starts after it, and the comma rules of 4.2 apply.
 
 | Statement (remove `a`) | Result |
 |---|---|
@@ -120,6 +130,9 @@ Then find the `ParamStatement` that holds the assignment, by identity. If it has
 | xyce `.param b=2, a=1, c=3` | `.param b=2, c=3` |
 | xyce `.param a=1 f(x)={x}` | `.param f(x)={x}` |
 | xyce `.global_param a=1` | line gone |
+| LTspice, xyce `.param a=1,` / `+ r=3` | `.param` / `+ r=3` |
+| LTspice, xyce `.param` / `+ a=1,` / `+ r=3` | `.param` / `+ r=3` |
+| LTspice, xyce `.param b=2,` / `+ a=1` | `.param b=2` |
 
 ### 4.4 `add_model_statement` (#57)
 
@@ -241,4 +254,7 @@ python -m pytest --no-cov -q -m solver <the solver files changed>
     removal only when it is present, so the existing idempotence property covers them.
   - `test_set_model_refuses_a_name_with_no_opaque_source` is now `..._warns_of_...`, and the
     LTspice golden cover test lists the new operations too.
-
+- **2026-12-25, review.** A comma across a line break was left behind, on which LTspice stops: the
+  comma rules of 4.2 and 4.3 no longer ask for the same line. On xyce an X line's `m=` defines
+  nothing (4.1). `instance_params` looked at every instance for every read; it now folds each
+  line's names once and caches the lines that lack a name.

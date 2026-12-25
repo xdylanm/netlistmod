@@ -7,9 +7,12 @@ ngspice reports what it did before, and never ``MISSING_INSTANCE_PARAM``.
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
-from netlistmod import Diagnostic, DiagnosticCode, Netlist
+from netlistmod import Diagnostic, DiagnosticCode, Dialect, Netlist
+from netlistmod.document import instance_params
 from tests.support.dialects import current_dialect, is_ltspice, ltspice_only
 
 C = DiagnosticCode
@@ -195,3 +198,46 @@ def test_a_default_that_reads_a_parameter_stops_ltspice_when_only_it_is_passed()
     # Row 15: xyce leaves the passed default's expression unread, LTspice does not.
     netlist = Netlist.from_text(circuit(ROW_15), dialect=current_dialect())
     assert [entry.code for entry in netlist.diagnostics] == [M, U]
+
+
+# `m=` on an X line: LTspice reads it as any parameter; on xyce it is the multiplier of the
+# instance and defines nothing in the body. The rows are those of the two solver tests.
+_M_S = ".subckt s x y\nR1 x y {m*1k}\n.ends\n"
+M_ROWS: dict[str, str] = {
+    "m": f"X1 b 0 s m=2\n{_M_S}",
+    "params": f"X1 b 0 s params: m=2\n{_M_S}",
+    "enclosing": (
+        "X1 b 0 outer m=2\n.subckt outer x y\n.subckt inner x y\nR1 x y {m*1k}\n.ends\n"
+        "X2 x y inner\n.ends\n"
+    ),
+    "default": "X1 b 0 s m=2\n.subckt s x y k={m}\nR1 x y {k*1k}\n.ends\n",
+}
+
+
+@ltspice_only
+@pytest.mark.parametrize("row", list(M_ROWS))
+def test_ltspice_reads_an_m_that_an_instance_passes(row: str) -> None:
+    netlist = Netlist.from_text(circuit(M_ROWS[row]), dialect=current_dialect())
+    assert netlist.diagnostics == ()
+
+
+@ltspice_only
+@pytest.mark.parametrize("reads", [1, 50])
+def test_instances_are_looked_at_once_however_many_the_reads(
+    monkeypatch: pytest.MonkeyPatch, reads: int
+) -> None:
+    """The instance parameters of a line are folded once, and the lines that lack a name are
+    sought once for each name, so the work does not grow as lines times reads."""
+    counts = {"_passed_names": 0, "_lacking": 0}
+    for name in counts:
+        original = getattr(instance_params, name)
+
+        def counted(*args: object, _name: str = name, _original: Any = original) -> object:
+            counts[_name] += 1
+            return _original(*args)
+
+        monkeypatch.setattr(instance_params, name, counted)
+    lines = "".join(f"X{i} b 0 s p=1k\n" for i in range(20))
+    body = "".join(f"R{i + 1} x y {{p}}\n" for i in range(reads))
+    Netlist.from_text(circuit(f"{lines}.subckt s x y\n{body}.ends\n"), dialect=Dialect.LTSPICE)
+    assert counts == {"_passed_names": 20, "_lacking": 1}

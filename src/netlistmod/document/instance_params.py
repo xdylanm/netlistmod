@@ -4,8 +4,10 @@ On LTspice and Xyce a parameter that a definition's body reads, with no default 
 in an enclosing scope, takes the value an instance passes. Both solvers look a name up where the
 definition stands, never where it is called (``scoping.md`` of each). So a read is supplied when
 every instance of its definition passes the name, or every instance of an enclosing definition
-does; otherwise each ``X`` line that leaves the name out is reported. ngspice 47 stops on a passed
-parameter without a default, so there a read is unresolved whatever the instances pass.
+does; otherwise each ``X`` line that leaves the name out is reported. A name that an instance's
+parameter cannot define (xyce's multiplier ``m``) stays unresolved, and no line is reported for it.
+ngspice 47 stops on a passed parameter without a default, so there a read is unresolved whatever
+the instances pass.
 """
 
 from __future__ import annotations
@@ -29,6 +31,13 @@ _PASSED_DEFAULT_UNREAD: dict[Dialect, bool] = {
     Dialect.NGSPICE: False,
     Dialect.LTSPICE: False,
     _XYCE: True,
+}
+# The names that an instance's parameter does not define in the body: on xyce `m=` is the
+# instance's multiplier, and Xyce 7.10 stops on a body that reads `m`. LTspice 26.1.1 reads it.
+_DEFINE_NOTHING: dict[Dialect, frozenset[str]] = {
+    Dialect.NGSPICE: frozenset(),
+    Dialect.LTSPICE: frozenset(),
+    _XYCE: frozenset({"m"}),
 }
 
 
@@ -58,19 +67,37 @@ def instance_params(index: Index) -> tuple[frozenset[Reference], tuple[MissingPa
                     called = definition_scope(scope, element.subckt.name)
                     if called is not None:
                         instances.setdefault(called, []).append(element)
+    # Each line's names are folded once, and the lines that lack a name are sought once for each
+    # definition and name, so the work does not grow as lines times reads.
+    nothing = _DEFINE_NOTHING[index.dialect]
+    passed = {
+        call.span.start: _passed_names(definition, call, nothing)
+        for definition, calls in instances.items()
+        for call in calls
+    }
+    lacked: dict[tuple[Scope, frozenset[str]], list[SubcktInstance]] = {}
+    enclosing: dict[tuple[Scope, str], bool] = {}
+    reported: set[tuple[Scope, str, frozenset[str]]] = set()
     supplied: set[Reference] = set()
     missing: dict[tuple[int, str], MissingParam] = {}
     for scope, found in reads.items():
         for read in found:
             key = scope.fold(read.name)
-            if _from_enclosing(scope.parent, key, instances):
+            if (scope, key) not in enclosing:
+                enclosing[scope, key] = _from_enclosing(scope.parent, key, instances, passed)
+            if enclosing[scope, key]:
                 supplied.add(read)
                 continue
             accepted = _accepted(scope, read)
             calls = instances.get(scope, [])
-            lacking = [call for call in calls if not _passes(scope, call, accepted)]
+            if (scope, accepted) not in lacked:
+                lacked[scope, accepted] = _lacking(calls, accepted, passed)
+            lacking = lacked[scope, accepted]
             if calls and not lacking:
                 supplied.add(read)
+            if key in nothing or (scope, key, accepted) in reported:
+                continue
+            reported.add((scope, key, accepted))
             for call in lacking:
                 missing.setdefault((call.span.start, key), MissingParam(call, scope, read.name))
     ordered = sorted(missing.values(), key=lambda entry: entry.instance.span.start)
@@ -106,17 +133,32 @@ def _accepted(scope: Scope, read: Reference) -> frozenset[str]:
     return frozenset(names)
 
 
-def _passes(scope: Scope, instance: SubcktInstance, names: frozenset[str]) -> bool:
-    return any(scope.fold(param.name) in names for param in instance.params)
+def _passed_names(
+    definition: Scope, instance: SubcktInstance, nothing: frozenset[str]
+) -> frozenset[str]:
+    """The folded names that an instance's parameters define in its definition."""
+    return frozenset(definition.fold(param.name) for param in instance.params) - nothing
+
+
+def _lacking(
+    calls: list[SubcktInstance],
+    names: frozenset[str],
+    passed: Mapping[int, frozenset[str]],
+) -> list[SubcktInstance]:
+    """The instances that pass none of ``names``."""
+    return [call for call in calls if passed[call.span.start].isdisjoint(names)]
 
 
 def _from_enclosing(
-    scope: Scope | None, key: str, instances: Mapping[Scope, list[SubcktInstance]]
+    scope: Scope | None,
+    key: str,
+    instances: Mapping[Scope, list[SubcktInstance]],
+    passed: Mapping[int, frozenset[str]],
 ) -> bool:
     """Whether every instance of an enclosing definition passes the folded name ``key``."""
     while scope is not None:
         calls = instances.get(scope, [])
-        if calls and all(_passes(scope, call, frozenset({key})) for call in calls):
+        if calls and all(key in passed[call.span.start] for call in calls):
             return True
         scope = scope.parent
     return False

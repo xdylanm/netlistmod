@@ -193,7 +193,7 @@ def remove_param(
             f"`{designator}` has no value, so `{matches[0].name}=` is part of the geometry Xyce "
             "computes its value from; set a value with set_value first"
         )
-    return [_removal_edit(netlist, element, _removal(netlist, element, matches[0]), reason)]
+    return _removal_edits(netlist, element, matches[0], reason)
 
 
 # The parameters an xyce R or C without a value needs: the geometry Xyce computes the value from.
@@ -229,7 +229,81 @@ def remove_model_param(
         raise EditError(f"model `{model}` has no parameter `{name}`")
     if len(matches) > 1:
         raise EditError(f"{reason}: parameter `{name}` is repeated; the edit has no single target")
-    return [_removal_edit(netlist, statement, _removal(netlist, statement, matches[0]), reason)]
+    return _removal_edits(netlist, statement, matches[0], reason)
+
+
+def _removal_edits(
+    netlist: Netlist,
+    owner: Component | ModelStatement | ParamStatement,
+    param: ParamAssignment,
+    reason: str,
+) -> list[Edit]:
+    """The edits that remove ``param``: the span of :func:`_removal` and, where an X line or a
+    ``.param`` would keep a comma that a line break separates from that span, the comma too
+    (decision 0040 item 2). A comma next to the span joins it; one behind a line break or a
+    comment is an edit of its own, with the blanks after it, so that both stay."""
+    removed = _removal(netlist, owner, param)
+    comma = _left_comma(netlist, owner, param, removed)
+    if comma is None:
+        return [_removal_edit(netlist, owner, removed, reason)]
+    text = netlist.source.text
+    if comma >= removed.end and not text[removed.end : comma].strip(" \t"):
+        removed = Span(removed.start, comma + 1)
+    elif comma < removed.start and not _holds_comment(owner, comma, removed.start):
+        while text[comma - 1] in " \t":
+            comma -= 1
+        removed = Span(comma, removed.end)
+    else:
+        end = comma + 1
+        if text[comma - 1] in " \t+":
+            while text[end : end + 1] in {" ", "\t"}:
+                end += 1
+        return [
+            _removal_edit(netlist, owner, removed, reason),
+            Edit(Span(comma, end), "", reason),
+        ]
+    return [_removal_edit(netlist, owner, removed, reason)]
+
+
+def _left_comma(
+    netlist: Netlist,
+    owner: Component | ModelStatement | ParamStatement,
+    param: ParamAssignment,
+    removed: Span,
+) -> int | None:
+    """The offset of a comma outside ``removed`` that must go with ``param`` on an X line or a
+    ``.param``: the one after the first parameter, which may not start the list, or the one
+    before a parameter that is the last or has another comma after it."""
+    if not isinstance(owner, SubcktInstance | ParamStatement):
+        return None
+    spans = _field_spans(owner)
+    before = max(span.end for span in spans if span.end <= param.span.start)
+    after = min((span.start for span in spans if span.start >= param.span.end), default=None)
+    following = None if after is None else _comma(netlist, owner, param.span.end, after)
+    if before == _list_start(owner):
+        comma = following
+    elif after is None or (following is not None and following >= removed.end):
+        comma = _comma(netlist, owner, before, param.span.start)
+    else:
+        return None
+    if comma is None or removed.start <= comma < removed.end:
+        return None
+    return comma
+
+
+def _comma(netlist: Netlist, owner: object, start: int, end: int) -> int | None:
+    """The first comma between two fields of a line that is not part of a comment."""
+    text = netlist.source.text
+    comments: tuple[Span, ...] = getattr(owner, "trailing_comments", ())
+    found = text.find(",", start, end)
+    while found >= 0 and any(c.start <= found < c.end for c in comments):
+        found = text.find(",", found + 1, end)
+    return found if found >= 0 else None
+
+
+def _holds_comment(owner: object, start: int, end: int) -> bool:
+    comments: tuple[Span, ...] = getattr(owner, "trailing_comments", ())
+    return any(start <= comment.start < end for comment in comments)
 
 
 def _removal(
@@ -254,6 +328,8 @@ def _removal(
     The first parameter of an X line's list (after ``params:``, else after the subcircuit's
     name) or of a ``.param`` goes with the separator after it, as in case 1's ``(``, only when
     that separator holds a comma, which may not stand first in the list (decision 0040 item 2).
+    Where a line break lies between such a comma and the field, :func:`_removal_edits` removes
+    the comma as well.
     """
     comment = _comment_inside(owner, param.span)
     if comment is not None:
@@ -274,7 +350,7 @@ def _removal(
     if "\n" not in text[before : param.span.start]:
         opened = before == _list_start(owner) and (
             isinstance(owner, ModelStatement)
-            or (after is not None and "," in text[param.span.end : after])
+            or (after is not None and _comma(netlist, owner, param.span.end, after) is not None)
         )
         if opened and followed and after is not None:
             return Span(param.span.start, after)

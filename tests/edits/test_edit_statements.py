@@ -8,7 +8,7 @@ from collections.abc import Callable
 import pytest
 
 from netlistmod import Batch, DiagnosticCode, EditError, Netlist, Placement
-from tests.support.dialects import current_dialect, ltspice_only
+from tests.support.dialects import current_dialect, is_ltspice, ltspice_only
 
 # Cases whose text only ngspice reads (tests/support/dialects.py).
 NGSPICE_ONLY_CASES = {
@@ -234,6 +234,36 @@ def test_remove_param_statement(before: str, after: str) -> None:
     assert edited.text == ("t\n" + (f"{after}\n" if after else "") + "R1 a 0 1k\n.end\n")
     with pytest.raises(EditError, match="no parameter `A` in top level"):
         edited.remove_param_statement("A")
+
+
+# A comma beside a line break, which ngspice does not take in a `.param`.
+_PARAM_COMMA_REMOVALS: list[tuple[str, str, str]] = [
+    ("ends the keyword line", ".param a=1,\n+ r=3", ".param\n+ r=3"),
+    ("ends a plus line", ".param\n+ a=1,\n+ r=3", ".param\n+ r=3"),
+    ("starts the next line", ".param a=1\n+ , r=3", ".param\n+ r=3"),
+    ("starts, alone", ".param\n+ a=1\n+ , r=3", ".param\n+ r=3"),
+    ("comma in a comment", ".param a=1 $ c, d\n+ b=2", ".param $ c, d\n+ b=2"),
+    ("last, ends before", ".param b=2,\n+ a=1", ".param b=2"),
+    ("last, blank before", ".param b=2 ,\n+ a=1 ; c", ".param b=2 ; c"),
+    ("middle", ".param b=2,\n+ a=1, r=3", ".param b=2,\n+ r=3"),
+    ("middle, both lines", ".param b=2,\n+ a=1\n+ , r=3", ".param b=2\n+ , r=3"),
+]
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [case[1:] for case in _PARAM_COMMA_REMOVALS],
+    ids=[case[0] for case in _PARAM_COMMA_REMOVALS],
+)
+def test_remove_param_statement_beside_a_comma_and_a_line_break(
+    before: str, after: str, newline: str
+) -> None:
+    if not is_ltspice():
+        return
+    netlist = _netlist(f"t\n{before}\nR1 a 0 1k\n.end\n".replace("\n", newline))
+    edited = netlist.remove_param_statement("a")
+    assert edited.text == f"t\n{after}\nR1 a 0 1k\n.end\n".replace("\n", newline)
 
 
 def test_remove_param_statement_in_a_body_and_with_crlf() -> None:
