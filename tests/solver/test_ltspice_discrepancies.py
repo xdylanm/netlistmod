@@ -525,17 +525,46 @@ def test_a_comma_right_after_a_name_stops_ltspice_and_the_library(
         parse(SourceText(text), Dialect.LTSPICE)
 
 
+# A diode fed by 1 mA, so that a parameter LTspice ignores changes V(d).
+_DIODE = "probe\nI1 0 d 1m\nD1 d 0 dm\n.model d0 D\n{}\n.op\n.end\n"
+
+
 @pytest.mark.parametrize(
-    "line",
+    ("line", "same"),
     [
-        ".model dm D is=1e-14, n=2",
-        ".model dm D(is=1e-14, n=2)",
-        ".model dm ako:d0 D, is=1e-14",
+        (".model dm D is=1e-9, n=2", ".model dm D is=1e-9 n=2"),
+        (".model dm D(is=1e-9, n=2)", ".model dm D(is=1e-9 n=2)"),
+        (".model dm ako:d0 D is=1e-9, rs=1k", ".model dm ako:d0 D is=1e-9 rs=1k"),
     ],
 )
 def test_the_commas_of_a_model_that_ltspice_runs_are_read(
+    solver: Solver, tmp_path: Path, line: str, same: str
+) -> None:
+    result = run(solver, tmp_path / "commas", _DIODE.format(line))
+    assert result.ok, result.log
+    expected = run(solver, tmp_path / "blanks", _DIODE.format(same)).voltage("d")
+    assert result.voltage("d") == pytest.approx(expected, rel=1e-6)
+    netlist(_DIODE.format(line))
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        ".model dm ako:d0 D, is=1e-9",
+        ".model dm ako:d0 D , is=1e-9",
+        ".model dm ako:d0 D\n+ , is=1e-9",
+        ".model dm ako:d0 D,\n* c\n+ is=1e-9",
+        ".model dm ako:d0 D, is=1e-9 rs=1k",
+    ],
+)
+def test_a_comma_after_an_ako_type_loses_the_parameters_and_stops_the_library(
     solver: Solver, tmp_path: Path, line: str
 ) -> None:
-    text = divider(f".model d0 D\n{line}\n")
-    assert run(solver, tmp_path, text).returncode == 0
-    netlist(text)
+    # LTspice exits 0, logs a syntax error and ignores every parameter after the comma.
+    result = run(solver, tmp_path / "comma", _DIODE.format(line))
+    assert result.returncode == 0
+    assert any("Syntax error" in error for error in result.errors), result.log
+    lost = run(solver, tmp_path / "none", _DIODE.format(".model dm ako:d0 D"))
+    assert result.voltage("d") == pytest.approx(lost.voltage("d"), rel=1e-6)
+    with pytest.raises(ParseError, match="right after the type"):
+        parse(SourceText(_DIODE.format(line)), Dialect.LTSPICE)

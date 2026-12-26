@@ -9,6 +9,7 @@ from lark import Token, v_args
 from lark.tree import Meta
 
 from netlistmod.dialects import _XYCE, Dialect, fold_name
+from netlistmod.model._numbers import reads_as_number, scaled_value
 from netlistmod.model._rules_elements import ElementsRules
 from netlistmod.model._tree import (
     _BARE_EXPRESSION,
@@ -192,6 +193,10 @@ def _function_type_reason(model_type: str) -> str:
 
 
 _NOISELESS_TYPES = frozenset({"d", "npn", "pnp", "lpnp", "vdmos", "nigbt", "pigbt", "sw"})
+# The levels at which LTspice stops on the flag (decision 0042): 2 and up, on D, VDMOS and SW also
+# below 1; an IGBT takes any level.
+_NOISELESS_ANY_LEVEL = frozenset({"nigbt", "pigbt"})
+_NOISELESS_LEVEL_FROM_ONE = frozenset({"d", "vdmos", "sw"})
 
 
 class StatementsRules(ElementsRules):
@@ -361,15 +366,29 @@ class StatementsRules(ElementsRules):
                 flag.span.start,
                 f"`{flag.name}` is not a flag of a `{model_type}` model: LTspice stops on it",
             )
+        kind = model_type.lower()
+        if kind in _NOISELESS_ANY_LEVEL:
+            return
         for param in params:
-            if param.name.lower() != "level" or not isinstance(param.value, NumericValue):
+            if param.name.lower() != "level":
                 continue
-            level = param.value.text
-            if level.isdigit() and int(level) > 1:
+            value = param.value
+            # A number, also in braces or quotes. An expression is not evaluated (non-goal 6),
+            # and LTspice reads a "+2" as no level at all.
+            if not isinstance(value, NumericValue | Formula) or value.text.startswith("+"):
+                continue
+            text = value.text.strip()
+            if isinstance(value, Formula) and not reads_as_number(text):
+                continue
+            level = scaled_value(text)
+            if level is None:
+                continue
+            below_one = not text.startswith("-") and level < 1
+            if level >= 2 or (below_one and kind in _NOISELESS_LEVEL_FROM_ONE):
                 raise self._error_at(
                     flag.span.start,
-                    f"`{flag.name}` on a `{model_type}` model with `level={level}`: LTspice "
-                    "reads it at level 1 only and stops",
+                    f"`{flag.name}` on a `{model_type}` model with `level={value.text}`: "
+                    "LTspice stops on the flag at this level",
                 )
 
     def _check_model_values(

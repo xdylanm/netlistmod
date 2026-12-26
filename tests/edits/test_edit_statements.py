@@ -665,13 +665,17 @@ def test_removing_the_first_model_parameter_leaves_no_comma_first(body: str) -> 
 
 
 @ltspice_only
-def test_a_batch_may_leave_a_comma_after_an_ako_model_type() -> None:
-    # LTspice runs the comma there, so nothing refuses it.
-    netlist = _netlist("t\n.model dm0 D\n.model dm ako:dm0 D is=1 n=2, rs=3\n.end\n")
-    with netlist.batch() as batch:
-        batch.remove_model_param("dm", "is")
-        batch.remove_model_param("dm", "n")
-    assert batch.result.text == "t\n.model dm0 D\n.model dm ako:dm0 D, rs=3\n.end\n"
+def test_a_batch_that_leaves_a_comma_after_an_ako_model_type_changes_nothing() -> None:
+    text = "t\n.model dm0 D\n.model dm ako:dm0 D is=1 n=2, rs=3\n.end\n"
+    netlist = _netlist(text)
+    message = "comma right after the type(.|\n)*use a separate call for each removal"
+    with pytest.raises(EditError, match=message):
+        with netlist.batch() as batch:
+            batch.remove_model_param("dm", "is")
+            batch.remove_model_param("dm", "n")
+    assert netlist.text == text
+    one = netlist.remove_model_param("dm", "is").remove_model_param("dm", "n")
+    assert one.text == "t\n.model dm0 D\n.model dm ako:dm0 D rs=3\n.end\n"
 
 
 # The comment and blank lines between the parameters of an X line and of a `.param` (M24). On

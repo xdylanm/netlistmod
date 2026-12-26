@@ -64,7 +64,7 @@ About 50 kinds of statement with 26 kinds of gap. "Joins" means the result is th
 | `.param, r=1` in the same four layouts | runs | **stops** | ngspice refuses it; LTspice loads |
 | `.subckt s p n, q=1k` | — | runs | loads |
 | `.model dm D, is=1`, `D` / `+ , is=1` | runs | **stops** | loads (now refused) |
-| `.model dm ako:dm0 D, is=1` | — | runs | loads |
+| `.model dm ako:dm0 D, is=1` | — | exits 0, **logs a syntax error and ignores the parameters** | loads (now refused) |
 | `.model dm D(,is=1)`, `D(is=1,)`, `D is=1,` | runs | stops | refused |
 | `.model dm D(is=1` / `+)`, and with `+ )` | runs | runs | loads |
 
@@ -293,7 +293,7 @@ What a caller sees:
 
 ### 4.2 #69: LTspice's commas
 
-The two rules `x_last` and `param_stmt` in the diff of 4.1 do it, and for `.model` an override of `model_stmt` in `ltspice.lark` whose first field after the type (not after `ako:`, where LTspice runs the comma) takes no comma. The message is ``a comma right after the type of a `.model`: LTspice stops on it; write the first parameter after a blank, `.model dm D is=1` ``. `param_comma` is the same field as `param_def`, so in `model/_rules_statements.py` add `param_comma = param_def` right after that method.
+The two rules `x_last` and `param_stmt` in the diff of 4.1 do it, and for `.model` an override of `model_stmt` in `ltspice.lark` whose first field after the type (also after `ako:`) takes no comma. The message is ``a comma right after the type of a `.model`: LTspice stops on it; write the first parameter after a blank, `.model dm D is=1` ``. `param_comma` is the same field as `param_def`, so in `model/_rules_statements.py` add `param_comma = param_def` right after that method.
 
 Messages, in `loader.py`:
 
@@ -749,7 +749,7 @@ Each removal of a batch is computed on the unedited text, so two of them can lea
 |---|---|
 | `X1 a b s p=2k q=2k, r=3k` without `p`, `q`; the same on `.param` | `EditError`: does not parse, with the hint "use a separate call for each removal" |
 | LTspice `D is=1 n=2, k=3` without `is`, `n` | the same |
-| LTspice `ako:dm0 D is=1 n=2, k=3` without `is`, `n` | `D, k=3`, which LTspice runs |
+| LTspice `ako:dm0 D is=1 n=2, k=3` without `is`, `n` | `EditError`: LTspice would ignore `k=3` |
 | ngspice `D is=1 n=2, k=3` without `is`, `n` | `D, k=3`, which ngspice runs |
 | `D(is=1, n=2, k=3)` without `is`, `k` | `D(n=2)` |
 
@@ -846,11 +846,19 @@ The solver files changed can run alone while you work. The first run after a `.l
 ## 8. Findings and log
 
 - **2026-12-25, planning.** Section 3 and the tables of section 4 are the output of the solvers and of the prototype.
-- **`.model dm D, is=1` on LTspice (2026-12-25, implementation).** The maintainer added it to #69: it is refused in both modes, and `check_first_comma` is gone. `.model d2 ako:dm D, is=1` runs on LTspice 26.1.1, so it still loads. The refused comma may carry the blanks before it, so the loader reports the comma's own column.
+- **`.model dm D, is=1` on LTspice (2026-12-25, implementation).** The maintainer added it to #69: it is refused in both modes, and `check_first_comma` is gone. The refused comma may carry the blanks before it, so the loader reports the comma's own column.
 - **`noiseless=1` on a `.model`** loads in strict mode and LTspice stops. The library does not check a model's parameter names, so it stays, with a row in `discrepancies.md`.
 - **`.model d2 ako:dm noiseless`**, without a type, reads `noiseless` as the type in both modes, as today.
 - **Two prototype bugs, fixed.** `.save V(a),` / `* c` / `+ V(b)` lost the comment (`output_vector`). On LTspice `.param b` / `* c` / `+ 2k` read `b` as `*` without an error; `param_def` now takes comment lines before a value written without `=` (`_param_value_gap`). A new architecture test, `test_no_field_terminal_reads_a_comment_line`, guards the second kind.
-- **Known limit.** A gap is read only where a field separator stands. Some splits that load with a plain `+` are refused (loudly) with a comment or blank line in the gap: around `=` (`w =` / `* c` / `+ 1u`, `.param r` / `+ = 2k`, B `V =`), inside parentheses (`v(` / `+ in )`, `.ic i( l1`), between a keyword and its value where the grammar has no separator (`PWL REPEAT FOR` / `2`), `.save v(in,` / `out)`, ngspice `a2 %v|(out2)`, and a comma before a gap between nodes. Decision 0042 item 1 is worded without this limit.
+- **Known limit.** A gap is read only where a field separator stands; decision 0042 item 1 states which splits are refused.
 - **A whole `#` line** between `+` lines is joined by both solvers (ngspice also `$` and `//`); they stay refused (decision 0042 item 2), with rows in `discrepancies.md`.
 - **Test changed that section 5 does not name:** `tests/test_docs.py::test_the_non_strict_guide_lists_each_form` expects the third form, and `tests/roundtrip/test_roundtrip.py::test_non_strict_mode_reads_four_of_the_refused_corpus_files` (was `three`) also reads the new export.
 - **Verification (2026-12-25).** `ruff check`, `ruff format --check` and the three `mypy` runs are clean. `tests/grammar tests/roundtrip`: 8047 passed (one failure fixed and rerun). `tests/document tests/edits tests/architecture` with the docs and manifest tests: 7810 passed, 2 skipped (two cases of 4.4 fixed and rerun). Solver and export tests: ngspice and shared files 1649 passed; LTspice 1808 passed and 1 timeout (`ltspice_transistors/edges.net`), which passes alone; xyce 2504 passed.
+- **2026-12-25, review fixes.**
+  - `formula.lark` knows no comment: what `$` and `//` mean is the netlist dialect's. The document layer blanks the statement's `trailing_comments` in the formula text before the reference scan.
+  - **The exit code is not enough on LTspice.** After `ako:` a comma right after the type exits 0 and logs a syntax error; it is now refused. Every other "runs" of M24 was probed again with node voltages and the log: the `noiseless` types (first, before and after a comma, after `ako:`; a parameter beside the flag takes effect) and the commas of `.model` (after `ako:` too, between parameters), `.param`, `.subckt` and X lines hold.
+  - **`noiseless` and `level`.** LTspice stops on the flag at 2 and up (`2.0`, `{2}`, `2k`) on D and the BJTs; `0`, `-2`, `1.5` and `+2` differ by type. NIGBT and PIGBT have no level and run at any; the library no longer refuses them there.
+  - **A comment inside `POLY(2` or a gate's `(2` before `)`** was not in `trailing_comments`.
+  - **A long gap** raised `RecursionError`; it is now a `ParseError`. The time of a parse is quadratic in the lines of a gap (decision 0042).
+  - **Seen, older than M24, not changed:** ngspice stops on `v (b)` in a B expression, which the library loads; on LTspice `.param k= $ c` / `+ 2` reads `$` as the value of `k`; a comma can move into an earlier line's comment on removal (`.param p=1 ; c` / `+ q=2,` / `+ r=3`, remove `q`).
+- **Verification after the review (2026-12-25).** `ruff check`, `ruff format --check` and the three `mypy` runs are clean. `tests/grammar tests/roundtrip`: 8157 passed. `tests/document tests/edits tests/architecture` with the docs and other non-solver tests: 7846 passed, 4 skipped, 6 failed on an old message text and a renamed test; fixed, and those files with the architecture and docs tests rerun: 2833 passed, 2 skipped. Solver tests: ngspice and shared files 1711 passed; LTspice and export 1845 passed; xyce 2545 passed.

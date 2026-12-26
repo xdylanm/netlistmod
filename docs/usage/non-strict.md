@@ -49,8 +49,9 @@ Some details:
   `AC`, `portnum`, `z0`, `DISTOF1`, a `PWL` scale factor and `REPEAT` after a function without
   parentheses are refused, although the solver runs them.
 - The values before the function (a value, `DC`, `AC`) are as in strict mode.
-- `noiseless` is read on D, NPN, PNP, LPNP, VDMOS, NIGBT, PIGBT and SW models, at level 1 only,
-  where LTspice runs it. It has no strict form because it changes the result: the device's noise is
+- `noiseless` is read on D, NPN, PNP, LPNP, VDMOS, NIGBT, PIGBT and SW models, where LTspice runs
+  it: not at a `level` on which it stops (2 and up; below 1 on D, VDMOS and SW; an IGBT takes any).
+  It has no strict form because it changes the result: the device's noise is
   left out ([decision 0042](../decisions/0042-comments-between-continuation-lines.md)).
 - Without `.end`, LTspice stops on a `.tran` that is the last line and has no line end. A line added
   after it, or `to_strict()`, ends it.

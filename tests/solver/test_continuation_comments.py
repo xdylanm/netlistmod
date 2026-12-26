@@ -79,6 +79,7 @@ def _check_joins(
     clean = run(solver, folder / "clean", _circuit("", ()))
     gapped = run(solver, folder / "gap", text)
     assert clean.returncode == gapped.returncode == 0, gapped.log
+    assert not isinstance(gapped, ltspice.Run) or gapped.ok, gapped.log
     assert _voltages(gapped) == pytest.approx(_voltages(clean), rel=1e-6), split
     parse(SourceText(text), dialect)
 

@@ -107,21 +107,64 @@ def test_the_flag_is_refused_on_the_types_ltspice_stops_on(model_type: str) -> N
 
 
 @pytest.mark.parametrize(
-    ("model_type", "level"), [("NPN", "2"), ("NPN", "4"), ("NPN", "9"), ("NPN", "504"), ("D", "2")]
+    ("model_type", "level"),
+    [
+        ("NPN", "2"),
+        ("NPN", "2.0"),
+        ("NPN", "{2}"),
+        ("NPN", "'2'"),
+        ("NPN", "2e0"),
+        ("NPN", "4"),
+        ("NPN", "9"),
+        ("NPN", "504"),
+        ("PNP", "2.5"),
+        ("LPNP", "2k"),
+        ("D", "2"),
+        ("D", "2V"),
+        ("D", "0"),
+        ("D", "0.5"),
+        ("D", "100m"),
+        ("VDMOS", "0"),
+        ("SW", "0"),
+    ],
 )
-def test_the_flag_is_refused_above_level_1(model_type: str, level: str) -> None:
+def test_the_flag_is_refused_at_a_level_ltspice_stops_on(model_type: str, level: str) -> None:
     statement = f".model m {model_type}(level={level} noiseless)"
     error = _error(statement, strict=False)
     assert (error.line, error.column) == _word(statement)
+    written = level.strip("{}'")
     assert (
         str(error)
         .splitlines()[0]
         .endswith(
-            f"`noiseless` on a `{model_type}` model with `level={level}`: LTspice reads it "
-            "at level 1 only and stops"
+            f"`noiseless` on a `{model_type}` model with `level={written}`: LTspice stops on "
+            "the flag at this level"
         )
     )
     _model(f".model m {model_type}(level={level})")
+
+
+@pytest.mark.parametrize(
+    ("model_type", "level"),
+    [
+        ("D", "1.0"),
+        ("D", "1.5"),
+        ("D", "-2"),
+        ("D", "-0"),
+        ("D", "{1}"),
+        ("D", "1V"),
+        ("D", "+2"),
+        ("D", "{a}"),
+        ("NPN", "0"),
+        ("NPN", "1m"),
+        ("PNP", "0.5"),
+        ("NIGBT", "2"),
+        ("PIGBT", "504"),
+    ],
+)
+def test_the_flag_is_read_at_a_level_ltspice_runs(model_type: str, level: str) -> None:
+    (flag,) = _model(f".model m {model_type}(level={level} noiseless)").flags
+    assert flag.name == "noiseless"
 
 
 @pytest.mark.parametrize("value", ["1", "0", "{0}"])
@@ -137,17 +180,13 @@ def test_noiseless_with_a_value_is_a_parameter_in_both_modes(value: str) -> None
     [
         ".model dm D(foo)",
         ".model dm D, noiseless",
+        ".model d2 ako:dm D, noiseless",
         ".model dm D(,noiseless)",
         ".model dm D(noiseless,)",
     ],
 )
 def test_what_stays_refused_in_non_strict_mode(statement: str) -> None:
     _error(statement, strict=False)
-
-
-def test_a_comma_after_an_ako_model_type_is_read() -> None:
-    (flag,) = _model(".model d2 ako:dm D, noiseless").flags
-    assert flag.name == "noiseless"
 
 
 def test_the_netlist_loads_and_round_trips() -> None:

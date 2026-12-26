@@ -62,6 +62,7 @@ def test_ltspice_runs_the_edited_model(
 ) -> None:
     edited, clean = _edited(Dialect.LTSPICE, *case)
     result = ltspice.run(solver, tmp_path / "edited", edited)
-    assert result.returncode == 0, result.log
+    # LTspice can exit 0 and ignore parameters, logging a syntax error.
+    assert result.ok, result.log
     expected = ltspice.run(solver, tmp_path / "clean", clean).voltage("a")
     assert result.voltage("a") == pytest.approx(expected, rel=1e-6)

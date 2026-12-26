@@ -134,12 +134,12 @@ EMBEDDED.4: /[0-9]+(?:meg|mil|[tgkmunpfr]|µ|μ)[0-9]+/i
                          | MODEL_TEXT_KW EQ (STRING_VALUE | WORD)
 MODEL_TEXT_KW.3: /(?:mfg|type)(?=[ \t]*=)/i
 MODEL_BARE.5: /(?![+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:e[+-]?[0-9]+)?(?:[^\W\d_]*|(?:meg|mil|[tgkmunpfr]|µ|μ)[0-9]+)(?:[ \t\r\n,)]|$))[^ \t\r\n=(),{}'"|;]+/i
-// A comma may not stand right after the type: LTspice 26.1.1 stops on "D, is=1" (decision 0042), so
-// the first field takes only blanks, "+" lines and comments before it, and the loader names the
-// comma. After "ako:" LTspice runs the comma, so that form keeps it.
+// A comma may not stand right after the type: LTspice 26.1.1 stops on "D, is=1", and after "ako:"
+// it logs a syntax error and ignores every parameter from the comma on (decision 0042). So the first
+// field takes only blanks, "+" lines and comments before it, and the loader names the comma.
 %override model_stmt: MODEL_KW x_name x_name (_model_head (param | model_flag | model_text)*)? (NL | eol)
                     | MODEL_KW x_name x_name model_paren (NL | eol)
-                    | MODEL_KW x_name model_ako x_name (param | model_flag | model_text)* (NL | eol)
+                    | MODEL_KW x_name model_ako x_name (_model_head (param | model_flag | model_text)*)? (NL | eol)
                     | MODEL_KW x_name model_ako x_name model_paren (NL | eol)
 _model_head: (SEP | TRAILING_COMMENT) (model_param_first | model_flag_first)
 %extend model_flag: CSEP (PCHAN_KW | NCHAN_KW)

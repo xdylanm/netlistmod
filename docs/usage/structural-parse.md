@@ -71,6 +71,13 @@ continued statement may end in one. Statement nodes list the comment spans in
 that contains `//`: `.include a//b` includes `a`, while `.include "a//b"` keeps
 the whole path.
 
+On ngspice and LTspice, comment and blank lines may stand between a statement and its `+` line. A
+gap is read where a blank or a `+` line could separate two fields, and after a comma between
+parameters, source values, options or saved vectors. It is refused, with a `ParseError`, inside a
+field (around `=`, inside `v(…)` or `%vd(…)`), between a few keywords and their values (`PWL
+REPEAT FOR` and its count), and after a comma between nodes, POLY controls or coefficients, the
+values of `tc=`, or ngspice's `.subckt` parameters.
+
 ## LTspice
 
 The rules differ in these ways; see [decision 0009](../decisions/0009-ltspice-dialect.md) and the [LTspice grammar documents](../grammars/ltspice/README.md).
@@ -78,7 +85,7 @@ The rules differ in these ways; see [decision 0009](../decisions/0009-ltspice-di
 - `.end` is required here too, although LTspice lets it be omitted. This is deliberate.
 - `*` and `;` start a comment line, and `;` an end-of-line comment. `$` does so only with a space on both sides, and `//` is not a comment.
 - There is no `\\` continuation, and `.control` and `.if` are a `ParseError`.
-- A comma right after the subcircuit's name on an X line, right after `.param`, or right after a `.model`'s type is a `ParseError`, since LTspice stops on it (not after `ako:`).
+- A comma right after the subcircuit's name on an X line, right after `.param`, or right after a `.model`'s type is a `ParseError`, since LTspice stops on it or, after `ako:`, ignores the parameters.
 - Dot-commands are a closed list, so a misspelling fails at load.
 
 ```python

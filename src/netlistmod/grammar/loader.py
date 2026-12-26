@@ -1099,11 +1099,14 @@ def _first_comma(
         return None
     if _is_token(fields[-1], "PARAM_KW"):
         return offset, _COMMA_AFTER_PARAM
-    if (
-        len(fields) >= 3
-        and _is_token(fields[-3], "MODEL_KW")
-        and _is_tree(fields[-2], "x_name")
-        and _is_tree(fields[-1], "x_name")
+    # The type is still a word, not yet a name, when the comma stands on its line.
+    after_type = len(fields) >= 3 and (
+        _is_token(fields[-1], "WORD") or _is_tree(fields[-1], "x_name")
+    )
+    # ``.model <name> <type>``, or ``.model <name> ako:<model> <type>``.
+    if after_type and (
+        (_is_token(fields[-3], "MODEL_KW") and _is_tree(fields[-2], "x_name"))
+        or _is_tree(fields[-2], "model_ako")
     ):
         return offset, _COMMA_AFTER_MODEL_TYPE
     in_names = not (_is_tree(fields[-1], "x_param") or _is_tree(fields[-1], "params_first"))

@@ -975,6 +975,18 @@ def _element_reference(scope: Scope, owner: TopLevelItem, name: str, span: Span)
     return Reference("element", name, span, scope.path, owner, elements[0] if elements else None)
 
 
+def _code_of(owner: object, text: str, start: int) -> str:
+    """The formula ``text``, which starts at ``start`` in the source, with a blank for each
+    character of the statement's comments: a bare expression over ``+`` lines holds them, and
+    only the netlist grammar says what is one. The offsets stay."""
+    comments: tuple[Span, ...] = getattr(owner, "trailing_comments", ())
+    for comment in comments:
+        if start <= comment.start < start + len(text):
+            first, last = comment.start - start, min(comment.end - start, len(text))
+            text = f"{text[:first]}{' ' * (last - first)}{text[last:]}"
+    return text
+
+
 def _formula_references(
     scope: Scope,
     owner: TopLevelItem,
@@ -986,9 +998,9 @@ def _formula_references(
     for formula in walk_nodes(node, Formula, bodies=False):
         if formula.delimiter == '"':
             continue  # a string value, not an expression
-        tokens = parse_formula(formula.text, scope.dialect)
         # A bare LTspice expression has no delimiter in front of its text.
         text_start = formula.span.start + (1 if formula.delimiter else 0)
+        tokens = parse_formula(_code_of(owner, formula.text, text_start), scope.dialect)
         context = _context_words(owner, formula, scope.dialect)
         for token in tokens or ():
             if token.kind == "function" and _USER_FUNCTIONS[scope.dialect]:
