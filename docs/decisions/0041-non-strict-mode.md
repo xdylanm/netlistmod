@@ -1,6 +1,6 @@
 # 0041 — A non-strict read mode, and `to_strict()`
 
-- **Status:** proposed ([#59](https://github.com/xdylanm/netlistmod/issues/59))
+- **Status:** accepted (2026-12-25, maintainer; [#59](https://github.com/xdylanm/netlistmod/issues/59))
 - **Date:** 2026-12-25
 - **Amends:** P5; architecture §6.3 rules 2 and 3, §7.2, §11.3 rule 2, §17, §18 and §19 decision 21; [decision 0007](0007-edit-lifecycle-and-edit-semantics.md) item 3 and [decision 0040](0040-statement-and-instance-parameter-edits.md) item 7 (`allow_external`'s default); [decision 0009](0009-ltspice-dialect.md) item 4 and [decision 0012](0012-carried-limits.md) item 3 (`.end` stays required, now in strict mode only); [decision 0013](0013-stimulus-specs.md) (functions need parentheses, now in strict mode only); [decision 0039](0039-per-user-parser-cache.md) item 2 (the cache key).
 - **Context:** The library refuses some netlists that every solver of the dialect runs, because the reference does not allow the form or the library wants the explicit one. A caller who must read such a file has no way to say so. The maintainer settled the shape of the mode in [v1.3-plan.md](../design/v1.3-plan.md) sections 3 and 5. The probes are in [m23-tasks.md](../design/m23-tasks.md) section 3, on ngspice 47, LTspice 26.1.1 and Xyce 7.10.
