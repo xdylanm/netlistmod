@@ -20,6 +20,18 @@
       "solver": {
         "skip": "Neither solver runs a `.lib` block in a netlist, only in a library file (decision 0012)."
       }
+    },
+    "blank_between_continuation.cir": {
+      "sha256": "edbf184319dd8ae38f6dda42d1ad6a419fa597b68eed66f38f33f875d653a0af",
+      "solver": {
+        "skip": "ngspice stops at `.unknown` (it does not implement it), which the library keeps as an untyped directive; the file holds the joined line (the solver rows are in test_continuation_comment_results.py)"
+      }
+    },
+    "comment_between_continuation.cir": {
+      "sha256": "c6b7b2254c9751218ac2730d499333d423c74ff21e937107656f00886378a474",
+      "solver": {
+        "skip": "ngspice stops at `.unknown` (it does not implement it), which the library keeps as an untyped directive; the file holds the joined line (the solver rows are in test_continuation_comment_results.py)"
+      }
     }
   }
 }

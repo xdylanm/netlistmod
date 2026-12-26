@@ -115,7 +115,7 @@ def test_every_corpus_netlist_is_read_without_its_end(dialect: Dialect) -> None:
     assert count > 20
 
 
-def test_non_strict_mode_reads_three_of_the_refused_corpus_files() -> None:
+def test_non_strict_mode_reads_four_of_the_refused_corpus_files() -> None:
     read: list[str] = []
     for dialect in Dialect:
         for path in sorted((CORPUS / dialect.value).rglob("*")):
@@ -133,6 +133,7 @@ def test_non_strict_mode_reads_three_of_the_refused_corpus_files() -> None:
                 continue
             read.append(f"{dialect.value}/{path.parent.name}/{path.name}")
     assert sorted(read) == [
+        "ltspice/contributed_examples/half_rectifier_noiseless.net",
         "ngspice/structure_rejects/missing_end.cir",
         "ngspice/structure_rejects/title_only.cir",
         "xyce/structure_rejects/missing_end.cir",

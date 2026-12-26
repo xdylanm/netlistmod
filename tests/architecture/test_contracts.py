@@ -14,6 +14,7 @@ import interegular
 import pytest
 from lark import Lark
 from lark.exceptions import LexError
+from lark.parsers.lalr_analysis import Shift
 
 from netlistmod.dialects import _XYCE, Dialect
 from netlistmod.grammar._parser_cache import _build_relaxed
@@ -415,10 +416,13 @@ UNCHECKED_TERMINALS = {
             "COMMENT_LINE",
             "DOT_NAME",
             "LIB_BLOCK_KW",
+            "OPEN_FORMULA",
+            "SEP",
             "TEXT",
             "TITLE_ARG",
             "TITLE_TEXT",
             "TRAILING_COMMENT",
+            "_JOIN",
         }
     ),
     Dialect.LTSPICE: frozenset(
@@ -430,10 +434,12 @@ UNCHECKED_TERMINALS = {
             "BRACE_FORMULA",
             "COMMENT_LINE",
             "LIB_BLOCK_KW",
+            "SEP",
             "TEXT",
             "TITLE_ARG",
             "TITLE_TEXT",
             "TRAILING_COMMENT",
+            "_JOIN",
         }
     ),
     _XYCE: frozenset(
@@ -478,6 +484,36 @@ def test_terminals_outside_strict_collision_checking_are_known(
     terminals = build_parser(dialect, strict).terminals
     unchecked = {item.name for item in terminals if _collision_unchecked(item.pattern.to_regexp())}
     assert unchecked == UNCHECKED_TERMINALS[dialect]
+
+
+# A comment or blank line between a statement and its "+" line is lexed after SEP has taken the line
+# end before it. Where the parser does not expect a comment there, no other terminal may match the
+# line, or it is read as a value (a "*" line was a bare `.param` expression).
+_GAP_LINES = ("* c", "; c", "  * c")
+
+
+@pytest.mark.parametrize(("dialect", "strict"), _PARSERS)
+def test_no_field_terminal_reads_a_comment_line(dialect: Dialect, strict: bool) -> None:
+    if dialect is _XYCE:
+        return  # its SEP takes no line end, so no terminal there ever starts at a comment line
+    parser = build_parser(dialect, strict)
+    patterns = {item.name: re.compile(item.pattern.to_regexp()) for item in parser.terminals}
+    matching = {
+        name
+        for name, pattern in patterns.items()
+        for line in _GAP_LINES
+        if (found := pattern.match(f"x\n{line}\n+ 1", 2)) and found.end() > 2
+    } - set(parser.lexer_conf.ignore)
+    table = parser.parser.parser.parser.parse_table.states
+    misread = {
+        (state, name)
+        for actions in table.values()
+        if "SEP" in actions and actions["SEP"][0] is Shift
+        for state in [actions["SEP"][1]]
+        if "TRAILING_COMMENT" not in table[state]
+        for name in matching & set(table[state]) - {"SEP"}
+    }
+    assert not misread
 
 
 # The terminals only an opaque block's lines are lexed with, and the block keywords that its

@@ -53,7 +53,7 @@ def test_control_block_after_end_runs_but_parser_rejects(solver: Solver, tmp_pat
     _assert_parser_rejects(text)
 
 
-def test_continuation_across_comment_and_blank_is_solver_leniency(
+def test_a_continuation_across_comment_and_blank_lines_reads_as_the_solver_does(
     solver: Solver, tmp_path: Path
 ) -> None:
     ordinary = _CIRCUIT
@@ -66,7 +66,7 @@ def test_continuation_across_comment_and_blank_is_solver_leniency(
     assert ordinary_result.returncode == split_result.returncode == 0
     assert ordinary_result.voltage("in") == pytest.approx(2.0)
     assert split_result.voltage("in") == pytest.approx(2.0)
-    _assert_parser_rejects(split)
+    parse(SourceText(split), Dialect.NGSPICE)
 
 
 @pytest.mark.parametrize(

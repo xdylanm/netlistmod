@@ -94,18 +94,21 @@ def test_comma_lists_in_dc_and_ac_run_but_the_library_rejects_them(
     only_ltspice_runs(solver, tmp_path / "ac", source.format(".ac list 1,2"))
 
 
-# Forms LTspice runs and the library rejects.
+# Forms LTspice runs that the reference does not allow and the library reads too (decision 0042).
 
 
 @pytest.mark.parametrize(
     "lines", ["R2 out\n* a comment\n+ 0 1k\n", "R2 out\n\n+ 0 1k\n", "R2 out\n; c\n\n+ 0 1k\n"]
 )
-def test_a_continuation_across_other_lines_runs_but_the_library_rejects_it(
+def test_a_continuation_across_other_lines_is_read_as_ltspice_reads_it(
     solver: Solver, tmp_path: Path, lines: str
 ) -> None:
     text = divider().replace("R2 out 0 1k\n", lines)
-    only_ltspice_runs(solver, tmp_path, text)
+    netlist(text)
     assert run(solver, tmp_path, text).voltage("out") == pytest.approx(1.5, rel=LINEAR)
+
+
+# Forms LTspice runs and the library rejects.
 
 
 @pytest.mark.parametrize(
@@ -492,3 +495,133 @@ def test_every_reject_fixture_is_classified(solver: Solver, tmp_path: Path, path
     error = {"ParseError": ParseError, "UnsupportedConstruct": UnsupportedConstruct}
     with pytest.raises(error[manifest["fixtures"][path.name]["error"]]):
         parse(SourceText(data.decode("utf-8")), Dialect.LTSPICE)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "X1 out 0 s, q=1",
+        "X1 out 0 s ,q=1",
+        "X1 out 0 s,\n+ q=1",
+        "X1 out 0 s\n+ , q=1",
+        ".param, r=1",
+        ".param ,r=1",
+        ".param,\n+ r=1",
+        ".param\n+ , r=1",
+        ".model dm D, is=1e-14",
+        ".model dm D , is=1e-14",
+        ".model dm D,is=1e-14 n=2",
+        ".model dm D\n+ , is=1e-14",
+        ".model dm D,\n* c\n+ is=1e-14",
+        ".model m NMOS, vto=1",
+    ],
+)
+def test_a_comma_right_after_a_name_stops_ltspice_and_the_library(
+    solver: Solver, tmp_path: Path, line: str
+) -> None:
+    text = divider(f"{line}\n.subckt s a b q=2\nR1 a b {{q}}\n.ends\n")
+    assert run(solver, tmp_path, text).returncode != 0
+    with pytest.raises(ParseError, match="LTspice stops on it"):
+        parse(SourceText(text), Dialect.LTSPICE)
+
+
+# A diode fed by 1 mA, so that a parameter LTspice ignores changes V(d).
+_DIODE = "probe\nI1 0 d 1m\nD1 d 0 dm\n.model d0 D\n{}\n.op\n.end\n"
+
+
+@pytest.mark.parametrize(
+    ("line", "same"),
+    [
+        (".model dm D is=1e-9, n=2", ".model dm D is=1e-9 n=2"),
+        (".model dm D(is=1e-9, n=2)", ".model dm D(is=1e-9 n=2)"),
+        (".model dm ako:d0 D is=1e-9, rs=1k", ".model dm ako:d0 D is=1e-9 rs=1k"),
+    ],
+)
+def test_the_commas_of_a_model_that_ltspice_runs_are_read(
+    solver: Solver, tmp_path: Path, line: str, same: str
+) -> None:
+    result = run(solver, tmp_path / "commas", _DIODE.format(line))
+    assert result.ok, result.log
+    expected = run(solver, tmp_path / "blanks", _DIODE.format(same)).voltage("d")
+    assert result.voltage("d") == pytest.approx(expected, rel=1e-6)
+    netlist(_DIODE.format(line))
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        ".model dm ako:d0 D, is=1e-9",
+        ".model dm ako:d0 D , is=1e-9",
+        ".model dm ako:d0 D\n+ , is=1e-9",
+        ".model dm ako:d0 D,\n* c\n+ is=1e-9",
+        ".model dm ako:d0 D, is=1e-9 rs=1k",
+    ],
+)
+def test_a_comma_after_an_ako_type_loses_the_parameters_and_stops_the_library(
+    solver: Solver, tmp_path: Path, line: str
+) -> None:
+    # LTspice exits 0, logs a syntax error and ignores every parameter after the comma.
+    result = run(solver, tmp_path / "comma", _DIODE.format(line))
+    assert result.returncode == 0
+    assert any("Syntax error" in error for error in result.errors), result.log
+    lost = run(solver, tmp_path / "none", _DIODE.format(".model dm ako:d0 D"))
+    assert result.voltage("d") == pytest.approx(lost.voltage("d"), rel=1e-6)
+    with pytest.raises(ParseError, match="right after the type"):
+        parse(SourceText(_DIODE.format(line)), Dialect.LTSPICE)
+
+
+# R2 is 2k where `k` is read as 2.
+_K = "probe\n{}\nV1 a 0 1\nR1 a b 1k\nR2 b 0 {{k*1k}}\n.op\n.end\n"
+
+
+@pytest.mark.parametrize(
+    "param",
+    [
+        ".param k= $ c\n+ 2",
+        ".param k= ; c\n+ 2",
+        ".param k= $ \n+ 2",
+        ".param k $ c\n+ 2",
+        ".param j=1 k= $ c\n+ 2",
+        ".param j=1, k= $ c\n+ 2",
+        ".param $ c\n+ k=2",
+    ],
+)
+def test_a_value_after_a_comment_is_read_from_the_plus_line(
+    solver: Solver, tmp_path: Path, param: str
+) -> None:
+    result = run(solver, tmp_path, _K.format(param))
+    assert result.ok, result.log
+    assert result.voltage("b") == pytest.approx(2 / 3, rel=1e-6)
+    parse(SourceText(_K.format(param)), Dialect.LTSPICE)
+
+
+@pytest.mark.parametrize(
+    ("param", "expected"),
+    [
+        (".param k= $", 2 / 3),
+        (".param k $", 2 / 3),
+        (".param k= 1 * $", 2 / 3),
+        (".param k= 1 + $\n+ j=1", 3 / 4),
+    ],
+)
+def test_a_dollar_that_ends_a_line_is_the_parameter_of_an_included_file(
+    solver: Solver, tmp_path: Path, param: str, expected: float
+) -> None:
+    (tmp_path / "p.inc").write_text(".param $=2\n")
+    text = _K.format(f".include p.inc\n{param}")
+    result = run(solver, tmp_path, text)
+    assert result.ok, result.log
+    assert result.voltage("b") == pytest.approx(expected, rel=1e-6)
+    parse(SourceText(text), Dialect.LTSPICE)
+
+
+@pytest.mark.parametrize(
+    "param", [".param k= $\n+ 2", ".param k= $ ", ".param k= 2 $", ".options reltol= $ x"]
+)
+def test_a_dollar_that_stops_ltspice_stops_the_library(
+    solver: Solver, tmp_path: Path, param: str
+) -> None:
+    text = _K.format(f".param k=2\n{param}" if param.startswith(".options") else param)
+    assert not run(solver, tmp_path, text).ok
+    with pytest.raises(ParseError):
+        parse(SourceText(text), Dialect.LTSPICE)

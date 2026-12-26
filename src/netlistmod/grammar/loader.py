@@ -87,6 +87,8 @@ _TERMINAL_NAMES: Final[dict[str, str]] = {
     "QUOTED": "quoted text",
     "TRAILING_COMMENT": "trailing comment (`;`, `$` or `//`)",
     "SEP": "field separator",
+    "_JOIN": "field separator",
+    "MODEL_NOISELESS_KW": "`noiseless`",
     "CSEP": "`,` field separator",
     "EQ": "`=`",
     "WORD": "name",
@@ -541,7 +543,7 @@ _INCOMPLETE_LINE = "this line ends too early"
 _AFTER_END = "the netlist ends at `.end`: only blank lines may follow it"
 # May stand after any field, so they do not tell a reader what a line that ended early is missing.
 _FIELD_PUNCTUATION: Final[frozenset[str]] = frozenset(
-    {"SEP", "CSEP", "BS_CONT", "TRAILING_COMMENT", "INDENTED_TRAILING"}
+    {"SEP", "CSEP", "_JOIN", "BS_CONT", "TRAILING_COMMENT", "INDENTED_TRAILING"}
 )
 # The ngspice element lines with refused forms that no grammar rule recognises, which the loader
 # names after the parser stops (carried from M15b to M17 into M18): their designator terminals.
@@ -556,6 +558,23 @@ _COMMA_AFTER_PARAMS = (
     'a comma right after `params:`: LTspice stops on it ("Expected end of line here" on '
     '`.subckt`, "syntax error" on X); write the first parameter after a blank, '
     "`params: r=1k`"
+)
+_COMMA_AFTER_PARAM = (
+    "a comma right after `.param`: LTspice stops on it; write the first parameter after a "
+    "blank, `.param r=1k`"
+)
+_COMMA_AFTER_SUBCKT = (
+    "a comma after a node or the subcircuit's name on an X line: LTspice stops on it; write a "
+    "blank instead"
+)
+_COMMA_AFTER_MODEL_TYPE = (
+    "a comma right after the type of a `.model`: LTspice stops on it, or after `ako:` logs an "
+    "error and ignores the parameters; write the first parameter after a blank, "
+    "`.model dm D is=1`"
+)
+_NOISELESS = (
+    "`noiseless` without a value is not in the LTspice reference's `.model` syntax; "
+    "strict=False reads it on the model types LTspice takes it on"
 )
 # What a refusal adds where it stops at a comment marker of another dialect that this one does not
 # read, at a line's start or after a blank (X-M8 B2; decision 0035 item 7): Xyce reads only `;` as
@@ -927,12 +946,22 @@ def _map_error(
                 ("`)`",),
                 "unbalanced `(`: `)` is missing before the end of the line",
             )
+        noiseless = _noiseless_flag(dialect, error) if strict else None
+        if noiseless is not None:
+            offset, reason = noiseless
+            line, column = source.position(offset)
+            return ParseError(line, column, source.excerpt(offset), (), reason)
         missing = _missing_after_line_end(error, expected_terminals)
         if missing is not None:
             return _incomplete_line(source, dialect, offset, missing)
         if dialect is Dialect.LTSPICE and _comma_after_params(source, offset, error):
             line, column = source.position(offset)
             return ParseError(line, column, source.excerpt(offset), (), _COMMA_AFTER_PARAMS)
+        first_comma = _first_comma(source, dialect, offset, error)
+        if first_comma is not None:
+            comma_at, reason = first_comma
+            line, column = source.position(comma_at)
+            return ParseError(line, column, source.excerpt(comma_at), (), reason)
         bare = _bare_function(source, dialect, offset, error) if strict else None
         if bare is not None:
             line, column = source.position(offset)
@@ -1051,6 +1080,58 @@ def _comma_after_params(source: SourceText, offset: int, error: UnexpectedToken)
         # Before the comma is lexed, the parser has not yet reduced `params:` to its rule.
         return _is_tree(value, "params_marker") or _is_token(value, "PARAMS_KW")
     return False
+
+
+def _first_comma(
+    source: SourceText, dialect: Dialect, offset: int, error: UnexpectedToken
+) -> tuple[int, str] | None:
+    """Where the comma stands and the reason, for a comma that LTspice stops on before the first
+    field of a ``.param`` or a ``.model``, or in the names of an X line, else ``None``."""
+    # The refused token may be a comma with the blanks before it.
+    offset += len(source.text[offset:]) - len(source.text[offset:].lstrip(" \t"))
+    if dialect is not Dialect.LTSPICE or not source.text.startswith(",", offset):
+        return None
+    fields = [
+        value
+        for value in _value_stack(error)
+        if not (isinstance(value, Token) and value.type in ("SEP", "TRAILING_COMMENT"))
+    ]
+    if not fields:
+        return None
+    if _is_token(fields[-1], "PARAM_KW"):
+        return offset, _COMMA_AFTER_PARAM
+    # The type is still a word, not yet a name, when the comma stands on its line.
+    after_type = len(fields) >= 3 and (
+        _is_token(fields[-1], "WORD") or _is_tree(fields[-1], "x_name")
+    )
+    # ``.model <name> <type>``, or ``.model <name> ako:<model> <type>``.
+    if after_type and (
+        (_is_token(fields[-3], "MODEL_KW") and _is_tree(fields[-2], "x_name"))
+        or _is_tree(fields[-2], "model_ako")
+    ):
+        return offset, _COMMA_AFTER_MODEL_TYPE
+    in_names = not (_is_tree(fields[-1], "x_param") or _is_tree(fields[-1], "params_first"))
+    if in_names and any(_is_token(value, "X_NAME") for value in fields):
+        return offset, _COMMA_AFTER_SUBCKT
+    return None
+
+
+def _noiseless_flag(dialect: Dialect, error: UnexpectedToken) -> tuple[int, str] | None:
+    """Where a `.model` line holds the bare word ``noiseless`` before the refused token, and
+    the reason, else ``None``."""
+    if dialect is not Dialect.LTSPICE:
+        return None
+    values = _value_stack(error)
+    if not any(_is_token(value, "MODEL_KW") for value in values):
+        return None
+    for value in reversed(values):
+        if isinstance(value, Token):
+            if value.type in ("SEP", "TRAILING_COMMENT"):
+                continue
+            if value.type == "WORD" and value.lower() == "noiseless":
+                return int(value.start_pos or 0), _NOISELESS
+        return None
+    return None
 
 
 def _bare_function(

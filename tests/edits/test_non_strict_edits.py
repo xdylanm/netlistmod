@@ -341,3 +341,26 @@ def test_a_strict_netlist_stays_strict_after_an_edit() -> None:
         netlist.apply([Edit(Span(netlist.text.index(".end"), len(netlist.text)), "")])
     with pytest.raises(ParseError):
         _netlist("t\nR1 a 0 1k\n", strict=True)
+
+
+@pytest.mark.parametrize("batched", [False, True], ids=["netlist", "batch"])
+def test_edits_of_a_model_with_noiseless(batched: bool) -> None:
+    if not is_ltspice():
+        return
+    netlist = _netlist("t\n.model dm D(Is=1 noiseless)\n.end\n")
+
+    def apply(*steps: tuple[str, ...]) -> Netlist:
+        if batched:
+            return _batch(netlist, *(lambda b, s=step: getattr(b, s[0])(*s[1:]) for step in steps))
+        result = netlist
+        for step in steps:
+            result = getattr(result, step[0])(*step[1:])
+        return result
+
+    added = apply(("set_model_param", "dm", "N", "2"))
+    assert added.text == "t\n.model dm D(Is=1 N=2 noiseless)\n.end\n"
+    removed = apply(("remove_model_param", "dm", "noiseless"))
+    assert removed.text == "t\n.model dm D(Is=1)\n.end\n"
+    assert removed.to_strict().signature() == netlist.signature()
+    with pytest.raises(EditError, match="does not parse(.|\n)*stops on the flag at this level"):
+        apply(("set_model_param", "dm", "level", "2"))

@@ -369,8 +369,10 @@ class _Operations(Generic[_R]):
         The field goes with the separator before it; as the first parameter inside parentheses,
         with the separator after it (``ltra(r=10 len=1)`` gives ``ltra(len=1)``), and the last
         one leaves the parentheses (``d(is=1e-14)`` gives ``d()``). A CPL matrix goes whole.
-        ``EditError`` for a flag, a parameter the model does not have, and a CPL matrix with a
-        comment inside it (over ``+`` lines), which the removal would lose; the
+        A comma beside the parameter goes with it, and comments are kept. LTspice's flag
+        ``noiseless`` is removed like a parameter.
+        ``EditError`` for any other flag, a parameter the model does not have, and a CPL matrix
+        with a comment inside it (over ``+`` lines), which the removal would lose; the
         separator is chosen as for :meth:`remove_param`. Model contents are not checked.
         """
         return self._submit(

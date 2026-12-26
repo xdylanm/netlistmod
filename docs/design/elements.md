@@ -128,7 +128,7 @@ runs a number as a D, S or W model; `discrepancies.md` of each dialect records b
 
 - The item `span` tiles the source like every top-level item: from the end of the previous
   item to the end of the element's last `NL`, so it includes leading blanks, every
-  continuation line and every comment.
+  continuation line and every comment, those of a gap before a `+` line included (decision 0042).
 - Sub-spans cover exactly their text, never a separator. These are what the edits replace:
   - `designator_span`: the designator;
   - each `Node.span`: the node name;

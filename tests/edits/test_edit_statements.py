@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 import pytest
 
-from netlistmod import Batch, DiagnosticCode, EditError, Netlist, Placement
+from netlistmod import Batch, DiagnosticCode, Dialect, EditError, Netlist, Placement
 from tests.support.dialects import current_dialect, is_ltspice, ltspice_only
 
 # Cases whose text only ngspice reads (tests/support/dialects.py).
@@ -628,12 +628,97 @@ def test_a_batch_that_would_leave_a_comma_first_is_refused(line: str, names: str
     assert ", r=" not in netlist.text
 
 
+# Removals of a batch are each computed on the unedited line, so two can leave a comma first. On a
+# `.model` line LTspice stops on it, so its re-parse refuses the batch; ngspice runs it.
+@pytest.mark.parametrize(
+    ("body", "names", "after"),
+    [("D is=1 n=2, k=3", ("is", "n"), "D, k=3"), ("D(is=1, n=2, k=3)", ("is", "k"), "D(n=2)")],
+)
+def test_a_batch_that_leaves_a_comma_first_on_a_model(
+    body: str, names: tuple[str, ...], after: str
+) -> None:
+    netlist = _netlist(f"t\n.model dm {body}\n.end\n")
+
+    def remove() -> str:
+        with netlist.batch() as batch:
+            for name in names:
+                batch.remove_model_param("dm", name)
+        return batch.result.text
+
+    # A dialect's entry is whether a comma that the batch leaves first refuses it.
+    refused = {Dialect.NGSPICE: False, Dialect.LTSPICE: True, Dialect.XYCE: False}
+    if after.startswith("D,") and refused[current_dialect()]:
+        hint = "comma right after the type(.|\n)*use a separate call for each removal"
+        with pytest.raises(EditError, match=hint):
+            remove()
+    else:
+        assert remove() == f"t\n.model dm {after}\n.end\n"
+
+
+@pytest.mark.parametrize("body", ["D is=1, n=2", "D is=1 ,n=2", "D\n+ is=1\n+ , n=2"])
 @ltspice_only
-def test_a_comma_that_was_there_does_not_refuse_an_edit_that_removes_nothing() -> None:
-    netlist = _netlist("t\nX1 a b s, p=1 q=2\n.param, r=1 t=2\n.end\n")
-    edited = netlist.set_instance_param("X1", "p", "5")
-    assert edited.text == "t\nX1 a b s, p=5 q=2\n.param, r=1 t=2\n.end\n"
-    with netlist.batch() as batch:
-        batch.set_instance_param("X1", "q", "3")
-        batch.params.set("r", "4")
-    assert batch.result.text == "t\nX1 a b s, p=1 q=3\n.param, r=4 t=2\n.end\n"
+def test_removing_the_first_model_parameter_leaves_no_comma_first(body: str) -> None:
+    netlist = _netlist(f"t\n.model dm {body}\n.end\n")
+    edited = netlist.remove_model_param("dm", "is")
+    assert "," not in edited.text
+    assert _netlist(edited.text).signature() == netlist.signature()
+
+
+@ltspice_only
+def test_a_batch_that_leaves_a_comma_after_an_ako_model_type_changes_nothing() -> None:
+    text = "t\n.model dm0 D\n.model dm ako:dm0 D is=1 n=2, rs=3\n.end\n"
+    netlist = _netlist(text)
+    message = "comma right after the type(.|\n)*use a separate call for each removal"
+    with pytest.raises(EditError, match=message):
+        with netlist.batch() as batch:
+            batch.remove_model_param("dm", "is")
+            batch.remove_model_param("dm", "n")
+    assert netlist.text == text
+    one = netlist.remove_model_param("dm", "is").remove_model_param("dm", "n")
+    assert one.text == "t\n.model dm0 D\n.model dm ako:dm0 D rs=3\n.end\n"
+
+
+# The comment and blank lines between the parameters of an X line and of a `.param` (M24). On
+# LTspice and ngspice a removal keeps them.
+_GAP_PARAM_REMOVALS: list[tuple[str, str, str]] = [
+    ("comment", "a=1\n* c\n+ b=2", "\n* c\n+ b=2"),
+    ("blank", "a=1\n\n+ b=2", "\n\n+ b=2"),
+    ("last", "b=2\n* c\n+ a=1", "b=2\n* c"),
+    ("middle", "b=2\n* c\n+ a=1\n* d\n+ r=3", "b=2\n* c\n* d\n+ r=3"),
+]
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
+@pytest.mark.parametrize("head", [".param", "X1 n 0 s"])
+@pytest.mark.parametrize(("label", "before", "after"), _GAP_PARAM_REMOVALS)
+def test_remove_a_parameter_across_a_gap(
+    label: str, before: str, after: str, head: str, newline: str
+) -> None:
+    def statement(body: str) -> str:
+        separator = "" if body.startswith("\n") else " "
+        return f"t\n{head}{separator}{body}\n.subckt s x y\n.ends\n.end\n".replace("\n", newline)
+
+    netlist = _netlist(statement(before))
+    edited = (
+        netlist.remove_param("X1", "a")
+        if head.startswith("X1")
+        else netlist.remove_param_statement("a")
+    )
+    reloaded = _netlist(edited.text)
+    assert reloaded.signature() == netlist.signature()
+    assert all(comment in edited.text for comment in ("* c", "* d") if comment in before)
+    assert edited.text == statement(after)
+
+
+@pytest.mark.parametrize(
+    "line", ["X1 a b s p=2k q=2k, r=3k", ".param p=2k q=2k, r=3k"], ids=["x-line", "param"]
+)
+@ltspice_only
+def test_a_batch_that_would_leave_a_comma_first_does_not_parse(line: str) -> None:
+    netlist = _netlist(f"t\n{line}\n.end\n")
+    with pytest.raises(
+        EditError, match="does not parse(.|\n)*use a separate call for each removal"
+    ):
+        with netlist.batch() as batch:
+            for name in "pq":
+                _remove(batch, line, name)

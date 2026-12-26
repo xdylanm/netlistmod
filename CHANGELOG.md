@@ -2,12 +2,15 @@
 
 ## 1.3.0 — unreleased
 
-Non-strict mode ([#59](https://github.com/xdylanm/netlistmod/issues/59), [decision 0041](docs/decisions/0041-non-strict-mode.md)): the [guide](docs/usage/non-strict.md) lists what it reads. Strict mode reads and refuses what it did.
+Non-strict mode ([#59](https://github.com/xdylanm/netlistmod/issues/59), [decision 0041](docs/decisions/0041-non-strict-mode.md)): the [guide](docs/usage/non-strict.md) lists what it reads.
 
 Removing parameters and models, and adding a model ([#56](https://github.com/xdylanm/netlistmod/issues/56), [#57](https://github.com/xdylanm/netlistmod/issues/57), [#58](https://github.com/xdylanm/netlistmod/issues/58), [decision 0040](docs/decisions/0040-statement-and-instance-parameter-edits.md)). Every change to the public API is an addition, or turns an `EditError` into a success, under [decision 0024](docs/decisions/0024-the-1-0-public-api.md).
 
 Added:
 
+- **Comment and blank lines between a statement and its `+` line** on ngspice and LTspice, in strict mode, as both solvers join them (#52, [decision 0042](docs/decisions/0042-comments-between-continuation-lines.md)).
+- **A comment before the line end inside a statement**: after a comma (`D(is=1, ; c` / `+ n=2`) and inside a bare or `{}` expression over `+` lines (`V=v(b) ; c` / `+ +1`) (#52).
+- **The flag `noiseless` on an LTspice `.model`**, read with `strict=False`, which `remove_model_param` removes so that `to_strict()` works (#53).
 - **`strict=`** on `Netlist.load`, `from_text`, `from_source` and `parse`, and **`Netlist.strict`**. `strict=False` also reads a netlist without `.end` and, on ngspice and LTspice, source functions without parentheses (#59).
 - **`Netlist.to_strict()`**, which writes a non-strict netlist the strict way.
 - **`NON_STRICT_SYNTAX`**, a warning on each use of those forms in a non-strict netlist.
@@ -23,9 +26,18 @@ Changed:
 - **Two `ParseError` messages**, for a missing `.end` and for a source function without parentheses, name `strict=False`.
 - **`remove_param` removes an X line's parameter**, which it refused (#58).
 - **`set_model` to a model that is not defined** needs only `allow_external=True`; it no longer needs an `.include` or `.lib` in scope. The result has `UNRESOLVED_MODEL` (#57).
+- **`set_expression` refuses** a bare expression that holds a comment, which the edit would delete (#52).
+
+Refused (each was loaded before; LTspice stops on the line or the library misread it, so this is a correction):
+
+- On LTspice, a comma right after the subcircuit's name of an X line, right after `.param`, or right after the type of a `.model`: LTspice stops on each. So is the comma after the type of an `ako:` model, where LTspice exits normally but logs a syntax error and ignores the parameters after it (#69).
+- On LTspice, a `$` with a space on both sides where no comment is read, which was read as a value or a name: `.options reltol= $ c` / `+ 1m` (which LTspice runs), `.param i = a + $ c` / `+ b`, or a `.param` value with a comment line between it and the `+` line (#72).
 
 Fixed:
 
+- **`remove_model_param` beside a comma** takes the comma with the parameter (#70), and so does `remove_param` on an ngspice element line whose comma ends the line before.
+- **A statement of hundreds of `+`, comment or blank lines, and hundreds of nested `.if` blocks,** raise `ParseError`, not `RecursionError`. A B expression over that many lines is read.
+- **A `$` comment after `.param k=`** on LTspice, with the value on the `+` line, is a comment, and `k` has that value; it was read as `k` = `$` and a second parameter (#72). A `;` comment there, which was refused, is read the same way.
 - **A false `UNRESOLVED_PARAM` on LTspice and xyce** for a parameter without a default that every instance passes, which both solvers run (#65).
 
 ## 1.2.0 — 2026-12-25

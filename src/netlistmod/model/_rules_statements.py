@@ -9,6 +9,7 @@ from lark import Token, v_args
 from lark.tree import Meta
 
 from netlistmod.dialects import _XYCE, Dialect, fold_name
+from netlistmod.model._numbers import reads_as_number, scaled_value
 from netlistmod.model._rules_elements import ElementsRules
 from netlistmod.model._tree import (
     _BARE_EXPRESSION,
@@ -191,6 +192,13 @@ def _function_type_reason(model_type: str) -> str:
     )
 
 
+_NOISELESS_TYPES = frozenset({"d", "npn", "pnp", "lpnp", "vdmos", "nigbt", "pigbt", "sw"})
+# The levels at which LTspice stops on the flag (decision 0042): 2 and up (on SW 3 and up), on D,
+# VDMOS and SW also below 1; an IGBT takes any level.
+_NOISELESS_ANY_LEVEL = frozenset({"nigbt", "pigbt"})
+_NOISELESS_LEVEL_FROM_ONE = frozenset({"d", "vdmos", "sw"})
+
+
 class StatementsRules(ElementsRules):
     """Rules for typed statements and dot-commands (decision 0005)."""
 
@@ -226,6 +234,8 @@ class StatementsRules(ElementsRules):
             )
 
         return self._field(children, build)
+
+    param_comma = param_def
 
     def bare_value(self, children: list[Token]) -> _Bare:
         return _Bare(Span(_span(children[0]).start, _span(children[-1]).end))
@@ -342,7 +352,46 @@ class StatementsRules(ElementsRules):
                         f"ngspice ignores it on a `{model_type}` model",
                     )
                 flags.append(node)
+        self._check_noiseless(model_type, params, flags)
         return tuple(params), tuple(flags)
+
+    def _check_noiseless(
+        self, model_type: str, params: list[ParamAssignment], flags: list[Flag]
+    ) -> None:
+        flag = next((flag for flag in flags if flag.name.lower() == "noiseless"), None)
+        if flag is None:
+            return
+        if model_type.lower() not in _NOISELESS_TYPES:
+            raise self._error_at(
+                flag.span.start,
+                f"`{flag.name}` is not a flag of a `{model_type}` model: LTspice stops on it",
+            )
+        kind = model_type.lower()
+        if kind in _NOISELESS_ANY_LEVEL:
+            return
+        for param in params:
+            if param.name.lower() != "level":
+                continue
+            value = param.value
+            # A number, also in braces or quotes. An expression is not evaluated (non-goal 6),
+            # and LTspice reads a "+2" as no level at all.
+            if not isinstance(value, NumericValue | Formula) or value.text.startswith("+"):
+                continue
+            text = value.text.strip()
+            if isinstance(value, Formula) and not reads_as_number(text):
+                continue
+            level = scaled_value(text)
+            if level is None:
+                continue
+            below_one = not text.startswith("-") and level < 1
+            # An SW of level 2 runs, with a negative `vh`; without one LTspice stops anyway.
+            too_high = level >= (3 if kind == "sw" else 2)
+            if too_high or (below_one and kind in _NOISELESS_LEVEL_FROM_ONE):
+                raise self._error_at(
+                    flag.span.start,
+                    f"`{flag.name}` on a `{model_type}` model with `level={value.text}`: "
+                    "LTspice stops on the flag at this level",
+                )
 
     def _check_model_values(
         self, model_type: str, params: tuple[ParamAssignment, ...]
@@ -708,8 +757,8 @@ class StatementsRules(ElementsRules):
     def output_vector(self, children: list[Any]) -> _Field:
         inner = children[-1]
         if isinstance(inner, OutputVector):
-            # [gap] voltage_vector or current_vector: one separator, no comments.
-            return _Field(inner, ())
+            # [gap] voltage_vector or current_vector; a comment line after a comma is in the gap.
+            return _Field(inner, _comment_spans(children))
         return self._field(children, lambda token: OutputVector(str(token), _span(token)))
 
     def voltage_vector(self, children: list[Token]) -> OutputVector:

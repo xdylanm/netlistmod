@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 
 from netlistmod import Diagnostic, DiagnosticCode, Dialect, Netlist
-from tests.support.dialects import current_dialect, is_ltspice
+from tests.support.dialects import current_dialect, is_ltspice, ltspice_only
 
 
 def _findings(netlist: Netlist) -> list[Diagnostic]:
@@ -81,3 +81,16 @@ def test_xyce_reports_only_the_missing_end() -> None:
     assert found.message == "the netlist has no `.end` (XY-NST-001); to_strict() adds it"
     strict = Netlist.from_text("t\nV1 a 0 SIN 0 1 1k\n.end\n", dialect=Dialect.XYCE)
     assert _findings(strict) == []
+
+
+@ltspice_only
+def test_the_flag_noiseless_is_reported_at_the_flag() -> None:
+    netlist = _netlist("t\n.model dm D(Is=1e-14 NoiseLess)\n.end\n")
+    (found,) = _findings(netlist)
+    assert (found.severity, found.message) == (
+        "warning",
+        "`NoiseLess` on model `dm` is not in the reference's `.model` syntax (LT-NST-003); "
+        "to_strict() refuses it",
+    )
+    assert netlist.slice(found.span) == "NoiseLess"
+    assert (found.line, found.column) == (2, 22)

@@ -1024,6 +1024,94 @@
           20
         ]
       ]
+    },
+    "continuation_comments.cir": {
+      "sha256": "9630e80dc44e34d9f2ca05cff875db3862c71b2dc1ef141aacb5f6a54cdec636",
+      "nets": {
+        "": [
+          [
+            "in",
+            ""
+          ],
+          [
+            "0",
+            ""
+          ],
+          [
+            "mid",
+            ""
+          ],
+          [
+            "a",
+            ""
+          ]
+        ],
+        "div": [
+          [
+            "in",
+            "div"
+          ],
+          [
+            "out",
+            "div"
+          ],
+          [
+            "0",
+            ""
+          ]
+        ]
+      },
+      "connections": {
+        "V1": [
+          "in",
+          "0"
+        ],
+        "X1": [
+          "in",
+          "mid"
+        ],
+        "R3": [
+          "mid",
+          "a"
+        ],
+        "D1": [
+          "a",
+          "0"
+        ]
+      },
+      "references": [
+        [
+          "param",
+          "rtop",
+          "div",
+          true
+        ],
+        [
+          "param",
+          "rbot",
+          "div",
+          true
+        ],
+        [
+          "subckt",
+          "div",
+          "",
+          true
+        ],
+        [
+          "subckt_param",
+          "rbot",
+          "",
+          true
+        ],
+        [
+          "model",
+          "dfast",
+          "",
+          true
+        ]
+      ],
+      "diagnostics": []
     }
   }
 }

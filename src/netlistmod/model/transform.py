@@ -27,7 +27,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any, NoReturn
 
-from lark import Token, Transformer
+from lark import Token, Transformer, Tree
 from lark.exceptions import VisitError
 
 from netlistmod.dialects import _XYCE, Dialect
@@ -64,6 +64,15 @@ _INDENTED_TRAILING: dict[Dialect, bool] = {
 }
 
 
+# Whether " $ " starts a comment that the grammar must never read as a field (LTspice).
+_DOLLAR_COMMENTS: dict[Dialect, bool] = {
+    Dialect.NGSPICE: False,
+    Dialect.LTSPICE: True,
+    _XYCE: False,
+}
+_COMMENT = "TRAILING_COMMENT"
+
+
 class _NodeBuilder(
     StructureRules,
     SourcesRules,
@@ -90,6 +99,65 @@ class _NodeBuilder(
 
     def __default__(self, data: Any, children: Any, meta: Any) -> NoReturn:
         raise TypeError(f"Unhandled grammar rule {data!r}")
+
+
+def _refuse_dollar_field(source: SourceText, tree: Tree[Token]) -> None:
+    """Raise for a field that is a ``$`` with a space on both sides, which starts a comment on
+    LTspice (#72).
+
+    The lexer reads one as a comment wherever the grammar takes a comment. Elsewhere a ``$`` is
+    a field, as at a line end, where it may be a node name.
+    """
+    text = source.text
+    found = [
+        token.start_pos or 0
+        for token in tree.scan_values(
+            lambda value: isinstance(value, Token) and value == "$" and value.type != _COMMENT
+        )
+        if text[(token.start_pos or 0) - 1 : (token.start_pos or 0) + 2] == " $ "
+    ]
+    if found:
+        start = min(found)
+        line, column = source.position(start)
+        raise ParseError(
+            line,
+            column,
+            source.excerpt(start),
+            (),
+            "`$` with a space on both sides starts a comment on LTspice, and no comment is read "
+            "here",
+        )
+
+
+def _too_deep(source: SourceText, tree: Tree[Token]) -> ParseError:
+    """The error for a tree too deep to transform, at the statement that holds its deepest node.
+
+    The lines of a gap are read by rules that nest once per line (decision 0042).
+    """
+    deepest, start = -1, 0
+    for statement in tree.children:
+        if not isinstance(statement, Tree):
+            continue
+        stack: list[tuple[Tree[Token] | Token, int]] = [(statement, 0)]
+        first, depth = len(source.text), 0
+        while stack:
+            node, level = stack.pop()
+            depth = max(depth, level)
+            if isinstance(node, Token):
+                first = min(first, node.start_pos or 0)
+            else:
+                stack.extend((child, level + 1) for child in node.children)
+        if depth > deepest:
+            deepest, start = depth, first
+    line, column = source.position(start)
+    return ParseError(
+        line,
+        column,
+        source.excerpt(start),
+        (),
+        "this statement nests too deeply to read (hundreds of `+`, comment or blank lines in "
+        "one statement, or of nested `.if` blocks)",
+    )
 
 
 def parse(
@@ -129,10 +197,16 @@ def parse_as(source: SourceText, mode: ReadMode) -> ParseResult:
         raise ValueError(f"rkm=True applies only to ngspice: {refusal}")
     tree = parse_tree(source, dialect, strict=mode.strict)
     try:
+        if _DOLLAR_COMMENTS[dialect]:
+            _refuse_dollar_field(source, tree)
         result = _NodeBuilder(source, dialect, rkm=rkm).transform(tree)
+    except RecursionError:
+        raise _too_deep(source, tree) from None
     except VisitError as error:
         if isinstance(error.orig_exc, ParseError | UnsupportedConstruct):
             raise with_dialect_hint(source, dialect, error.orig_exc) from None
+        if isinstance(error.orig_exc, RecursionError):
+            raise _too_deep(source, tree) from None
         raise
     if not _INDENTED_TRAILING[dialect]:
         return result

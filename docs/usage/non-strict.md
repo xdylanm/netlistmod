@@ -33,6 +33,7 @@ keeps the mode of the netlist it was edited from.
 |---|---|---|---|---|---|
 | The netlist ends without `.end`, and its last line may have no line end | ngspice, LTspice, xyce | `NG-NST-001`, `LT-NST-001`, `XY-NST-001` | `ParseError`: `.end` is required | Edits add lines at the end of the text; none adds `.end` | `.end` and a line end, at the end |
 | A source function without its parentheses, up to the end of the line | ngspice, LTspice (xyce reads it in strict mode) | `NG-NST-002`, `LT-NST-002` | `ParseError` at the first argument | An edit of the function writes the text you give and adds no parentheses | `(` before the first argument, in place of the blanks there, and `)` after the last |
+| The flag `noiseless`, without a value, among the parameters of a `.model` | LTspice | `LT-NST-003` | `ParseError` at the word | An edit writes it back as it is; `remove_model_param` removes it | refuses it; `remove_model_param` removes the flag |
 
 Some details:
 
@@ -48,6 +49,10 @@ Some details:
   `AC`, `portnum`, `z0`, `DISTOF1`, a `PWL` scale factor and `REPEAT` after a function without
   parentheses are refused, although the solver runs them.
 - The values before the function (a value, `DC`, `AC`) are as in strict mode.
+- `noiseless` is read on D, NPN, PNP, LPNP, VDMOS, NIGBT, PIGBT and SW models, where LTspice runs
+  it: not at a `level` on which it stops (2 and up, on SW 3 and up; below 1 on D, VDMOS and SW; an IGBT takes any).
+  It has no strict form because it changes the result: the device's noise is
+  left out ([decision 0042](../decisions/0042-comments-between-continuation-lines.md)).
 - Without `.end`, LTspice stops on a `.tran` that is the last line and has no line end. A line added
   after it, or `to_strict()`, ends it.
 
@@ -105,6 +110,28 @@ V1 a 0 DC 3 SIN 0 1 2k
 
 `set_stimulus` in a non-strict netlist takes a function with or without parentheses, as given.
 
+## `noiseless`
+
+`to_strict()` refuses a netlist that holds the flag, and names the call that removes it. For a model
+in a subcircuit the call also needs `scope=` and `in_definition=True`.
+
+```python
+>>> quiet = Netlist.from_text(
+...     "t\nD1 a 0 dm\n.model dm D(Is=1e-14 noiseless)\n.end\n",
+...     dialect=Dialect.LTSPICE,
+...     strict=False,
+... )
+>>> [d.code.value for d in quiet.diagnostics]
+['NON_STRICT_SYNTAX']
+>>> quiet.to_strict()
+Traceback (most recent call last):
+...
+netlistmod.errors.EditError: the netlist has no strict form: line 3: the flag `noiseless` of model `dm` is not strict syntax; remove_model_param("dm", "noiseless") removes it
+>>> print(quiet.remove_model_param("dm", "noiseless").to_strict().text.splitlines()[2])
+.model dm D(Is=1e-14)
+
+```
+
 ## `set_model`
 
 In a non-strict netlist `set_model` accepts a model that is not defined, as `allow_external=True`
@@ -126,5 +153,6 @@ netlistmod.errors.EditError: model `d2` is not defined (searched: top level); pa
 
 Everything not in the table is read as in strict mode: the other forms a solver tolerates, among them
 text after `.end`, an empty text, a bare parameter name as a function argument, and every row of the
-dialects' `discrepancies.md` that does not say it is read with `strict=False`. Library files, comments
-between `+` lines and other additions are not part of the mode.
+dialects' `discrepancies.md` that does not say it is read with `strict=False`. Library files and
+other additions are not part of the mode. Comment and blank lines between `+` lines need no mode:
+strict mode reads them ([decision 0042](../decisions/0042-comments-between-continuation-lines.md)).

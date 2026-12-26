@@ -1,0 +1,22 @@
+comment and blank lines between continuation lines
+.model dfast D(is=1e-14
+; n=2 is commented out
++ rs=1)
+.subckt div in out params:
+* rbot=4k is commented out
++ rtop=1k rbot=2k
+R1 in out {rtop}
+R2 out 0 {rbot}
+.ends
+V1 in 0
+
++ 3
+X1 in mid div
+*+ rtop=5k
++ rbot=3k
+R3 mid
+  ; the anode
++ a 1k
+D1 a 0 dfast
+.op
+.end

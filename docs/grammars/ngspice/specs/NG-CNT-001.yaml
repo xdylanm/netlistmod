@@ -1,6 +1,6 @@
 id: NG-CNT-001
 dialect: ngspice
-construct: immediately adjacent continuation lines (+ and trailing \\)
+construct: continuation lines (+ and trailing \\)
 manual_ref:
   - '[ngspice-manual] §2.4.5 "Continuation lines"'
   - '[ngspice-manual] §2.1.1 "Input file structure"'
@@ -12,11 +12,34 @@ validated_on:
   - solver: ngspice
     version: "47"
     date: "2026-10-31"
+  - solver: ngspice
+    version: "47"
+    date: "2026-12-25"
 grammar:
   - LINE_END
   - CONT
   - NL
   - BS_CONT
+  - SEP
+  - _JOIN
+  - param
+  - _param_gap
+  - model_flag
+  - _model_flag_gap
+  - model_text
+  - _model_text_gap
+  - model_more
+  - _model_more_gap
+  - model_code
+  - _model_code_gap
+  - fn_arg
+  - _fn_arg_gap
+  - option_item
+  - _option_item_gap
+  - node_condition
+  - _node_condition_gap
+  - output_vector
+  - _output_vector_gap
 tests:
   - tests/grammar/ngspice/test_structure.py::test_continuations_require_immediate_previous_statement
   - tests/grammar/ngspice/test_structure.py::test_continuations_after_non_statements_or_intervening_lines_fail
@@ -25,9 +48,23 @@ tests:
   - tests/grammar/ngspice/test_structure.py::test_backslash_continuation_rejects_lines_that_cannot_continue
   - tests/grammar/ngspice/test_structure.py::test_backslashes_that_do_not_end_a_statement_line_are_text
   - tests/grammar/ngspice/test_structure.py::test_continued_element_line_is_reported_at_its_first_line
-  - tests/solver/test_ngspice_solver_structure.py::test_continuation_across_comment_and_blank_is_solver_leniency
+  - tests/solver/test_ngspice_solver_structure.py::test_a_continuation_across_comment_and_blank_lines_reads_as_the_solver_does
   - tests/solver/test_ngspice_solver_structure.py::test_comments_on_continued_lines_agree_with_solver
   - tests/solver/test_ngspice_solver_structure.py::test_backslash_continuation_agrees_with_solver
   - tests/solver/test_ngspice_solver_structure.py::test_backslash_after_trailing_space_or_in_comment_is_solver_leniency
   - tests/solver/test_ngspice_solver_structure.py::test_backslash_before_a_line_that_cannot_continue_fails_in_both
-notes: A continuation must immediately follow a statement; a blank or comment line interrupts it even though ngspice 47 joins such lines. Each physical line of a continued statement may end in an end-of-line comment (the §2.4.5 general form); the next + line still continues the statement, as ngspice 47 also does. Backslash form (§2.4.5, "ending the line with two backslashes") - \\ immediately before LF or CRLF continues the statement onto the next line, whose leading whitespace is ignored; the next line must start with statement text, so a blank line, a comment line, a + line or a line holding only an end-of-line comment after \\ is an error at the backslashes. Settled under the narrow reading, with ngspice 47 agreeing unless noted - + and \\ may be mixed on different lines of one statement; \\ followed by spaces is text, not a continuation (ngspice 47 continues; discrepancy); \\ at the end of an end-of-line comment, a * comment line, a title or .end is not a continuation (ngspice 47 continues after an end-of-line comment; discrepancy); a single backslash or \\ inside a line is text; three backslashes are one literal backslash plus a continuation; a line holding only \\ is an error. .include and .lib cannot be continued, so \\ at the end of their line is a syntax error (ngspice 47 reads it as part of the path and then fails).
+  - tests/grammar/test_continuation_comments.py::test_a_statement_with_a_gap_reads_as_the_clean_one
+  - tests/grammar/test_continuation_comments.py::test_line_ends_and_plus_layouts
+  - tests/grammar/test_continuation_comments.py::test_a_trailing_comment_then_comment_lines
+  - tests/grammar/test_continuation_comments.py::test_an_empty_plus_line_before_the_gap
+  - tests/grammar/test_continuation_comments.py::test_the_comment_is_a_trailing_comment_of_the_element
+  - tests/grammar/test_continuation_comments.py::test_an_indented_comment_keeps_its_blanks
+  - tests/grammar/test_continuation_comments.py::test_a_comment_that_no_plus_line_follows_is_its_own_item
+  - tests/grammar/test_continuation_comments.py::test_references_after_a_comment_inside_an_expression
+  - tests/grammar/test_continuation_comments.py::test_many_comment_lines_in_one_gap_load
+  - tests/grammar/test_continuation_comments.py::test_what_stays_refused
+  - tests/solver/test_continuation_comment_results.py::test_ngspice_joins_across_the_lines
+  - tests/solver/test_comments_inside_statements.py::test_ngspice_reads_the_statement_around_the_comment
+  - tests/solver/test_continuation_comment_results.py::test_ngspice_joins_with_other_layouts
+  - tests/solver/test_continuation_comment_results.py::test_ngspice_loses_the_line_after_a_semicolon_line
+notes: A + line continues the statement before it, also across blank lines and lines that hold a `*` comment (decision 0042; ngspice 47 joins them, the reference does not allow it). The comment is one of the statement's trailing comments. A gap is read where a field separator stands; a split inside a field (around =, inside parentheses) is refused. A `;` line is not part of a gap (ngspice 47 loses the + line), and whole `$`, `//` and `#` lines are refused (discrepancies.md). Each physical line of a continued statement may end in an end-of-line comment (the §2.4.5 general form); the next + line still continues the statement, as ngspice 47 also does. Backslash form (§2.4.5, "ending the line with two backslashes") - \\ immediately before LF or CRLF continues the statement onto the next line, whose leading whitespace is ignored; the next line must start with statement text, so a blank line, a comment line, a + line or a line holding only an end-of-line comment after \\ is an error at the backslashes. Settled under the narrow reading, with ngspice 47 agreeing unless noted - + and \\ may be mixed on different lines of one statement; \\ followed by spaces is text, not a continuation (ngspice 47 continues; discrepancy); \\ at the end of an end-of-line comment, a * comment line, a title or .end is not a continuation (ngspice 47 continues after an end-of-line comment; discrepancy); a single backslash or \\ inside a line is text; three backslashes are one literal backslash plus a continuation; a line holding only \\ is an error. .include and .lib cannot be continued, so \\ at the end of their line is a syntax error (ngspice 47 reads it as part of the path and then fails).

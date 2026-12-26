@@ -1,0 +1,21 @@
+removals across comment and blank lines
+V1 in 0 1
+R1 in out 1k
+D1 out 0 dm
+X1 out 0 load
++ p=1k
+* the old q: 5k
++ q=2k
+
++ r=3k ; last
+.model dm D(is=1e-14
++ n=1.5 ; e
+* rs=5
++ rs=1)
+.subckt load x y p=1k q=1k r=1k
+R1 x m {p}
+R2 m n {q}
+R3 n y {r}
+.ends
+.op
+.end

@@ -365,6 +365,8 @@ class _Element:
                 self.fields.append(child.field.node)
                 comments.extend((*child.field.comments, *child.comments))
                 end = child.end
+            elif isinstance(child, Token) and child.type in _COMMENT_TERMINALS:
+                comments.append(_span(child))  # between two pieces of a bare expression
         self.comments = tuple(comments)
         self.end = end or _end(children)
 

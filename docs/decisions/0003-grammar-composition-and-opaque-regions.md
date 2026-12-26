@@ -32,6 +32,7 @@
     sequence: a comment runs to the end of its line, so text after it can only
     come from a continuation line. `.include` and `.lib` use `line_rest`
     instead, ended by `LINE_END`, because they cannot be continued.
+    (Amended by [decision 0042](0042-comments-between-continuation-lines.md): comment and blank lines may now stand before a `+` line.)
   - Backslash continuation is a token, `BS_CONT.7`, inside `rest`, not an
     ignored terminal (the M2 review-2 task asked for an ignored terminal;
     this deviation is recorded there). Ignored terminals are active in every

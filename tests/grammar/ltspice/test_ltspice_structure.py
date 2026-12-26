@@ -138,13 +138,14 @@ def test_dollar_and_slashes_in_names_and_statement_text() -> None:
     assert len(included.trailing_comments) == 1
 
 
-def test_continuation_must_follow_immediately() -> None:
+def test_a_continuation_follows_across_comment_and_blank_lines() -> None:
     element = _item("R1 a 0\n+ 1k ; c\n+ m=2")
     assert isinstance(element, Resistor) and element.params[0].name == "m"
     assert _item("R1 a 0 ; before the value\n+ 1k").value.text == "1k"
-    # LTspice joins across these (discrepancies.md); the library keeps the strict rule.
-    _reject("R1 a 0\n* c\n+ 1k")
-    _reject("R1 a 0\n\n+ 1k")
+    # As LTspice joins them (discrepancies.md; test_continuation_comments.py in the folder above
+    # has the rest).
+    assert _item("R1 a 0\n* c\n+ 1k").value.text == "1k"
+    assert _item("R1 a 0\n\n+ 1k").value.text == "1k"
 
 
 # (statement, the trailing comments it carries); a "+" line that holds only a comment ends it.

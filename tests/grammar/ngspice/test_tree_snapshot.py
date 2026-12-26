@@ -67,6 +67,10 @@ its comma; no other entry changed. Issue #48 added four ``elements_rejects`` fil
 entry changed. Decision 0038 (issue #43) added ``document_basic/model_ignored.cir`` and three
 ``elements_rejects`` files, and no other entry changed. M22 added ``edits_golden/statements.cir``
 and its five expected files, and no other entry changed.
+M24 (decision 0042) moved ``blank_between_continuation.cir`` and
+``comment_between_continuation.cir`` from ``structure_rejects`` to ``structure_basic``, where they
+load, added ``document_basic/continuation_comments.cir`` and the ``edits_golden/gap_removal*``
+files, and no other entry changed.
 """
 
 from __future__ import annotations

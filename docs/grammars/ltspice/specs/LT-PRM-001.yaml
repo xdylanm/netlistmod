@@ -8,16 +8,26 @@ validated_on:
 - solver: ltspice
   version: 26.1.1
   date: '2026-11-01'
+- solver: ltspice
+  version: 26.1.1
+  date: '2026-12-25'
 grammar:
 - PARAM_NAME
 - param_def
 - param_value
 - BARE_FORMULA
+- _param_value_gap
+- param_comma
+- param_stmt
 core_rules:
 - param_stmt
 - PARAM_KW
 tests:
 - tests/grammar/ltspice/test_ltspice_statements.py::test_param_forms
+- tests/grammar/ltspice/test_ltspice_dollar.py::test_the_value_is_read_from_the_plus_line
+- tests/grammar/ltspice/test_ltspice_dollar.py::test_elsewhere_the_line_is_refused
+- tests/solver/test_ltspice_discrepancies.py::test_a_value_after_a_comment_is_read_from_the_plus_line
+- tests/solver/test_ltspice_discrepancies.py::test_a_dollar_that_stops_ltspice_stops_the_library
 - tests/grammar/ltspice/test_ltspice_statements.py::test_bare_expressions_are_formulas_without_a_delimiter
 - tests/grammar/ltspice/test_ltspice_statements.py::test_a_plain_number_stays_a_number
 - tests/grammar/ltspice/test_ltspice_statements.py::test_malformed_params
@@ -25,5 +35,10 @@ tests:
 - tests/solver/test_ltspice_validation.py::test_other_parameter_names_run
 - tests/solver/test_ltspice_validation.py::test_a_string_parameter_runs
 - tests/solver/test_ltspice_validation.py::test_malformed_params_stop_both
+- tests/grammar/ltspice/test_ltspice_commas.py::test_the_comma_is_refused_where_it_stands
+- tests/grammar/ltspice/test_ltspice_commas.py::test_the_other_commas_still_load
+- tests/solver/test_ltspice_discrepancies.py::test_a_comma_right_after_a_name_stops_ltspice_and_the_library
 notes: name=value, name value (L11, observed), bare expressions (documented; Formula with an empty delimiter).
-  time, temper and hertz are ordinary names.
+  A `$` or `;` comment may end the line after `=`, with the value on the `+` line; a `$` with a space on both sides is
+  never a value or a name (#72).
+  time, temper and hertz are ordinary names. A comma right after `.param` stops LTspice and is refused (decision 0042).

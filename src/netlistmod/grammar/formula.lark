@@ -14,7 +14,9 @@
 // A bare behavioural expression may run over + continuation lines and hold {param} groups inside
 // (manual 5.1; decision 0016 item 5), so both are read here.
 // The continuation and the brace atom are for behavioural expressions (M15); no other formula
-// holds a continuation or a nested brace, so they change nothing elsewhere.
+// holds a continuation or a nested brace, so they change nothing elsewhere. CONT also takes the
+// blank lines of a gap (decision 0042). It knows no comment: what a comment is depends on the
+// dialect's netlist grammar, so the document layer blanks the statement's comments first.
 %ignore CONT
 
 // spec: NG-FML-001
@@ -59,7 +61,7 @@ NAME: /[^ \t\r\n(),]+/
 LPAR: "("
 LBRACE: "{"
 RBRACE: "}"
-CONT: /\r?\n[ \t]*\+/
+CONT: /\r?\n(?:[ \t]*\r?\n)*[ \t]*\+/
 RPAR: ")"
 COMMA: ","
 QUESTION: "?"

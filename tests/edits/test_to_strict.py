@@ -20,7 +20,7 @@ from netlistmod import (
 )
 from netlistmod.edit import _ops_strict
 from netlistmod.model.nodes import BlankLine, End
-from tests.support.dialects import current_dialect
+from tests.support.dialects import current_dialect, ltspice_only
 
 CORPUS = Path(__file__).parents[1] / "corpus"
 
@@ -196,3 +196,55 @@ def test_every_corpus_netlist_without_its_end_has_a_strict_form(dialect: Dialect
             assert _items(strict) == _items(netlist), path
         count += 1
     assert count > 20
+
+
+def _noiseless_refusal(*lines: tuple[int, str]) -> str:
+    found = "; ".join(
+        f"line {line}: the flag `noiseless` of model `{model}` is not strict syntax; "
+        f'remove_model_param("{model}", "noiseless") removes it'
+        for line, model in lines
+    )
+    return f"the netlist has no strict form: {found}"
+
+
+@ltspice_only
+def test_a_model_with_noiseless_has_no_strict_form_until_the_flag_is_removed() -> None:
+    netlist = _netlist("t\n.model dm D(Is=1e-14 noiseless)\n.end\n")
+    with pytest.raises(EditError) as captured:
+        netlist.to_strict()
+    assert str(captured.value) == _noiseless_refusal((2, "dm"))
+    removed = netlist.remove_model_param("dm", "noiseless")
+    assert removed.text == "t\n.model dm D(Is=1e-14)\n.end\n"
+    strict = removed.to_strict()
+    assert strict.strict and strict.signature() == netlist.signature()
+
+
+@ltspice_only
+def test_noiseless_edits_keep_the_flag_or_say_why_not() -> None:
+    netlist = _netlist("t\n.model dm D(Is=1 noiseless)\n.model vm VDMOS(pchan noiseless)\n.end\n")
+    assert netlist.set_model_param("dm", "N", "2").text == netlist.text.replace(
+        "Is=1 noiseless", "Is=1 N=2 noiseless"
+    )
+    with pytest.raises(EditError, match="LTspice stops on the flag at this level"):
+        netlist.set_model_param("dm", "level", "2")
+    with pytest.raises(EditError, match="flags are not removable"):
+        netlist.remove_model_param("vm", "pchan")
+
+
+@ltspice_only
+@pytest.mark.parametrize("flags", ["noiseless noiseless", "noiseless noiseless=1"])
+def test_a_repeated_noiseless_is_not_removed(flags: str) -> None:
+    netlist = _netlist(f"t\n.model dm D({flags})\n.end\n")
+    with pytest.raises(EditError, match="parameter `noiseless` is repeated"):
+        netlist.remove_model_param("dm", "noiseless")
+
+
+@ltspice_only
+def test_every_model_with_noiseless_is_named_in_source_order() -> None:
+    netlist = _netlist(
+        "t\n.subckt s a\n.model d1 D(noiseless)\nD1 a 0 d1\n.ends\n.model d2 D(noiseless)\n"
+    )
+    with pytest.raises(EditError) as captured:
+        netlist.to_strict()
+    # The missing `.end` has a strict form, so only the flags are listed.
+    assert str(captured.value) == _noiseless_refusal((3, "d1"), (6, "d2"))

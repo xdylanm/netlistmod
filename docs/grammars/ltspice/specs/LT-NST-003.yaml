@@ -1,0 +1,39 @@
+id: LT-NST-003
+dialect: ltspice
+construct: the flag noiseless on a .model (non-strict mode)
+manual_ref:
+- '[ltspice-ref] SIMULATION-COMMANDS-REFERENCE.md ".MODEL — SPICE Model Definition"'
+status: validated
+validated_on:
+- solver: ltspice
+  version: 26.1.1
+  date: '2026-12-25'
+grammar:
+- model_flag
+- model_flag_first
+- MODEL_NOISELESS_KW
+- _model_flag_gap
+tests:
+- tests/grammar/ltspice/test_noiseless_model.py::test_strict_mode_refuses_the_flag_at_the_word
+- tests/grammar/ltspice/test_noiseless_model.py::test_non_strict_mode_reads_the_flag
+- tests/grammar/ltspice/test_noiseless_model.py::test_the_flag_is_written_as_it_was
+- tests/grammar/ltspice/test_noiseless_model.py::test_the_flag_is_refused_on_the_types_ltspice_stops_on
+- tests/grammar/ltspice/test_noiseless_model.py::test_the_flag_is_refused_at_a_level_ltspice_stops_on
+- tests/grammar/ltspice/test_noiseless_model.py::test_noiseless_with_a_value_is_a_parameter_in_both_modes
+- tests/grammar/ltspice/test_noiseless_model.py::test_what_stays_refused_in_non_strict_mode
+- tests/grammar/ltspice/test_noiseless_model.py::test_the_flag_is_read_at_a_level_ltspice_runs
+- tests/grammar/ltspice/test_noiseless_model.py::test_the_netlist_loads_and_round_trips
+- tests/grammar/ltspice/test_noiseless_model.py::test_strict_mode_refuses_the_export_at_the_flag
+- tests/grammar/ltspice/test_noiseless_model.py::test_the_export_loads_and_has_a_strict_form_without_the_flag
+- tests/edits/test_to_strict.py::test_a_model_with_noiseless_has_no_strict_form_until_the_flag_is_removed
+- tests/document/test_non_strict.py::test_the_flag_noiseless_is_reported_at_the_flag
+- tests/solver/test_ltspice_non_strict.py::test_noiseless_runs_on_the_types_the_library_reads_it_on
+- tests/solver/test_ltspice_non_strict.py::test_noiseless_stops_ltspice_where_the_library_refuses_it
+- tests/solver/test_ltspice_non_strict.py::test_noiseless_and_the_level
+- tests/solver/test_ltspice_non_strict.py::test_noiseless_runs_on_a_level_2_switch
+- tests/solver/test_ltspice_non_strict.py::test_a_noiseless_diode_has_less_output_noise
+notes: 'Read in non-strict mode only (decision 0042 item 6): the reference has no `noiseless` on a `.model`. LTspice 26.1.1
+  takes it on D, NPN, PNP, LPNP, VDMOS, NIGBT, PIGBT and SW models; on any other type, and on D, NPN, PNP, LPNP,
+  VDMOS and SW at a level on which LTspice stops (2 and up, on SW 3 and up; below 1 on D, VDMOS and SW), the library refuses it. An IGBT
+  takes any level. A level written as an expression with a parameter is not evaluated. With a value (`noiseless=1`) it is an ordinary parameter in both modes
+  (discrepancies.md). `to_strict()` refuses a netlist that holds the flag; `remove_model_param` removes it.'

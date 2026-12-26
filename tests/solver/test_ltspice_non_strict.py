@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from netlistmod import Dialect, Netlist
+from netlistmod import Dialect, Netlist, ParseError
 from tests.grammar.test_non_strict_functions import _ACCEPTED
 from tests.support.ltspice import Run, run
 from tests.support.solvers import Solver
@@ -153,3 +153,136 @@ def test_an_odd_pwl_stops_in_both_forms(
     netlist = _netlist(_source(letter, line))
     assert not run(solver, tmp_path / "written", netlist.text).ok
     assert not run(solver, tmp_path / "strict", netlist.to_strict().text).ok
+
+
+# For each type: a circuit, and a parameter that changes its operating point. The parameter stands
+# after `noiseless`, so a result equal to the unflagged one says LTspice read on past the flag.
+_NOISELESS_CIRCUITS = {
+    "D": ("I1 0 a 1m\nD1 a 0 m", "is=1e-9"),
+    "NPN": ("I1 0 a 10u\nV2 c 0 5\nQ1 c a 0 m", "is=1e-12"),
+    "PNP": ("I1 a 0 10u\nV2 c 0 -5\nQ1 c a 0 m", "is=1e-12"),
+    "LPNP": ("I1 a 0 10u\nV2 c 0 -5\nQ1 c a 0 0 m", "is=1e-12"),
+    "VDMOS": ("V2 d 0 5\nI1 0 g 1m\nR9 g 0 3k\nM1 d g 0 m", "vto=1"),
+    "NIGBT": ("V2 v 0 5\nR2 v c 100\nV3 g 0 6\nZ1 c g 0 m", "vt=2"),
+    "PIGBT": ("V2 v 0 -5\nR2 v c 100\nV3 g 0 -6\nZ1 c g 0 m", "vt=2"),
+    "SW": ("V2 v 0 5\nR2 v c 1k\nV3 g 0 1\nS1 c 0 g 0 m", "ron=500"),
+}
+
+
+@pytest.mark.parametrize("model", _NOISELESS_CIRCUITS)
+def test_noiseless_runs_on_the_types_the_library_reads_it_on(
+    solver: Solver, tmp_path: Path, model: str
+) -> None:
+    devices, param = _NOISELESS_CIRCUITS[model]
+    text = f"t\n{devices}\n.model m {model}({{}})\n.op\n.end\n"
+    flagged = run(solver, tmp_path / "flagged", text.format(f"noiseless {param}"))
+    plain = run(solver, tmp_path / "plain", text.format(param))
+    default = run(solver, tmp_path / "default", text.format(""))
+    assert flagged.ok and plain.ok and default.ok, flagged.log
+
+    def values(result: Run) -> list[float]:
+        plot = result.plot("Operating Point")
+        return [float(plot.real(name)[0]) for name in plot.variables]
+
+    assert values(flagged) == pytest.approx(values(plain), rel=1e-6)
+    assert values(flagged) != pytest.approx(values(default), rel=1e-4)
+    _netlist(text.format(f"noiseless {param}"))
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        "NMOS(noiseless)",
+        "PMOS(noiseless)",
+        "NJF(noiseless)",
+        "PJF(noiseless)",
+        "NMF(noiseless)",
+        "PMF(noiseless)",
+        "CSW(noiseless)",
+        "LTRA(noiseless)",
+        "URC(noiseless)",
+        "NPN(level=2 noiseless)",
+        "NPN(level=4 noiseless)",
+        "NPN(level=9 noiseless)",
+        "NPN(level=504 noiseless)",
+        "D(level=2 noiseless)",
+        "D(foo)",
+    ],
+)
+def test_noiseless_stops_ltspice_where_the_library_refuses_it(
+    solver: Solver, tmp_path: Path, model: str
+) -> None:
+    text = f"t\nV1 a 0 1\nR1 a 0 1k\n.model m {model}\n.op\n.end\n"
+    assert run(solver, tmp_path, text).returncode != 0
+    with pytest.raises(ParseError):
+        _netlist(text)
+
+
+def _output_noise(solver: Solver, folder: Path, netlist: Netlist) -> float:
+    result = run(solver, folder, netlist)
+    assert result.ok, result.log
+    (plot,) = [p for p in result.plots if "v(onoise)" in p.variables]
+    return abs(complex(plot.column("v(onoise)")[0]))
+
+
+def test_a_noiseless_diode_has_less_output_noise(solver: Solver, tmp_path: Path) -> None:
+    circuit = "t\nV1 a 0 1 AC 1\nR1 a b 1k\nD1 b 0 dm\n{}\n.noise V(b) V1 dec 1 1k 10k\n.end\n"
+    clean = _netlist(circuit.format(".model dm D(Is=1e-12 N=2)"))
+    flagged = _netlist(circuit.format(".model dm D(Is=1e-12 N=2 noiseless)"))
+    quiet = _output_noise(solver, tmp_path / "flagged", flagged)
+    noisy = _output_noise(solver, tmp_path / "clean", clean)
+    assert quiet < noisy * (1 - 1e-3)
+    removed = flagged.remove_model_param("dm", "noiseless")
+    assert _output_noise(solver, tmp_path / "removed", removed) == pytest.approx(noisy, rel=1e-6)
+
+
+@pytest.mark.parametrize(
+    ("model", "level", "runs"),
+    [
+        ("D", "1.5", True),
+        ("D", "-2", True),
+        ("D", "{1}", True),
+        ("D", "+2", True),
+        ("NPN", "0.5", True),
+        ("NIGBT", "2", True),
+        ("PIGBT", "504", True),
+        ("D", "2.0", False),
+        ("D", "{2}", False),
+        ("D", "0", False),
+        ("NPN", "2k", False),
+        ("NPN", "{a+a}", False),
+    ],
+)
+def test_noiseless_and_the_level(
+    solver: Solver, tmp_path: Path, model: str, level: str, runs: bool
+) -> None:
+    devices, _ = _NOISELESS_CIRCUITS[model]
+    text = f"t\n.param a=1\n{devices}\n.model m {model}(level={level} noiseless)\n.op\n.end\n"
+    result = run(solver, tmp_path, text)
+    # An IGBT model has no level: LTspice says it ignores the parameter, and runs.
+    errors = [line for line in result.errors if "Ignoring unknown model parameter" not in line]
+    assert (result.returncode == 0 and not errors) is runs, result.log
+    # An expression with a parameter is not evaluated, so the library reads it either way.
+    if runs or level == "{a+a}":
+        _netlist(text)
+    else:
+        with pytest.raises(ParseError):
+            _netlist(text)
+
+
+@pytest.mark.parametrize("level", ["2", "2.5"])
+def test_noiseless_runs_on_a_level_2_switch(solver: Solver, tmp_path: Path, level: str) -> None:
+    # Level 2 needs a negative `vh`, with the flag or without it.
+    devices, _ = _NOISELESS_CIRCUITS["SW"]
+    text = f"t\n{devices}\n.model m SW(level={level} {{}}ron=500 vt=0.2 vh=-0.1)\n.op\n.end\n"
+    flagged = run(solver, tmp_path / "flagged", text.format("noiseless "))
+    plain = run(solver, tmp_path / "plain", text.format(""))
+    assert flagged.ok and plain.ok, flagged.log
+    assert flagged.voltage("c") == pytest.approx(plain.voltage("c"), rel=1e-6)
+    _netlist(text.format("noiseless "))
+
+
+def test_noiseless_with_a_value_stops_ltspice(solver: Solver, tmp_path: Path) -> None:
+    text = "t\nV1 a 0 1\nR1 a 0 1k\n.model m D(noiseless=1)\n.op\n.end\n"
+    assert run(solver, tmp_path, text).returncode != 0
+    Netlist.from_text(text, dialect=Dialect.LTSPICE)

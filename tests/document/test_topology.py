@@ -146,6 +146,8 @@ class _Style:
     value: str
     directives: bool
     param_line: bool
+    # The comment and blank lines before a "+" line.
+    gap: tuple[str, ...] = ()
 
 
 @st.composite
@@ -184,6 +186,7 @@ _STYLES = st.builds(
     value=st.sampled_from(_VALUES),
     directives=st.booleans(),
     param_line=st.booleans(),
+    gap=st.sampled_from([(), ("* c",), ("",), ("  * c, x", "", "* d")]),
 )
 
 
@@ -196,7 +199,8 @@ def _element_line(element: _Element, style: _Style, dialect: Dialect) -> str:
         value = "1p"
     first = f"{element.designator}{gap}{element.nodes[0]}{gap}{element.nodes[1]}"
     if style.continuation == "+":
-        line = f"{first}\n+{gap}{value}"
+        lines = "".join(f"{comment}\n" for comment in style.gap)
+        line = f"{first}\n{lines}+{gap}{value}"
     elif style.continuation:
         line = f"{first}{gap}{style.continuation}\n{value}"
     else:

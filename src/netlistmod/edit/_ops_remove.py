@@ -62,7 +62,7 @@ from netlistmod.model.nodes import (
     Vcvs,
     VoltageSource,
 )
-from netlistmod.model.values import ParamAssignment
+from netlistmod.model.values import Flag, ParamAssignment
 from netlistmod.source import Span
 
 _IMPEDANCE = ("z0", "zo")
@@ -213,8 +213,8 @@ def remove_model_param(
     in_definition: bool = False,
 ) -> list[Edit]:
     """Remove parameter ``name`` of the ``.model`` named ``model`` defined in ``scope``. A CPL
-    matrix goes whole, and is refused when a comment lies inside it (review R3); flags are not
-    removable."""
+    matrix goes whole, and is refused when a comment lies inside it (review R3); no flag but
+    ``noiseless`` is removable."""
     found = resolve_scope(netlist, scope, in_definition)
     definitions = found.models.get(found.fold(model))
     if not definitions:
@@ -222,9 +222,13 @@ def remove_model_param(
     statement = definitions[0]  # ngspice uses the first definition (decision 0006)
     reason = f"remove_model_param {model} {name}"
     folded = found.fold(name)
-    if any(found.fold(flag.name) == folded for flag in statement.flags):
+    flags = [flag for flag in statement.flags if found.fold(flag.name) == folded]
+    if flags and folded != found.fold("noiseless"):
         raise EditError(f"`{name}` is a flag of model `{model}`; flags are not removable")
-    matches = [param for param in statement.params if found.fold(param.name) == folded]
+    matches: list[ParamAssignment | Flag] = [
+        *flags,
+        *(param for param in statement.params if found.fold(param.name) == folded),
+    ]
     if not matches:
         raise EditError(f"model `{model}` has no parameter `{name}`")
     if len(matches) > 1:
@@ -235,11 +239,11 @@ def remove_model_param(
 def _removal_edits(
     netlist: Netlist,
     owner: Component | ModelStatement | ParamStatement,
-    param: ParamAssignment,
+    param: ParamAssignment | Flag,
     reason: str,
 ) -> list[Edit]:
-    """The edits that remove ``param``: the span of :func:`_removal` and, where an X line or a
-    ``.param`` would keep a comma that a line break separates from that span, the comma too
+    """The edits that remove ``param``: the span of :func:`_removal` and, where the line would
+    keep a comma that a line break separates from that span, the comma too
     (decision 0040 item 2). A comma next to the span joins it; one behind a line break or a
     comment is an edit of its own, with the blanks after it, so that both stay."""
     removed = _removal(netlist, owner, param)
@@ -258,29 +262,30 @@ def _removal_edits(
         if text[comma - 1] in " \t+":
             while text[end : end + 1] in {" ", "\t"}:
                 end += 1
-        return [
-            _removal_edit(netlist, owner, removed, reason),
-            Edit(Span(comma, end), "", reason),
-        ]
+        edit = _removal_edit(netlist, owner, removed, reason, Span(comma, end))
+        if edit.span.start <= comma < edit.span.end:
+            return [edit]
+        return [edit, Edit(Span(comma, end), "", reason)]
     return [_removal_edit(netlist, owner, removed, reason)]
 
 
 def _left_comma(
     netlist: Netlist,
     owner: Component | ModelStatement | ParamStatement,
-    param: ParamAssignment,
+    param: ParamAssignment | Flag,
     removed: Span,
 ) -> int | None:
-    """The offset of a comma outside ``removed`` that must go with ``param`` on an X line or a
-    ``.param``: the one after the first parameter, which may not start the list, or the one
-    before a parameter that is the last or has another comma after it."""
-    if not isinstance(owner, SubcktInstance | ParamStatement):
-        return None
-    spans = _field_spans(owner)
+    """The offset of a comma outside ``removed`` that must go with ``param``: the one after the
+    first parameter, which may not start the list, or the one before a parameter that is the last
+    or has another comma after it."""
+    close = owner.close_paren_span if isinstance(owner, ModelStatement) else None
+    spans = [span for span in _field_spans(owner) if span != close]
     before = max(span.end for span in spans if span.end <= param.span.start)
     after = min((span.start for span in spans if span.start >= param.span.end), default=None)
     following = None if after is None else _comma(netlist, owner, param.span.end, after)
-    if before == _list_start(owner):
+    if before == _list_start(owner) or (
+        following is not None and _own_line_after_gap(netlist, before, param, removed)
+    ):
         comma = following
     elif after is None or (following is not None and following >= removed.end):
         comma = _comma(netlist, owner, before, param.span.start)
@@ -289,6 +294,17 @@ def _left_comma(
     if comma is None or removed.start <= comma < removed.end:
         return None
     return comma
+
+
+def _own_line_after_gap(
+    netlist: Netlist, before: int, param: ParamAssignment | Flag, removed: Span
+) -> bool:
+    """Whether ``param`` is alone on its ``+`` line and a comment line or a blank one stands
+    between that line and the field before it: a comma that stays would land there."""
+    text = netlist.source.text
+    return text[removed.start : removed.start + 1] in {"\r", "\n"} and (
+        text.count("\n", before, param.span.start) > 1
+    )
 
 
 def _comma(netlist: Netlist, owner: object, start: int, end: int) -> int | None:
@@ -309,7 +325,7 @@ def _holds_comment(owner: object, start: int, end: int) -> bool:
 def _removal(
     netlist: Netlist,
     owner: Component | ModelStatement | ParamStatement,
-    param: ParamAssignment,
+    param: ParamAssignment | Flag,
 ) -> Span:
     """The text a removed field takes with it, chosen from where the field sits on its physical
     line (decision 0019 item 11, review R1). A comment can only end a physical line, so none of
@@ -349,7 +365,7 @@ def _removal(
     followed = after is not None and "\n" not in text[param.span.end : after]
     if "\n" not in text[before : param.span.start]:
         opened = before == _list_start(owner) and (
-            isinstance(owner, ModelStatement)
+            (isinstance(owner, ModelStatement) and owner.open_paren_span is not None)
             or (after is not None and _comma(netlist, owner, param.span.end, after) is not None)
         )
         if opened and followed and after is not None:
@@ -360,7 +376,17 @@ def _removal(
     start = text.rfind("\n", before, param.span.start)
     if start > before and text[start - 1] == "\r":
         start -= 1
-    if text[start - 1 : start] == "\\":
+    comments: tuple[Span, ...] = getattr(owner, "trailing_comments", ())
+    end = text.find("\n", param.span.end)
+    if any(param.span.end <= c.start < (end if end >= 0 else len(text)) for c in comments):
+        # The comment after the field joins the last line before it that is not blank.
+        while not text[text.rfind("\n", before, start) + 1 : start].strip() and (
+            text.rfind("\n", before, start) >= 0
+        ):
+            start = text.rfind("\n", before, start)
+            if start > before and text[start - 1] == "\r":
+                start -= 1
+    if text[start - 1 : start] == "\\" and not any(c.start < start <= c.end for c in comments):
         # A `\\` continuation: its backslashes and the blanks before them go with it. A comment
         # never ends in a backslash continuation, so this never cuts into one.
         while start > before and text[start - 1] == "\\":
@@ -374,7 +400,7 @@ def _list_start(owner: Component | ModelStatement | ParamStatement) -> int | Non
     """Where the list of parameters starts, on a line where no comma may follow that place: the
     first parameter goes with the separator after it, so that no comma is left there."""
     if isinstance(owner, ModelStatement):
-        return owner.open_paren_span.end if owner.open_paren_span is not None else None
+        return (owner.open_paren_span or owner.model_type_span).end
     if isinstance(owner, ParamStatement):
         return owner.span.start + len(owner.keyword)
     if isinstance(owner, SubcktInstance):

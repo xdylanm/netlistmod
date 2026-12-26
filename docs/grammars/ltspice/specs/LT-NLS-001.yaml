@@ -16,6 +16,7 @@ grammar:
 - VALUE_FORM_KW
 - value_word
 - VALUE_WORD_KW
+- _x_next
 tests:
 - tests/grammar/ltspice/test_ltspice_behavioral.py::test_value_on_e_to_h
 - tests/grammar/ltspice/test_ltspice_behavioral.py::test_ngspice_forms_are_refused_on_ltspice
