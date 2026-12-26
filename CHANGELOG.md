@@ -28,14 +28,16 @@ Changed:
 - **`set_model` to a model that is not defined** needs only `allow_external=True`; it no longer needs an `.include` or `.lib` in scope. The result has `UNRESOLVED_MODEL` (#57).
 - **`set_expression` refuses** a bare expression that holds a comment, which the edit would delete (#52).
 
-Refused (each was loaded before; LTspice stops on each, so this is a correction):
+Refused (each was loaded before; LTspice does not read any as written, so this is a correction):
 
-- On LTspice, a comma right after the subcircuit's name of an X line, right after `.param`, or right after the type of a `.model`, also after `ako:`, where LTspice exits normally but logs a syntax error and ignores the parameters after the comma (#69).
+- On LTspice, a comma right after the subcircuit's name of an X line, right after `.param`, or right after the type of a `.model`: LTspice stops on each. So is the comma after the type of an `ako:` model, where LTspice exits normally but logs a syntax error and ignores the parameters after it (#69).
+- On LTspice, a `$` with a blank on both sides where no comment is read, which was read as a value or a name: `.options reltol= $ x`, `.param i = a + $ c` / `+ b`, or a `.param` value with a comment line between it and the `+` line (#72).
 
 Fixed:
 
 - **`remove_model_param` beside a comma** takes the comma with the parameter (#70), and so does `remove_param` on an ngspice element line whose comma ends the line before.
-- **Hundreds of comment lines before a `+` line** raise `ParseError`, not `RecursionError` (xyce, and now ngspice and LTspice).
+- **A statement of hundreds of `+`, comment or blank lines, and hundreds of nested `.if` blocks,** raise `ParseError`, not `RecursionError`. A B expression over that many lines is read.
+- **A `$` comment after `.param k=`** on LTspice, with the value on the `+` line, is a comment, and `k` has that value; it was read as `k` = `$` and a second parameter (#72). A `;` comment there, which was refused, is read the same way.
 - **A false `UNRESOLVED_PARAM` on LTspice and xyce** for a parameter without a default that every instance passes, which both solvers run (#65).
 
 ## 1.2.0 — 2026-12-25

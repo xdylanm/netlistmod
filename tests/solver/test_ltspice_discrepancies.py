@@ -568,3 +568,38 @@ def test_a_comma_after_an_ako_type_loses_the_parameters_and_stops_the_library(
     assert result.voltage("d") == pytest.approx(lost.voltage("d"), rel=1e-6)
     with pytest.raises(ParseError, match="right after the type"):
         parse(SourceText(_DIODE.format(line)), Dialect.LTSPICE)
+
+
+# R2 is 2k where `k` is read as 2.
+_K = "probe\n{}\nV1 a 0 1\nR1 a b 1k\nR2 b 0 {{k*1k}}\n.op\n.end\n"
+
+
+@pytest.mark.parametrize(
+    "param",
+    [
+        ".param k= $ c\n+ 2",
+        ".param k= ; c\n+ 2",
+        ".param k= $ \n+ 2",
+        ".param k $ c\n+ 2",
+        ".param j=1 k= $ c\n+ 2",
+        ".param j=1, k= $ c\n+ 2",
+        ".param $ c\n+ k=2",
+    ],
+)
+def test_a_value_after_a_comment_is_read_from_the_plus_line(
+    solver: Solver, tmp_path: Path, param: str
+) -> None:
+    result = run(solver, tmp_path, _K.format(param))
+    assert result.ok, result.log
+    assert result.voltage("b") == pytest.approx(2 / 3, rel=1e-6)
+    parse(SourceText(_K.format(param)), Dialect.LTSPICE)
+
+
+@pytest.mark.parametrize("param", [".param k= $\n+ 2", ".param k= 2 $", ".options reltol= $ x"])
+def test_a_dollar_that_stops_ltspice_stops_the_library(
+    solver: Solver, tmp_path: Path, param: str
+) -> None:
+    text = _K.format(f".param k=2\n{param}" if param.startswith(".options") else param)
+    assert not run(solver, tmp_path, text).ok
+    with pytest.raises(ParseError):
+        parse(SourceText(text), Dialect.LTSPICE)

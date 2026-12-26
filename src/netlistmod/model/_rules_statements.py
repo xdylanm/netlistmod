@@ -193,8 +193,8 @@ def _function_type_reason(model_type: str) -> str:
 
 
 _NOISELESS_TYPES = frozenset({"d", "npn", "pnp", "lpnp", "vdmos", "nigbt", "pigbt", "sw"})
-# The levels at which LTspice stops on the flag (decision 0042): 2 and up, on D, VDMOS and SW also
-# below 1; an IGBT takes any level.
+# The levels at which LTspice stops on the flag (decision 0042): 2 and up (on SW 3 and up), on D,
+# VDMOS and SW also below 1; an IGBT takes any level.
 _NOISELESS_ANY_LEVEL = frozenset({"nigbt", "pigbt"})
 _NOISELESS_LEVEL_FROM_ONE = frozenset({"d", "vdmos", "sw"})
 
@@ -384,7 +384,9 @@ class StatementsRules(ElementsRules):
             if level is None:
                 continue
             below_one = not text.startswith("-") and level < 1
-            if level >= 2 or (below_one and kind in _NOISELESS_LEVEL_FROM_ONE):
+            # An SW of level 2 runs, with a negative `vh`; without one LTspice stops anyway.
+            too_high = level >= (3 if kind == "sw" else 2)
+            if too_high or (below_one and kind in _NOISELESS_LEVEL_FROM_ONE):
                 raise self._error_at(
                     flag.span.start,
                     f"`{flag.name}` on a `{model_type}` model with `level={value.text}`: "

@@ -10,12 +10,13 @@
 - **#53:** `noiseless` on an LTspice `.model`, in non-strict mode only.
 - **#69:** LTspice refuses a comma right after the subcircuit's name on an X line, right after `.param`, and right after a `.model`'s type (added by the maintainer during implementation, 2026-12-25).
 - **#70:** `remove_model_param` takes the comma with the parameter.
+- **#72** (added by the maintainer after the review, 2026-12-25): LTspice, a `$` comment after `.param k=` is a comment, and no `$` with a blank on both sides is read as a value or name.
 - **Not in M24:** `core.lark`'s rules and `xyce.lark`; a brace or quote that runs over lines; the lines inside `.control` and `.if` blocks; `noiseless=1` on a `.model`; library files (M25).
 
 ## 2. Rules for the implementer
 
 - Work in the order of section 5. Write each task's tests first and see them fail.
-- Every strict netlist that loads today still loads with the same result, except what #69 refuses. Only the existing tests that section 5 names may change. If another one fails, stop and report it.
+- Every strict netlist that loads today still loads with the same result, except what #69 refuses and what #72 found read wrongly. Only the existing tests that section 5 names may change. If another one fails, stop and report it.
 - Messages in section 4 are exact. Messages in `src/` never cite a decision or an architecture section (a test checks it). Spec ids are allowed.
 - Syntax lives in the `.lark` files. No `re` in `document/`, `edit/` or `model/`. Never launch a solver from `src/`.
 - Per-dialect behaviour goes in a table keyed by `Dialect` with an entry for every dialect, never a default.
@@ -862,3 +863,11 @@ The solver files changed can run alone while you work. The first run after a `.l
   - **A long gap** raised `RecursionError`; it is now a `ParseError`. The time of a parse is quadratic in the lines of a gap (decision 0042).
   - **Seen, older than M24, not changed:** ngspice stops on `v (b)` in a B expression, which the library loads; on LTspice `.param k= $ c` / `+ 2` reads `$` as the value of `k`; a comma can move into an earlier line's comment on removal (`.param p=1 ; c` / `+ q=2,` / `+ r=3`, remove `q`).
 - **Verification after the review (2026-12-25).** `ruff check`, `ruff format --check` and the three `mypy` runs are clean. `tests/grammar tests/roundtrip`: 8157 passed. `tests/document tests/edits tests/architecture` with the docs and other non-solver tests: 7846 passed, 4 skipped, 6 failed on an old message text and a renamed test; fixed, and those files with the architecture and docs tests rerun: 2833 passed, 2 skipped. Solver tests: ngspice and shared files 1711 passed; LTspice and export 1845 passed; xyce 2545 passed.
+- **2026-12-25, second review.** Scope gains [#72](https://github.com/xdylanm/netlistmod/issues/72) (decision 0042 item 8).
+  - A `.param` value takes a comment after its `=`; `_refuse_dollar_field` in `model/transform.py` refuses a `$` field with a blank on both sides. A lookaround in the terminals would have taken `WORD` out of Lark's collision check, and a lone `$` at a line end is a node name that loads.
+  - Relatives found, all silently misread before and now refused: `.options` items (`reltol= $ x`), a `.param` expression ending in an operator before the comment, and a `.param` value with a comment line before the `+` line.
+  - `noiseless` is read on a level 2 SW: LTspice runs it with a negative `vh`. The other refused type and level pairs were probed with and without the flag.
+  - The `RecursionError` message is neutral; the reference scan of a long expression no longer recurses.
+  - **Seen, not changed:** LTspice stops on `.param k=$ c` (no blank before `$`) and on a tab beside the `$`, and the library reads `$` there as before.
+- **Verification after the second review (2026-12-25).** `ruff check`, `ruff format --check` and the three `mypy` runs are clean. `tests/grammar tests/roundtrip`: 8270 passed. `tests/document tests/edits tests/architecture` with the docs and other non-solver tests: 7852 passed, 4 skipped. Solver tests: ngspice and shared files 1711 passed; LTspice and export 1857 passed; xyce 2545 passed.
+
