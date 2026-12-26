@@ -64,7 +64,7 @@ def non_strict_forms(index: Index, source: SourceText) -> Iterator[NonStrictForm
                         "syntax (LT-NST-003); to_strict() refuses it",
                         model=item.name,
                     )
-    if index.lines.find(End) is None:
+    if not index.library and index.lines.find(End) is None:
         end = len(source.text)
         yield NonStrictForm(
             "missing_end",

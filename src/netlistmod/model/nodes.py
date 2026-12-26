@@ -26,12 +26,15 @@ from netlistmod.source import Span
 class Title:
     """The first line of the netlist: an implicit title or an explicit ``.title`` statement.
 
-    The whole title text is a single token; ``;``, ``$`` and ``//`` do not start a comment in it.
+    ``;``, ``$`` and ``//`` do not start a comment in it. ``command_span`` is the dot-command an
+    implicit title starts with, as in ``.model D1 D``: the file may be a library, which has no
+    title. ``None`` for any other title.
     """
 
     text: str
     explicit: bool
     span: Span
+    command_span: Span | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -13,6 +13,7 @@ internal.
 | [Parsing statements and directives](./statements.md) | `.param`, `.model`, `.subckt` and the directives |
 | [Reading a netlist](./document.md) | Lines, references, nets and diagnostics |
 | [Editing a netlist](./editing.md) | Every edit, verification and `save()` |
+| [Library files](./library-files.md) | `Library`: a file that a netlist includes, its diagnostics and limits |
 | [Non-strict mode](./non-strict.md) | `strict=False`: what it reads besides the grammar, and `to_strict()` |
 | [Errors and diagnostics](./errors.md) | Each exception and diagnostic code, and what to do |
 | [Exporting from LTspice](./ltspice-export.md) | From an `.asc` schematic to a netlist, and batch runs |

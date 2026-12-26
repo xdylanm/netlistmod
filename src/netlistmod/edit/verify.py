@@ -75,7 +75,7 @@ def apply_plan(
         ):
             # `params:,` is one such: each removal of a batch is computed on the unedited line.
             hint = "\nIf the removals were in one batch, use a separate call for each removal."
-        raise EditError(f"the edited netlist does not parse{context}: {error}{hint}") from error
+        raise EditError(f"the edited {mode.noun} does not parse{context}: {error}{hint}") from error
     netlist = build(edited, result)
     check_signature(baseline, netlist.signature())
     check_outside(source.text, text, plan)

@@ -77,17 +77,35 @@ class StructureRules(_Rules):
     _removeunused: bool
 
     def start(self, children: list[Any]) -> ParseResult:
+        items, cursor = self._tiled(children)
+        # Ignored whitespace after the last token (for example ``.end`` plus spaces and no
+        # newline) belongs to the last item.
+        text = self._source.text
+        if cursor < len(text):
+            items[-1] = replace(items[-1], span=Span(items[-1].span.start, len(text)))
+        return self._result(items)
+
+    def library(self, children: list[Any]) -> ParseResult:
+        items, cursor = self._tiled(children)
+        # Blanks after the last line end are a line of their own: the file may hold nothing else.
+        text = self._source.text
+        if cursor < len(text) and (not cursor or text[cursor - 1] == "\n"):
+            items.append(BlankLine(Span(cursor, len(text))))
+        elif cursor < len(text):
+            items[-1] = replace(items[-1], span=Span(items[-1].span.start, len(text)))
+        return self._result(items)
+
+    def _tiled(self, children: list[Any]) -> tuple[list[TopLevelItem], int]:
+        """The items, each from the end of the one before it, and where the last one ends."""
         items: list[TopLevelItem] = []
         cursor = 0
         for child in children:
             for item in child if isinstance(child, tuple) else (child,):
                 items.append(item.build(Span(cursor, item.end)))
                 cursor = item.end
-        # Ignored whitespace after the last token (for example ``.end`` plus spaces and no
-        # newline) belongs to the last item.
-        text = self._source.text
-        if cursor < len(text):
-            items[-1] = replace(items[-1], span=Span(items[-1].span.start, len(text)))
+        return items, cursor
+
+    def _result(self, items: list[TopLevelItem]) -> ParseResult:
         directives = _preprocess_directives(tuple(items))
         if len(directives) > 1:
             raise self._error_at(directives[1].keyword_span.start, _SECOND_PREPROCESS)
@@ -100,6 +118,12 @@ class StructureRules(_Rules):
     def implicit_title(self, children: list[Token]) -> _Item:
         text = str(children[0])
         return _Item(_end(children), lambda span: Title(text, False, span))
+
+    def command_title(self, children: list[Token]) -> _Item:
+        command = children[0]
+        start, end = command.start_pos or 0, children[-1].start_pos or 0
+        text = self._source.text[start:end]
+        return _Item(_end(children), lambda span: Title(text, False, span, _span(command)))
 
     def empty_title(self, children: list[Token]) -> _Item:
         return _Item(_end(children), lambda span: Title("", False, span))
@@ -170,6 +194,8 @@ class StructureRules(_Rules):
     core__explicit_title = explicit_title
 
     core__implicit_title = implicit_title
+
+    core__command_title = command_title
 
     core__empty_title = empty_title
 

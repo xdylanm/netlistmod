@@ -1,0 +1,16 @@
+id: XY-TTL-002
+dialect: xyce
+construct: dot-command on line 1 of a netlist
+manual_ref:
+- '[xyce-ug] §4.1.3.1 p42 "Title, Comments and End"'
+status: validated
+validated_on:
+- solver: xyce
+  version: 'XyceNF Release 7.10.0'
+  date: '2026-12-26'
+grammar:
+- TITLE_COMMAND
+tests:
+- tests/grammar/test_title_commands.py::test_a_command_on_line_1_is_a_title_with_a_command_span
+- tests/solver/test_library_runs.py::test_xyce_takes_a_command_on_line_1_as_the_title
+notes: 'Line 1 of a netlist is the title even when it starts with a dot-command; the grammar recognises the command, and the document layer reports `TITLE_LOOKS_LIKE_STATEMENT` (decision 0043 item 7). The list is the closed list of the dialect.'

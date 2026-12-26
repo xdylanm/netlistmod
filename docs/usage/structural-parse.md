@@ -26,7 +26,8 @@ directive nodes (`ParamStatement`, `ModelStatement`, `SubcktDefinition`, `Global
 `TempDirective`, `IcDirective`, `NodesetDirective`, `SaveDirective`, `MeasureDirective`, and
 LTspice's `StepDirective`; see [the statement guide](./statements.md)).
 Every node has a character-offset `Span`; together, the spans tile the source.
-The first physical line is always a title. Later `.title` lines are represented
+The first physical line of a netlist is always a title; a [library file](./library-files.md), loaded
+with `Library`, has none. Later `.title` lines are represented
 as `TitleDirective`.
 
 The netlist must be non-empty and end with `.end`. A final newline after

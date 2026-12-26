@@ -31,8 +31,8 @@ tiles the source) and `trailing_comments` (every end-of-line comment, in source 
 | `PrintDirective` (xyce, internal) | `print_type` (the required print type, as written), `print_type_span`, `body_text`, `body_span` |
 | `StepDirective` (LTspice, xyce) | `kind: "param" \| "source" \| "temp" \| "model" \| "name" \| "qualified" \| "data"` (the last three xyce's), `name`, `name_span`, `model_type`, `model`, `variation`, `variation_span`, `start`, `stop`, `increment`, `values`, `file`, `parameter: str \| None` (xyce: the part of a `qualified` target after the last `:`), `data: Identifier \| None` (xyce `DATA=table`) |
 | `GlobalDirective` | `nodes: tuple[Node, ...]`; not a `Directive` subclass, because it is topology |
-| `Title` | `text`, `explicit` (written `.title`), `span` |
-| `TitleDirective` | `text`, `span`; a `.title` after the first line |
+| `Title` | `text`, `explicit` (written `.title`), `span`, `command_span` (the dot-command an implicit title starts with, else `None`; [decision 0043](../decisions/0043-library-files.md) item 7) |
+| `TitleDirective` | `text`, `span`; a `.title` after the first line, or anywhere in a library |
 | `BlankLine` | `span` |
 | `CommentLine` | `text`, `span` |
 | `UnknownDirective` | `name`, `raw`, `span`, `trailing_comments`, `name_span` |

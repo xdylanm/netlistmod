@@ -189,7 +189,7 @@ def _list_values(
     accepted or refused the same way whether or not the list holds a comment (review R4).
     """
     newline = conventions.DEFAULT_TERMINATOR
-    head = f"probe{newline}.model probe {model_type} {name}="
+    head = f"{conventions.PROBE_LINE}{newline}.model probe {model_type} {name}="
     probe = SourceText(f"{head}{value}{newline}.end{newline}")
     try:
         items = parse_as(probe, netlist._mode).items
@@ -271,7 +271,7 @@ def add_model_statement(
         name, model_type, [conventions.assignment(key, value) for key, value in given.items()]
     )
     item = classify_text(netlist, (text,), what)
-    lead = len("probe") + len(conventions.DEFAULT_TERMINATOR)  # classify_text's title line
+    lead = len(conventions.PROBE_LINE) + len(conventions.DEFAULT_TERMINATOR)  # classify_text's
     if (
         not isinstance(item, ModelStatement)
         or item.name != name

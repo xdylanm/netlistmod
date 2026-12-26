@@ -1,0 +1,14 @@
+* Two corners of a load.
+.lib tt
+.param rload=3k
+.subckt load a b
+R1 a b {rload}
+.ends load
+.endl
+* the fast corner
+.lib ff
+.param rload=1k
+.subckt load a b
+R1 a b {rload}
+.ends load
+.endl

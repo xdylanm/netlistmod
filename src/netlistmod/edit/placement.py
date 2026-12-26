@@ -24,12 +24,12 @@ _ANCHORED_KINDS = frozenset({"before", "after"})
 class Placement:
     """An insertion strategy: one of the constants, or ``before(line)`` / ``after(line)``.
 
-    - ``AFTER_TITLE``: right after the title line.
+    - ``AFTER_TITLE``: right after the title line. A library has no title: the start of the file.
     - ``AFTER_LAST_PARAM``: after the last top-level ``.param`` line, or after the title when
       there is none. In a subcircuit definition: after the body's last ``.param``, or at the
       start of the body.
     - ``BEFORE_END``: right before the ``.end`` line, or the end of the file when there is none
-      (non-strict mode).
+      (non-strict mode, or a library).
     - ``before(line)`` / ``after(line)``: next to a line of the netlist being edited (a line
       from another netlist is an ``EditError``).
     """
@@ -97,10 +97,10 @@ def insertion_point(placement: Placement, netlist: Netlist, scope: ScopePath = (
         return _in_body(placement, definition, definition_scope.lines, scope)
     lines = netlist.lines
     if placement.kind == "after_title":
-        return _title(lines).span.end
+        return _after_title(lines)
     if placement.kind == "after_last_param":
         params = lines.find_all(ParamStatement)
-        return params[-1].span.end if params else _title(lines).span.end
+        return params[-1].span.end if params else _after_title(lines)
     if placement.kind == "before_end":
         end = lines.find(End)
         # Non-strict mode reads a netlist without `.end`, which ends with its text.
@@ -111,7 +111,7 @@ def insertion_point(placement: Placement, netlist: Netlist, scope: ScopePath = (
             raise EditError("cannot insert before the title: the first line is always the title")
         return anchor.span.start
     if isinstance(anchor.item, End):
-        raise EditError("cannot insert after `.end`: the netlist ends there")
+        raise EditError(f"cannot insert after `.end`: the {netlist._mode.noun} ends there")
     return anchor.span.end
 
 
@@ -153,7 +153,7 @@ def _anchor(placement: Placement, lines: Lines, where: str) -> Line:
     return anchor
 
 
-def _title(lines: Lines) -> Line:
-    title = lines[0]
-    assert isinstance(title.item, Title)  # the grammar makes the first line the title
-    return title
+def _after_title(lines: Lines) -> int:
+    """The end of the title line, or the start of a library, which has none."""
+    first = lines[0] if len(lines) else None
+    return first.span.end if first is not None and isinstance(first.item, Title) else 0

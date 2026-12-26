@@ -51,6 +51,9 @@ REJECT_FAMILIES = (
     "lines_rejects",
     "digital_rejects",
 )
+# Library files, read with `Library` and not as netlists
+# (tests/roundtrip/test_library_roundtrip.py).
+LIBRARY_FAMILIES = ("library_files",)
 _ERRORS = {"ParseError": ParseError, "UnsupportedConstruct": UnsupportedConstruct}
 _CLOSING = {"": "", "{": "}", "'": "'", '"': '"'}
 
@@ -83,7 +86,8 @@ def _spanned(node: object) -> Iterator[tuple[object, Span]]:
 
 
 def test_the_families_are_the_corpus() -> None:
-    assert {path.name for path in CORPUS.iterdir()} == {*ACCEPT_FAMILIES, *REJECT_FAMILIES}
+    found = {path.name for path in CORPUS.iterdir()}
+    assert found == {*ACCEPT_FAMILIES, *REJECT_FAMILIES, *LIBRARY_FAMILIES}
 
 
 @pytest.mark.parametrize("path", _accept_files(), ids=_id)

@@ -1,0 +1,19 @@
+id: XY-LBF-001
+dialect: xyce
+construct: library file (no title, optional .end)
+manual_ref:
+- '[xyce-ref] §2.1.15 p49 ".INC or .INCLUDE or .INCL (Include file)"'
+- '[xyce-ref] §2.1.16 p50–51 ".LIB (Library file)"'
+status: validated
+validated_on:
+- solver: xyce
+  version: 'XyceNF Release 7.10.0'
+  date: '2026-12-26'
+grammar:
+- library
+tests:
+- tests/grammar/test_library_files.py::test_a_library_is_read
+- tests/roundtrip/test_library_roundtrip.py::test_a_library_file_round_trips_byte_exactly
+- tests/solver/test_library_runs.py::test_xyce_reads_a_file_without_title_or_end
+- tests/solver/test_library_runs.py::test_xyce_warns_on_a_title_in_a_library
+notes: 'A library file is read by the second start rule (decision 0043): the lines of a netlist without a title, then an optional `.end` that only blank lines may follow. Its last line may lack its line end, and an empty file is a library. A section is kept as text. `.title` is a statement here alone: Xyce warns that it does not know it and ignores it (`TITLE_IGNORED`).'

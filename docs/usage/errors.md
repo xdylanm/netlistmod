@@ -48,7 +48,7 @@ Two of the refusals are forms that [`strict=False`](./non-strict.md) reads, and 
 ...     parse(SourceText("title\nR1 a 0 1k\n"), Dialect.NGSPICE)
 ... except ParseError as error:
 ...     print(error.reason)
-the netlist must end with `.end`, which is missing; strict=False reads it without
+the netlist must end with `.end`, which is missing; strict=False reads it without, and Library loads a library file
 >>> try:
 ...     parse(SourceText("title\nV1 a 0 SIN 0 1 1k\n.end\n"), Dialect.NGSPICE)
 ... except ParseError as error:
@@ -713,3 +713,33 @@ Only for a netlist read with `strict=False`: a form that strict mode refuses. A 
 ```
 
 **What to do:** nothing, if the netlist is meant to stay as written. `to_strict()` writes it the strict way.
+
+### `TITLE_LOOKS_LIKE_STATEMENT`
+
+Line 1 of a netlist is its title and starts with a dot-command other than `.title`, such as `.param`
+or `.subckt`: the command is not read. A warning, on the command. The file may be a
+[library](./library-files.md) loaded as a netlist. On LTspice and xyce the commands are those of the
+dialect; on ngspice, whose list is open, those its manual names.
+
+```python
+>>> report(".param rx=1k\n.end\n")
+1 1 TITLE_LOOKS_LIKE_STATEMENT warning
+
+```
+
+**What to do:** load the file with `Library` if it is one, else put a title line before the command.
+
+### `TITLE_IGNORED`
+
+On xyce, a `.title` in a [library](./library-files.md). Xyce does not know the command: it ignores
+the line, with a warning. A warning, on the `.title` keyword. A netlist on xyce refuses `.title`.
+
+```python
+>>> from netlistmod import Library
+>>> for d in Library.from_text(".title parts\n", dialect=Dialect.XYCE).diagnostics:
+...     print(d.line, d.column, d.code.value, d.severity)
+1 1 TITLE_IGNORED warning
+
+```
+
+**What to do:** remove the line, or write it as a comment.

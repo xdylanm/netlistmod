@@ -1,6 +1,6 @@
 # M25 task list — library files
 
-> **Status:** ACTIVE (planned 2026-12-26)
+> **Status:** ACTIVE (implemented 2026-12-26; in review)
 > **Follows:** [v1.3-plan.md](./v1.3-plan.md) section 7. **Issue:** [#54](https://github.com/xdylanm/netlistmod/issues/54). **Decision:** [0043](../decisions/0043-library-files.md) (proposed).
 > **Governed by:** [architecture.md](../architecture.md) §2, §5, §6, §7, §8, §10, §17, §21; decisions [0007](../decisions/0007-edit-lifecycle-and-edit-semantics.md), [0012](../decisions/0012-carried-limits.md) item 6, [0024](../decisions/0024-the-1-0-public-api.md) items 3 and 10, [0039](../decisions/0039-per-user-parser-cache.md), [0041](../decisions/0041-non-strict-mode.md).
 
@@ -63,9 +63,9 @@
 | `.end` after the section, or inside it | runs | runs | runs |
 | `.end` before the called section | runs | stops | stops |
 | free text before the section | runs | stops | stops |
-| a statement outside the sections ([v1.3-plan.md](./v1.3-plan.md) section 2) | stops | stops | runs |
+| a statement outside the sections, which the call needs (section 8) | not read | not read | read |
 
-So an edit that adds a line at the top level of a file with sections breaks its calls on ngspice and LTspice. M25 does not refuse it; the guide says so.
+So a line that an edit adds at the top level of a file with sections is not seen by a call on ngspice and LTspice. M25 does not refuse it; the guide says so.
 
 ### 3.3 Edited libraries
 
@@ -167,7 +167,7 @@ An `UnsupportedConstruct` on line 1 (ngspice `U1 lib of parts`) gets no hint. A 
 ```diff
 # grammar/core.lark
 @@ -29,4 +29,10 @@ start: first_line line* end_stmt
- 
+
 +// A library file: no title, so line 1 is a line like any other, and `.end` may be missing. It is a
 +// start rule of its own, built as a parser of its own.
 +// spec: NG-LBF-001
@@ -178,7 +178,7 @@ An `UnsupportedConstruct` on line 1 (ngspice `U1 lib of parts`) gets no hint. A 
 +          | TITLE_COMMAND TITLE_TEXT? LINE_END -> command_title
            | TITLE_TEXT LINE_END             -> implicit_title
 @@ -104,2 +110,7 @@ TITLE_TEXT.2: /(?:[^\r\n]|\r(?!\n))+/
- 
+
 +// A title that starts with a dot-command, which the document layer reports: the file may be a
 +// library. Each overlay lists its dialect's commands.
 +// spec: NG-TTL-002
@@ -187,7 +187,7 @@ An `UnsupportedConstruct` on line 1 (ngspice `U1 lib of parts`) gets no hint. A 
  // spec: NG-COM-001
 # grammar/ltspice.lark
 @@ -9,5 +9,5 @@
- 
+
 -%import .core (start, first_line, line, body_line, statement, top_statement, title_stmt)
 +%import .core (start, library, first_line, line, body_line, statement, top_statement, title_stmt)
  %import .core (unknown_stmt, rest, line_rest, end_stmt, trailer)
@@ -195,7 +195,7 @@ An `UnsupportedConstruct` on line 1 (ngspice `U1 lib of parts`) gets no hint. A 
 +%import .core (WS, LINE_END, CONT, NL, TITLE_KW, TITLE_ARG, TITLE_TEXT, TITLE_COMMAND, COMMENT_LINE)
  %import .core (TRAILING_COMMENT, TEXT, QUOTED, END_KW, DOT_NAME)
 @@ -44,2 +44,6 @@
- 
+
 +// The dot-commands that TITLE_LOOKS_LIKE_STATEMENT reports on line 1.
 +// spec: LT-TTL-002
 +%override TITLE_COMMAND.4: /\.(?:endmachine|loadstate|savestate|backanno|savebias|include|machine|measure|nodeset|options|global|option|subckt|model|noise|param|endl|ends|four|func|meas|save|step|temp|tran|wave|end|fra|inc|lib|net|opt|ac|dc|ic|op|tf)(?![A-Za-z0-9_-])/i
@@ -203,20 +203,20 @@ An `UnsupportedConstruct` on line 1 (ngspice `U1 lib of parts`) gets no hint. A 
  // Element lines of the phase 1 letters; each later letter extends `body_line` beside its own
 # grammar/xyce.lark
 @@ -41,3 +41,4 @@
- 
+
 -%import .core (end_stmt, trailer, eol, global_stmt)
 +%import .core (end_stmt, trailer, eol, global_stmt, title_stmt)
 +%import .core (TITLE_KW, TITLE_ARG, TITLE_COMMAND)
  %import .core (WS, LINE_END, CONT, NL, TITLE_TEXT, COMMENT_LINE, END_KW, DOT_NAME)
 @@ -54,2 +55,6 @@
- 
+
 +// The dot-commands that TITLE_LOOKS_LIKE_STATEMENT reports on line 1: the closed list.
 +// spec: XY-TTL-002
 +%override TITLE_COMMAND.4: /\.(?:embeddedsampling|global_param|preprocess|sampling|enddata|include|measure|nodeset|options|dcvolt|global|option|result|subckt|model|noise|param|print|data|endl|ends|four|func|incl|meas|save|sens|step|tran|end|fft|inc|lib|lin|pce|ac|dc|hb|ic|op)(?![^ \t\r\n;])/i
 +
  // The lines before the first statement are `lead` lines, which a `+` line cannot follow.
 @@ -58,2 +63,7 @@ start: first_line lead* (statement line*)? end_stmt
- 
+
 +// A library file: no title, so line 1 is a line like any other, and `.END` may be missing. Only
 +// here is `.title` read: Xyce warns that it does not know it and ignores it.
 +// spec: XY-LBF-001
@@ -234,7 +234,7 @@ An `UnsupportedConstruct` on line 1 (ngspice `U1 lib of parts`) gets no hint. A 
 ```diff
 # grammar/ngspice.lark
 @@ -6,5 +6,5 @@
- 
+
 -%import .core (start, first_line, line, body_line, statement, top_statement, title_stmt)
 +%import .core (start, library, first_line, line, body_line, statement, top_statement, title_stmt)
  %import .core (unknown_stmt, rest, line_rest, end_stmt, trailer)
@@ -242,7 +242,7 @@ An `UnsupportedConstruct` on line 1 (ngspice `U1 lib of parts`) gets no hint. A 
 +%import .core (WS, LINE_END, CONT, NL, TITLE_KW, TITLE_ARG, TITLE_TEXT, TITLE_COMMAND, COMMENT_LINE)
  %import .core (TRAILING_COMMENT, TEXT, QUOTED, END_KW, DOT_NAME)
 @@ -41,2 +41,6 @@
- 
+
 +// The dot-commands that TITLE_LOOKS_LIKE_STATEMENT reports on line 1: those the manual names.
 +// spec: NG-TTL-002
 +%override TITLE_COMMAND.4: /\.(?:sndparam|sndprint|control|csparam|include|incpslt|measure|nodeset|options|elseif|global|option|subckt|disto|endif|model|noise|param|print|probe|width|else|endc|endl|ends|four|func|meas|plot|save|sens|temp|tran|end|inc|lib|pss|ac|dc|ic|if|op|pz|sp|tf)(?![A-Za-z0-9_-])/i
@@ -263,7 +263,7 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 ```diff
 # grammar/_parser_cache.py
 @@ -28,2 +28,7 @@ PARSER_OPTIONS: Final[dict[str, Any]] = {
- 
+
 +def _options(library: bool) -> dict[str, Any]:
 +    """The options of a parser: a library file has a start rule, and so a parser, of its own."""
 +    return {**PARSER_OPTIONS, "start": "library"} if library else PARSER_OPTIONS
@@ -271,7 +271,7 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 +
  def cache_dir() -> Path | None:
 @@ -43,6 +48,6 @@ def cache_dir() -> Path | None:
- 
+
 -def cache_key(grammar: str, relaxed: str | None = None) -> str:
 +def cache_key(grammar: str, relaxed: str | None = None, *, library: bool = False) -> str:
      """The digest a saved parser of ``grammar`` must match (decision 0039 item 2)."""
@@ -280,7 +280,7 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 +    options = repr(sorted(_options(library).items()))
      for part in (grammar, relaxed or "", options, lark.__version__, _python()):
 @@ -62,3 +67,3 @@ def cache_key(grammar: str, relaxed: str | None = None) -> str:
- 
+
 -def load_parser(grammar: str, relaxed: str | None = None) -> Lark:
 +def load_parser(grammar: str, relaxed: str | None = None, *, library: bool = False) -> Lark:
      """Load the saved parser of a packaged grammar, or build it strictly and save it.
@@ -305,7 +305,7 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 +    parser = _build_any(grammar, relaxed, library)
      _save(parser, folder, path, prefix)
 @@ -82,7 +89,13 @@ def load_parser(grammar: str, relaxed: str | None = None) -> Lark:
- 
+
 -def _build(grammar: str) -> Lark:
 -    return Lark.open_from_package(PACKAGE, grammar, **PARSER_OPTIONS)
 +def _build_any(grammar: str, relaxed: str | None, library: bool) -> Lark:
@@ -316,8 +316,8 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 +
 +def _build(grammar: str, *, library: bool = False) -> Lark:
 +    return Lark.open_from_package(PACKAGE, grammar, **_options(library))
- 
- 
+
+
 -def _build_relaxed(grammar: str, relaxed: str) -> Lark:
 +def _build_relaxed(grammar: str, relaxed: str, *, library: bool = False) -> Lark:
      """The parser of an overlay with a fragment appended: the fragment extends and overrides the
@@ -326,7 +326,7 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 -    return Lark(f"{overlay}\n{fragment}", source_path=path, import_paths=[loader], **PARSER_OPTIONS)
 +    text = f"{overlay}\n{fragment}"
 +    return Lark(text, source_path=path, import_paths=[loader], **_options(library))
- 
+
 # grammar/loader.py
 @@ -18,2 +18,3 @@ from netlistmod.errors import ParseError, UnsupportedConstruct
  from netlistmod.grammar._parser_cache import load_parser
@@ -365,20 +365,20 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 -    return load_parser(grammar_files[-1], RELAXED_GRAMMARS[dialect])
 +        return load_parser(grammar_files[-1], library=library)
 +    return load_parser(grammar_files[-1], RELAXED_GRAMMARS[dialect], library=library)
- 
- 
+
+
 -def parse_tree(source: SourceText, dialect: Dialect, *, strict: bool = True) -> Tree[Token]:
 +def parse_tree(
 +    source: SourceText, dialect: Dialect, *, strict: bool = True, library: bool = False
 +) -> Tree[Token]:
      """Parse source into a positioned Lark tree using an explicit dialect.
- 
+
 -    With ``strict=False`` the dialect's non-strict forms are read too, and the last line may
 -    lack its line end.
 +    ``library=True`` reads a library file: no title, and ``.end`` may be missing. With
 +    ``strict=False`` the dialect's non-strict forms are read too. There, and in a library file,
 +    the last line may lack its line end.
- 
+
 @@ -674,3 +685,7 @@ def parse_tree(source: SourceText, dialect: Dialect, *, strict: bool = True) ->
      """
 -    parser = build_parser(dialect) if strict else build_parser(dialect, strict=False)
@@ -405,9 +405,9 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 -        raise with_dialect_hint(source, dialect, refused) from error
 +        refused = _map_error(source, dialect, offset, error.allowed or (), error, mode)
 +        raise with_hints(source, mode, refused) from error
- 
+
 @@ -717,2 +732,21 @@ def _end_last_line(source: SourceText, error: UnexpectedToken) -> Tree[Token] |
- 
+
 +def with_hints(
 +    source: SourceText, mode: ReadMode, error: ParseError | UnsupportedConstruct
 +) -> ParseError | UnsupportedConstruct:
@@ -447,13 +447,13 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 @@ -1,2 +1,2 @@
 -"""How a source is read: one value that every parse and re-parse of a netlist carries."""
 +"""How a source is read: one value that every parse and re-parse of a document carries."""
- 
+
 @@ -11,3 +11,4 @@ from netlistmod.dialects import Dialect
  class ReadMode:
 -    """The dialect, whether RKM values are read, and whether only the strict grammar is used."""
 +    """The dialect, whether RKM values are read, whether only the strict grammar is used, and
 +    whether the source is a library file: no title, and `.end` optional."""
- 
+
 @@ -16 +17,7 @@ class ReadMode:
      strict: bool = True
 +    library: bool = False
@@ -480,9 +480,9 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
      NON_STRICT_SYNTAX = "NON_STRICT_SYNTAX"
 +    TITLE_LOOKS_LIKE_STATEMENT = "TITLE_LOOKS_LIKE_STATEMENT"
 +    TITLE_IGNORED = "TITLE_IGNORED"
- 
+
 @@ -263,2 +267,10 @@ _PARAM_REPEATS: dict[Dialect, tuple[Severity, str]] = {
- 
+
 +# Whether the solver reads a `.title` line after line 1.
 +_READS_TITLE: dict[Dialect, bool] = {
 +    Dialect.NGSPICE: True,
@@ -534,7 +534,7 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 +        message += _elsewhere(index, "defined")
      else:
 @@ -614,2 +642,14 @@ def _missing_param_finding(index: Index, entry: MissingParam) -> Finding:
- 
+
 +def _elsewhere(index: Index, done: str) -> str:
 +    """The end of a finding on a name that text the library does not read may define."""
 +    if index.library:
@@ -566,9 +566,9 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
  from collections.abc import Mapping, Sequence
 -from typing import Self
 +from typing import ClassVar, Self
- 
+
 @@ -54,2 +54,3 @@ class Netlist:
- 
+
 +    _library: ClassVar[bool] = False
      __slots__ = ("_diagnostics", "_index", "_mode", "_result", "_source", "_topology")
 @@ -68,4 +69,4 @@ class Netlist:
@@ -657,7 +657,7 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 +    def _result(self, items: list[TopLevelItem]) -> ParseResult:
          directives = _preprocess_directives(tuple(items))
 @@ -103,2 +121,8 @@ class StructureRules(_Rules):
- 
+
 +    def command_title(self, children: list[Token]) -> _Item:
 +        command = children[0]
 +        start, end = command.start_pos or 0, children[-1].start_pos or 0
@@ -666,13 +666,13 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 +
      def empty_title(self, children: list[Token]) -> _Item:
 @@ -173,2 +197,4 @@ class StructureRules(_Rules):
- 
+
 +    core__command_title = command_title
 +
      core__empty_title = empty_title
 # model/nodes.py
 @@ -28,3 +28,5 @@ class Title:
- 
+
 -    The whole title text is a single token; ``;``, ``$`` and ``//`` do not start a comment in it.
 +    ``;``, ``$`` and ``//`` do not start a comment in it. ``command_span`` is the dot-command an
 +    implicit title starts with, as in ``.model D1 D``: the file may be a library, which has no
@@ -681,7 +681,7 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 @@ -34,2 +36,3 @@ class Title:
      span: Span
 +    command_span: Span | None = None
- 
+
 # model/transform.py
 @@ -34,3 +34,3 @@ from netlistmod.dialects import _XYCE, Dialect
  from netlistmod.errors import ParseError, UnsupportedConstruct
@@ -741,7 +741,7 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
  from types import TracebackType
 -from typing import Generic, Literal, Self, TypeVar
 +from typing import Any, Generic, Literal, Self, TypeVar
- 
+
 @@ -26,3 +27,2 @@ from netlistmod.edit.verify import apply_plan
  from netlistmod.errors import EditError
 -from netlistmod.grammar.mode import ReadMode
@@ -750,14 +750,14 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
  _R = TypeVar("_R")
 +# The document an edit returns.
 +_D = TypeVar("_D", bound="_Editable[Any]", default="Netlist")
- 
+
 @@ -45,3 +47,3 @@ class _Operations(Generic[_R]):
- 
+
 -    def _target(self) -> Netlist:
 +    def _target(self) -> ReadOnlyNetlist:
          raise NotImplementedError
 @@ -743,10 +745,5 @@ class DirectiveEditor(Generic[_R]):
- 
+
 -class Netlist(ReadOnlyNetlist, _Operations["Netlist"]):
 -    """A parsed netlist that can be edited; build it with ``load``, ``from_text`` or
 -    ``from_source``.
@@ -769,7 +769,7 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 +class _Editable(ReadOnlyNetlist, _Operations[_D], Generic[_D]):
 +    """What :class:`Netlist` and :class:`Library` share: loading, editing and saving. ``_D`` is
 +    the class itself, which every edit returns."""
- 
+
 @@ -798,3 +795,3 @@ class Netlist(ReadOnlyNetlist, _Operations["Netlist"]):
      @property
 -    def params(self) -> ParamTable[Netlist]:
@@ -781,7 +781,7 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 +    def directives(self) -> DirectiveEditor[_D]:
          """Add, replace, remove and upsert directives."""
 @@ -807,3 +804,3 @@ class Netlist(ReadOnlyNetlist, _Operations["Netlist"]):
- 
+
 -    def batch(self) -> Batch:
 +    def batch(self) -> Batch[_D]:
          """Collect several operations into one plan, applied with one verification.
@@ -789,7 +789,7 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
          """
 -        return Batch(self)
 +        return Batch(self._target())
- 
+
 -    def apply(self, plan: EditPlan | Iterable[Edit]) -> Netlist:
 +    def apply(self, plan: EditPlan | Iterable[Edit]) -> _D:
          """Apply a plan with the full verification (decision 0007 item 8); a new netlist.
@@ -799,7 +799,7 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 +            return self._target()
          return apply_plan(
 @@ -834,3 +831,3 @@ class Netlist(ReadOnlyNetlist, _Operations["Netlist"]):
- 
+
 -    def to_strict(self) -> Netlist:
 +    def to_strict(self) -> _D:
          """The netlist in strict form, a new netlist; itself if it was read in strict mode.
@@ -821,7 +821,7 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 +            )
          self.verify()
 @@ -882,6 +881,4 @@ class Netlist(ReadOnlyNetlist, _Operations["Netlist"]):
- 
+
 -    def _derive(
 -        self, source: SourceText, result: ParseResult, strict: bool | None = None
 -    ) -> Netlist:
@@ -830,7 +830,7 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 +        return self._document()(
              source,
 @@ -895,2 +892,26 @@ class Netlist(ReadOnlyNetlist, _Operations["Netlist"]):
- 
+
 +    def _document(self) -> type[_D]:
 +        raise NotImplementedError
 +
@@ -857,10 +857,10 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 +
      def _target(self) -> Netlist:
 @@ -898,7 +919,28 @@ class Netlist(ReadOnlyNetlist, _Operations["Netlist"]):
- 
+
 -    def _submit(self, edits: Sequence[Edit], target: UpsertTarget | None = None) -> Netlist:
 -        return self.apply(EditPlan(edits))
- 
+
 +class Library(_Editable["Library"]):
 +    """A library file that can be edited: models, subcircuits and parameters that netlists
 +    include. Build it with ``load``, ``from_text`` or ``from_source``.
@@ -870,7 +870,7 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 +    file does not define may be defined by the netlist that includes it, so an ``UNRESOLVED_*``
 +    diagnostic for one is information, not a warning. ``Placement.AFTER_TITLE`` is the start of
 +    the file, and ``Placement.BEFORE_END`` its end when there is no ``.end``.
- 
+
 -class Batch(_Operations[None]):
 +    A ``Library`` is not a ``Netlist``: ``isinstance`` tells them apart. A ``.lib name`` ...
 +    ``.endl`` section is read as one ``OpaqueBlock``.
@@ -889,7 +889,7 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 +class Batch(_Operations[None], Generic[_D]):
      """Operations collected into one plan (decision 0007 item 1).
 @@ -913,3 +955,3 @@ class Batch(_Operations[None]):
- 
+
 -    def __init__(self, netlist: Netlist) -> None:
 +    def __init__(self, netlist: _D) -> None:
          """Open a batch on ``netlist``; prefer :meth:`Netlist.batch`."""
@@ -904,7 +904,7 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 +    def result(self) -> _D:
          """The edited netlist; ``EditError`` until the batch has been applied."""
 @@ -958,3 +1000,3 @@ class Batch(_Operations[None]):
- 
+
 -    def _target(self) -> Netlist:
 +    def _target(self) -> ReadOnlyNetlist:
          return self._netlist
@@ -916,7 +916,7 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
  DC_KEYWORD: Final = "DC"
 # edit/placement.py
 @@ -26,3 +26,3 @@ class Placement:
- 
+
 -    - ``AFTER_TITLE``: right after the title line.
 +    - ``AFTER_TITLE``: right after the title line. A library has no title: the start of the file.
      - ``AFTER_LAST_PARAM``: after the last top-level ``.param`` line, or after the title when
@@ -940,7 +940,7 @@ The lists: ngspice, the commands that manual 47 names ([ngspice-manual] §2.4 to
 +        raise EditError(f"cannot insert after `.end`: the {netlist._mode.noun} ends there")
      return anchor.span.end
 @@ -155,5 +155,5 @@ def _anchor(placement: Placement, lines: Lines, where: str) -> Line:
- 
+
 -def _title(lines: Lines) -> Line:
 -    title = lines[0]
 -    assert isinstance(title.item, Title)  # the grammar makes the first line the title
@@ -989,7 +989,7 @@ A fragment `<dialect>-library.lark` appended to the overlay for the library pars
 
 ## 5. Tasks
 
-[ ] **T1 — The grammar and the parsers** (4.4, 4.5).
+[x] **T1 — The grammar and the parsers** (4.4, 4.5).
   - New `tests/grammar/test_library_files.py`, on every dialect, strict and not, through `parse_as` with a `ReadMode`: each "`Library`" cell of 3.1, with the item types; the spans tile the text; a file without its last line end has the items of the file with it; each error of 4.3 with line, column and reason; every netlist of the corpus, less line 1, has the items it has in the netlist.
   - New `tests/grammar/test_title_commands.py`: for each command of each list, line 1 is an implicit `Title` with the text of the line and a `command_span`, with nothing, blanks, a tab, arguments, `;`, a lone `\r` and CRLF after it. No `command_span`: `.title`, `.foo`, `.models`, `.5 V supply`, `.model.x` on xyce, a leading `*`. On LTspice and xyce, a test derives the command list from the overlay's terminals and compares it with the pattern, so a new command cannot be forgotten.
   - `tests/grammar/test_parser_cache.py`: a library parser has its own key and file, and saving it leaves the netlist's; a netlist parse builds no library parser. The fakes of `_build` and `_build_relaxed` in `test_the_non_strict_parser_has_its_own_key_and_file` and `test_a_strict_parser_builds_and_saves_nothing_non_strict` take `library`.
@@ -997,41 +997,41 @@ A fragment `<dialect>-library.lark` appended to the overlay for the library pars
   - Changed: `tests/grammar/ngspice/test_structure.py::test_backslash_continuation_rejects_lines_that_cannot_continue` (the case at the end of the text: column 8); `::test_missing_end_reports_reason_at_source_end` and `tests/grammar/test_parse_messages.py::test_a_complete_line_with_no_end_is_still_a_missing_end` (the message).
   - Dropped: `tests/grammar/test_non_strict_end.py::test_the_widened_terminals_are_the_overlays_own_otherwise`: there is one copy now.
 
-[ ] **T2 — The document** (4.2, 4.6).
+[x] **T2 — The document** (4.2, 4.6).
   - New `tests/document/test_library_document.py`: the table of 4.2 on each dialect, with severity, message and span; `repr`; `strict` and `rkm`; no `NON_STRICT_SYNTAX` for a missing `.end`, but one for each function without parentheses; `TITLE_IGNORED` on xyce for `.title` first, later and without text, and not on the others.
   - `tests/document/test_diagnostics.py`: `TITLE_LOOKS_LIKE_STATEMENT` on each dialect; not on any accept file of the corpus but the new one of T4.
   - `tests/document/test_document_corpus.py::test_every_diagnostic_code_occurs_in_the_corpus`: `TITLE_IGNORED` joins the excluded codes, with its reason in the comment.
 
-[ ] **T3 — `Library` and edits** (4.1, 4.7).
+[x] **T3 — `Library` and edits** (4.1, 4.7).
   - `tests/test_package.py::test_public_exports_and_version`: `Library`.
   - New `tests/edits/test_library_edits.py`, on every dialect, LF and CRLF: the table of 4.7; every placement, `before` the first line and `after` a last line without a line end included; `after(.end)`; every operation returns a `Library`; a batch; `to_strict()` adds no `.end` and stays a `Library`; `load`, edit and `save` keep the BOM and every other byte; `save()` without a path; a section can be replaced or removed whole, the others stay byte-identical, and an edit that cuts into one is a `TopologyViolation`; `isinstance` both ways; removing the only line gives an empty library that can be edited again.
   - The property tests of `tests/edits/test_edit_properties.py` also run on the generated body as a `Library`.
   - `docs/usage/examples` and a typing test, `tests/test_library_typing.py`, run under `mypy --strict` on: `Library.params.set`, `.directives.add`, `.set_value` and `.batch().result` are `Library`; `def f(b: Batch) -> Netlist: return b.result` type-checks.
 
-[ ] **T4 — Fixtures and round trips.** Authored, in the form of the other families (origin, license, author, date, hashes).
+[x] **T4 — Fixtures and round trips.** Authored, in the form of the other families (origin, license, author, date, hashes).
   - `tests/corpus/<dialect>/library_files/` for each dialect: `parts.lib` (comments, `.param`, `.model`, two `.subckt`, no last line end), `titled.lib` (CRLF, `.title` first, `.end` and blank lines last), `corners.lib` (sections `tt` and `ff`, comments between them; xyce names each `.endl`), `edited_parts.lib` (the golden result of a batch on `parts.lib`). The `.lib` suffix keeps them out of the `.cir` sweeps.
   - `tests/corpus/ngspice/document_basic/title_is_a_statement.cir`: `.param rload=2k` / `* c` / `.param rload=1k` / `V1 in 0 1` / `R1 in 0 {rload}` / `.op` / `.end`, with its manifest entry: one diagnostic, `["TITLE_LOOKS_LIKE_STATEMENT", "warning", 1, 1]`. Regenerate the snapshots that list the family.
   - New `tests/roundtrip/test_library_roundtrip.py`: every file of `library_files`, and every `.lib` and `.inc` of the corpus, byte for byte.
 
-[ ] **T5 — Solver tests.** New `tests/solver/test_library_runs.py`, on each solver, with the netlist of 3.1 (`V1 a 0 1`, `R0 a b 1k`, the include, a 3k load; v(b) = 0.75):
+[x] **T5 — Solver tests.** New `tests/solver/test_library_runs.py`, on each solver, with the netlist of 3.1 (`V1 a 0 1`, `R0 a b 1k`, the include, a 3k load; v(b) = 0.75):
   - each row of 3.1 and 3.2, the stops too, with the cause in the log. ngspice can hang on bad input: every call has the harness's time limit;
   - the edits of 3.3; `edited_parts.lib` and `corners.lib` with one section replaced whole (`directives.replace`), each section called;
   - `.title` in a library: the Xyce warning, and none on the others.
 
-[ ] **T6 — Spec entries.** `docs/grammars/<dialect>/specs/`, `status: validated`, date 2026-12-26 or later:
+[x] **T6 — Spec entries.** `docs/grammars/<dialect>/specs/`, `status: validated`, date 2026-12-26 or later:
   - `NG-LBF-001`, `LT-LBF-001`, `XY-LBF-001`: a library file (`library`; on LTspice as `core_rules`). References: [ngspice-manual] §2.8 and §2.10, the sections that `LT-STR-001`, `XY-INC-001` and `XY-LIB-001` cite. The xyce entry covers `.title`.
   - `NG-TTL-002`, `LT-TTL-002`, `XY-TTL-002`: `TITLE_COMMAND`, a title that starts with a dot-command.
   - Regenerate each "Validation status" table. `NG-NST-001` no longer owns the three terminals of 4.4: check what the spec test asks for.
   - `discrepancies.md`, each dialect: text after `.end` in a library is refused although it is ignored, or read (ngspice). ngspice: a file that starts with a `+` line. xyce: a BOM stops Xyce. LTspice: an included file whose last line is `.tran …` without a line end stops.
 
-[ ] **T7 — Documentation.**
+[x] **T7 — Documentation.**
   - New guide `docs/usage/library-files.md`, in `EXECUTED` of `tests/test_usage_docs.py` and in `docs/usage/README.md`: load, edit and save; what a library is and why the caller must say so; the table of 4.1; the diagnostics of 4.2; what a wrong choice looks like both ways, a title that reads as a statement included; `strict=`; sections, which are kept as text and whose files take no new line at the top level (3.2), and that this reading may change in a later minor release; the limits (`.end`, BOM on Xyce, LTspice's `.tran`, `.GLOBAL` and `.PREPROCESS` of the including netlist are not seen).
   - `docs/usage/errors.md`: `### \`TITLE_LOOKS_LIKE_STATEMENT\`` and `### \`TITLE_IGNORED\``; the missing-`.end` example. `non-strict.md`: a library without `.end` needs no `strict=False`. `structural-parse.md`: line 1. `editing.md`: placements. `README.md`: one line.
   - `docs/design/`: `document-layer.md` (`Library`, the two codes, the top level of a library), `edit-layer.md` (the shared base, placements, probes, `end_last_line`), `statements.md` (`Title.command_span`). `tests/architecture/test_design_notes.py` says what is missing.
   - `docs/architecture.md`: §3, §7.2 and §7.8 (libraries), §17 (the two codes), §21 (the candidate is now sections alone). Each links decision 0043. A note at decision 0012 item 6 and decision 0024 item 10.
   - `CHANGELOG.md`, 1.3.0. Added: `Library` (#54), the two codes, `Title.command_span`. Changed: a netlist whose line 1 starts with a dot-command has a warning; the missing-`.end` message names `Library`; `Batch` is generic, with a default. `docs/provenance.md`: the fixtures.
 
-[ ] **T8 — Verification** (section 7), and this list's log.
+[x] **T8 — Verification** (section 7), and this list's log.
 
 ## 6. Exit criteria
 
@@ -1063,3 +1063,9 @@ The first run after a `.lark` change builds up to 12 parsers (about 55 s). LTspi
 
 - **2026-12-26, planning.** Section 3 is the output of the solvers and of the prototype.
 - **Known limit.** On xyce, `ANALYSIS_IGNORED` and its relatives judge the analyses of the library alone; the including netlist may hold another. A library with two analyses is not a case we have seen.
+- **2026-12-26, outside the sections.** The row of 3.2 and the matching line of [v1.3-plan.md](./v1.3-plan.md) section 2 were wrong: ngspice and LTspice do not stop on a statement outside the sections, they do not read it in a call. The planning probe used a parameter that the section needed. An unused statement there runs on all three; a parameter, model or subcircuit there that the netlist or the section needs stops ngspice and LTspice and is found by Xyce; an element there is read by Xyce alone. The table, the line under it, decision 0043's consequence and the guide now say so.
+- **2026-12-26, `;` on line 1.** The `Library` cell of 3.1 says that a `;` comment on line 1 is read. On ngspice the grammar refuses a whole `;`, `$` or `//` line in a netlist too, so a library refuses it as a netlist does (with the line-1 hint, which does not help there). Left as it is.
+- **2026-12-26, refusals that move.** 4.4 names one. It is a class: every refusal from `TEXT`, `B_PIECE` or `OPEN_FORMULA` at the end of the text, on strict ngspice. A `\\` there is refused two columns earlier, and an open `{` or `\'` expects only the end of the line, both as with a line end. One such message changes from "unterminated `.subckt`" to the `\\` error. No load result changed over 47 100 parses of the corpus and mutated texts, compared with the parent commit.
+- **2026-12-26, tests changed beyond section 5.** `tests/grammar/xyce/test_xyce_corpus.py` and `tests/test_corpus_manifests.py` list the corpus families and now know `library_files`; `tests/edits/test_xyce_edit_properties.py` also runs its checks on a `Library`. `tests/document/signature_snapshot.json` was not regenerated: a new corpus file needs no entry there.
+- **2026-12-26, one more file.** `tests/solver/test_xyce_library_probes.py`: the xyce discrepancy rows must cite a `test_xyce_*` solver test.
+- **2026-12-26, messages.** An edit that does not parse says "as a library line" in a library.

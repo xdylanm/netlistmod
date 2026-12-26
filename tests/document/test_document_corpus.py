@@ -60,7 +60,9 @@ def test_every_diagnostic_code_occurs_in_the_corpus() -> None:
     # (tests/document/test_xyce_directive_findings.py), and X-M4's NODE_COUNT_MISMATCH
     # (tests/document/test_xyce_transistor_models.py). MISSING_INSTANCE_PARAM is never ngspice's
     # (tests/document/test_instance_params.py). NON_STRICT_SYNTAX needs strict=False, which no
-    # manifest fixture is loaded with (tests/document/test_non_strict.py).
+    # manifest fixture is loaded with (tests/document/test_non_strict.py). TITLE_IGNORED is a
+    # library's on xyce, and no manifest fixture is a library
+    # (tests/document/test_library_document.py).
     assert codes == {code.value for code in DiagnosticCode} - {
         "NODE_INTO_INSTANCE",
         "FRA_PROBE_IN_IMPEDANCE_MODE",
@@ -80,6 +82,7 @@ def test_every_diagnostic_code_occurs_in_the_corpus() -> None:
         "NODE_COUNT_MISMATCH",
         "MISSING_INSTANCE_PARAM",
         "NON_STRICT_SYNTAX",
+        "TITLE_IGNORED",
     }
 
 

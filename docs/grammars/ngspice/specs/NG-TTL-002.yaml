@@ -1,0 +1,16 @@
+id: NG-TTL-002
+dialect: ngspice
+construct: dot-command on line 1 of a netlist
+manual_ref:
+- '[ngspice-manual] §2.1.1 "Input file structure"'
+status: validated
+validated_on:
+- solver: ngspice
+  version: '47'
+  date: '2026-12-26'
+grammar:
+- TITLE_COMMAND
+tests:
+- tests/grammar/test_title_commands.py::test_a_command_on_line_1_is_a_title_with_a_command_span
+- tests/solver/test_library_runs.py::test_ngspice_takes_a_command_on_line_1_as_the_title
+notes: 'Line 1 of a netlist is the title even when it starts with a dot-command; the grammar recognises the command, and the document layer reports `TITLE_LOOKS_LIKE_STATEMENT` (decision 0043 item 7). The list is open (architecture §6.5), so it is the commands the manual names.'

@@ -22,6 +22,8 @@ PARAM_KEYWORD: Final = ".param"
 MODEL_KEYWORD: Final = ".model"
 INCLUDE_KEYWORD: Final = ".include"
 END_KEYWORD: Final = ".end"
+# Line 1 of a text parsed only to read what follows it: a title, and in a library a comment.
+PROBE_LINE: Final = "* probe"
 DC_KEYWORD: Final = "DC"
 AC_KEYWORD: Final = "AC"
 FIELD_SEPARATOR: Final = " "

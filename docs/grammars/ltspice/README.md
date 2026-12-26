@@ -96,6 +96,7 @@ where LTspice is installed. The table and its totals line are the output of
 | [LT-IND-001](./specs/LT-IND-001.yaml) | inductor (L) lines | validated | 4 + 3 solver | ltspice 26.1.1 (2026-11-01, 2026-11-06) |
 | [LT-JFT-001](./specs/LT-JFT-001.yaml) | junction FET (J) lines | validated | 2 + 2 solver | ltspice 26.1.1 (2026-11-05) |
 | [LT-LAP-001](./specs/LT-LAP-001.yaml) | Laplace= on E and G, and laplace= on B | validated | 7 + 3 solver | ltspice 26.1.1 (2026-11-08) |
+| [LT-LBF-001](./specs/LT-LBF-001.yaml) | library file (no title, optional .end) | validated | 2 + 1 solver | ltspice 26.1.1 (2026-12-26) |
 | [LT-LTR-001](./specs/LT-LTR-001.yaml) | lossy transmission line (O) lines | validated | 3 + 3 solver | ltspice 26.1.1 (2026-11-09) |
 | [LT-MCH-001](./specs/LT-MCH-001.yaml) | .machine blocks | validated | 1 + 2 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-MEA-001](./specs/LT-MEA-001.yaml) | .meas and .measure | validated | 2 + 3 solver | ltspice 26.1.1 (2026-11-01) |
@@ -132,6 +133,7 @@ where LTspice is installed. The table and its totals line are the output of
 | [LT-TMP-001](./specs/LT-TMP-001.yaml) | .temp | validated | 2 + 2 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-TRN-001](./specs/LT-TRN-001.yaml) | .tran | validated | 2 + 3 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-TTL-001](./specs/LT-TTL-001.yaml) | implicit first-line title and .title | validated | 1 + 2 solver | ltspice 26.1.1 (2026-11-01) |
+| [LT-TTL-002](./specs/LT-TTL-002.yaml) | dot-command on line 1 of a netlist | validated | 1 + 1 solver | ltspice 26.1.1 (2026-12-26) |
 | [LT-TXT-001](./specs/LT-TXT-001.yaml) | statement text | validated | 3 + 3 solver | ltspice 26.1.1 (2026-11-01, 2026-11-11) |
 | [LT-UNS-001](./specs/LT-UNS-001.yaml) | recognised but unsupported forms | validated | 2 + 2 solver | ltspice 26.1.1 (2026-11-01, 2026-11-10) |
 | [LT-URC-001](./specs/LT-URC-001.yaml) | uniform RC line (U) lines | validated | 3 + 4 solver | ltspice 26.1.1 (2026-11-09) |
@@ -140,7 +142,7 @@ where LTspice is installed. The table and its totals line are the output of
 | [LT-VCV-001](./specs/LT-VCV-001.yaml) | voltage-dependent voltage source (E) lines | validated | 2 + 3 solver | ltspice 26.1.1 (2026-11-06) |
 | [LT-XTR-001](./specs/LT-XTR-001.yaml) | shared transistor line shape (Q, M, J, Z) | validated | 4 + 3 solver | ltspice 26.1.1 (2026-11-05, 2026-11-11) |
 
-76 entries: 76 validated, 0 observed, 0 disputed, 0 documented.
+78 entries: 78 validated, 0 observed, 0 disputed, 0 documented.
 
 ## Lookaround terminals
 

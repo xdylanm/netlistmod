@@ -66,12 +66,14 @@ def classify_text(netlist: Netlist, lines: tuple[str, ...], what: str) -> TopLev
     returned whatever its length, for the caller to reject.
     """
     newline = conventions.DEFAULT_TERMINATOR
-    probe = SourceText(f"probe{newline}{newline.join(lines)}{newline}.end{newline}")
+    probe = SourceText(
+        f"{conventions.PROBE_LINE}{newline}{newline.join(lines)}{newline}.end{newline}"
+    )
     try:
         result = parse_as(probe, netlist._mode)
     except (ParseError, UnsupportedConstruct) as error:
         raise EditError(
-            f"{what}: {_show(lines)} does not parse as a netlist line: {error}"
+            f"{what}: {_show(lines)} does not parse as a {netlist._mode.noun} line: {error}"
         ) from error
     items = result.items
     if result.indented_comments or any(isinstance(item, IndentedLine) for item in items):
@@ -85,7 +87,7 @@ def classify_text(netlist: Netlist, lines: tuple[str, ...], what: str) -> TopLev
     body = [item for item in items[1:] if not isinstance(item, End)]
     if len(body) == 1 and isinstance(body[0], _TOPOLOGY_ITEMS):
         return body[0]  # rejected by the caller as topology, whatever its length
-    last = len(lines) + 1  # the probe's title is line 1
+    last = len(lines) + 1  # the probe's own line is line 1
     if (
         len(body) != 1
         or probe.line_count != last + 1

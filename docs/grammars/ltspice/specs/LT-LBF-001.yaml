@@ -1,0 +1,18 @@
+id: LT-LBF-001
+dialect: ltspice
+construct: library file (no title, optional .end)
+manual_ref:
+- '[ltspice-ref] SPICE-SYNTAX-REFERENCE.md "Netlist Structure"'
+status: validated
+validated_on:
+- solver: ltspice
+  version: '26.1.1'
+  date: '2026-12-26'
+grammar: []
+core_rules:
+- library
+tests:
+- tests/grammar/test_library_files.py::test_a_library_is_read
+- tests/roundtrip/test_library_roundtrip.py::test_a_library_file_round_trips_byte_exactly
+- tests/solver/test_library_runs.py::test_ltspice_reads_a_file_without_title_or_end
+notes: 'A library file is read by the second start rule (decision 0043): the lines of a netlist without a title, then an optional `.end` that only blank lines may follow. Its last line may lack its line end, and an empty file is a library. A section is kept as text.'
