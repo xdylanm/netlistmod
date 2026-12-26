@@ -241,9 +241,11 @@ class NonlinearRules(ControlledRules):
         expression = next((t for t in tokens[1:] if t.type in _HEAD_EXPRESSIONS), None)
         dimension = next((t for t in tokens[1:] if t.type == "POLY_DIM"), None)
         end = _span(tokens[-1]).end
+        comments = _comment_spans(children)
         if isinstance(inner, _Field) and isinstance(inner.node, _RParen):
             end = inner.node.span.end
-        return _Field(_Head(keyword, expression, dimension, end), _comment_spans(children))
+            comments = (*comments, *inner.comments)  # a comment line before the ")"
+        return _Field(_Head(keyword, expression, dimension, end), comments)
 
     # --- the form's fields ----------------------------------------------------------------
 

@@ -28,7 +28,7 @@ which run only where the solver is installed. The table and its totals line are 
 | [NG-CAP-001](./specs/NG-CAP-001.yaml) | capacitor (C) lines | validated | 17 + 16 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-11-06, 2026-11-14, 2026-12-13, 2026-12-14) |
 | [NG-CCC-001](./specs/NG-CCC-001.yaml) | current-controlled current source (F) lines | validated | 2 + 3 solver | ngspice 47 (2026-11-06) |
 | [NG-CCV-001](./specs/NG-CCV-001.yaml) | current-controlled voltage source (H) lines | validated | 2 + 3 solver | ngspice 47 (2026-11-06) |
-| [NG-CNT-001](./specs/NG-CNT-001.yaml) | continuation lines (+ and trailing \\) | validated | 17 + 8 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-12-25) |
+| [NG-CNT-001](./specs/NG-CNT-001.yaml) | continuation lines (+ and trailing \\) | validated | 17 + 9 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-12-25) |
 | [NG-COD-001](./specs/NG-COD-001.yaml) | code model (A) lines | validated | 11 + 4 solver | ngspice 47 (2026-11-10) |
 | [NG-COM-001](./specs/NG-COM-001.yaml) | full-line star comments | validated | 3 + 2 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-11-11) |
 | [NG-CPL-001](./specs/NG-CPL-001.yaml) | coupled transmission line (P) lines | validated | 5 + 4 solver | ngspice 47 (2026-11-09) |

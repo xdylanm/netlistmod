@@ -285,3 +285,44 @@ def test_what_stays_refused(
         with pytest.raises(ParseError) as captured:
             _parse(f"title\n{statement}\n.end\n", dialect)
         assert (captured.value.line, captured.value.column) == (line, column), dialect
+
+
+_DIMENSIONED = {
+    Dialect.NGSPICE: (
+        "E1 a 0 POLY(2|) b 0 c 0 1 2",
+        "F1 a 0 POLY(2|) v1 v2 1 2",
+        "G1 a 0 POLY(2|) b 0 c 0 1 2",
+        "H1 a 0 POLY(2|) v1 v2 1 2",
+        "E1 a 0 or(2|) b 0 c 0 (0.5,0) (2.8,3.3)",
+        "E1 a 0 and(2|) b 0 c 0 (0.5,0) (2.8,3.3)",
+        "E1 a 0 nor(2|) b 0 c 0 (0.5,0) (2.8,3.3)",
+        "E1 a 0 nand(2|) b 0 c 0 (0.5,0) (2.8,3.3)",
+    ),
+    Dialect.LTSPICE: (
+        "E1 a 0 POLY(2|) b 0 c 0 1 2",
+        "F1 a 0 POLY(2|) v1 v2 1 2",
+        "G1 a 0 POLY(2|) b 0 c 0 1 2",
+        "H1 a 0 POLY(2|) v1 v2 1 2",
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    ("dialect", "statement"),
+    [(dialect, line) for dialect, lines in _DIMENSIONED.items() for line in lines],
+)
+def test_a_comment_line_before_the_parenthesis_of_a_dimension_is_collected(
+    dialect: Dialect, statement: str
+) -> None:
+    text = f"t\n{statement.replace('|', chr(10) + '* c' + chr(10) + '+ ')}\n.end\n"
+    (element,) = parse(SourceText(text), dialect).items[1:-1]
+    assert [text[span.start : span.end] for span in element.trailing_comments] == ["* c"]
+
+
+@pytest.mark.parametrize("dialect", [Dialect.NGSPICE, Dialect.LTSPICE, Dialect.XYCE])
+def test_a_gap_too_long_to_read_is_a_parse_error_at_its_statement(dialect: Dialect) -> None:
+    end = ".END" if dialect is Dialect.XYCE else ".end"
+    text = "t\nR1 a 0 1k\nR2 a b\n" + "* c\n" * 600 + "+ 1k\n" + end + "\n"
+    with pytest.raises(ParseError, match="nests too deeply") as caught:
+        parse(SourceText(text), dialect)
+    assert (caught.value.line, caught.value.column) == (3, 1)

@@ -51,7 +51,8 @@ What the parser accepts (details and citations are in
   The same holds before each parameter of an X, beside the `off` of a Q, and right before `vol=`
   and `cur=` (a comma and a blank load there). Blanks may surround `=`. Every line of a continued element may end in a `;`, `$` or `//` comment.
 - **Comment and blank lines** may stand between a line and its `+` line (`*` lines on ngspice;
-  `*` and `;` lines on LTspice). They belong to the element, and no edit deletes a comment
+  `*` and `;` lines on LTspice). They belong to the element, and edits keep them, except the
+  comments inside the function, directive or statement that the call replaces or removes
   ([decision 0042](../decisions/0042-comments-between-continuation-lines.md)).
 - **Values** are numbers with optional scale factors and trailing letters (`10k`, `1kOhm`,
   `1µ`), formulas (`{expr}` or `'expr'`), or, with `rkm=True` and for R and C only, RKM values.

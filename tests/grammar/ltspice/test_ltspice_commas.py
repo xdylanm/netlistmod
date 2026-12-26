@@ -41,6 +41,15 @@ _MODELS = [
     (".model dm D,", 2, 12),
     (".model dm D, (is=1)", 2, 12),
     (".model dm D, noiseless", 2, 12),
+    (".model d2 ako:dm D, is=1", 2, 19),
+    (".model d2 ako:dm D , is=1", 2, 20),
+    (".model d2 ako:dm D,\n+ is=1", 2, 19),
+    (".model d2 ako:dm D\n+ , is=1", 3, 3),
+    (".model d2 ako:dm D,\n* c\n+ is=1", 2, 19),
+    (".model d2 ako:dm D\n* c\n+ , is=1", 4, 3),
+    (".model d2 ako:dm D, noiseless", 2, 19),
+    (".model d2 ako:dm D,", 2, 19),
+    (".model d2 ako:dm D, (is=1)", 2, 19),
 ]
 _X_LINES = [
     ("X1 b 0 s, q=1", 2, 9),
@@ -91,7 +100,7 @@ def test_the_comma_is_refused_where_it_stands(
         ".model dm D(is=1, n=2)",
         ".model dm D\n* c\n+ is=1, n=2",
         ".model dm D\n* c\n+ (is=1)",
-        ".model d2 ako:dm D, is=1",
+        ".model d2 ako:dm D is=1, n=2",
     ],
 )
 def test_the_other_commas_still_load(statement: str) -> None:

@@ -362,5 +362,5 @@ def test_edits_of_a_model_with_noiseless(batched: bool) -> None:
     removed = apply(("remove_model_param", "dm", "noiseless"))
     assert removed.text == "t\n.model dm D(Is=1)\n.end\n"
     assert removed.to_strict().signature() == netlist.signature()
-    with pytest.raises(EditError, match="does not parse(.|\n)*level 1 only"):
+    with pytest.raises(EditError, match="does not parse(.|\n)*stops on the flag at this level"):
         apply(("set_model_param", "dm", "level", "2"))

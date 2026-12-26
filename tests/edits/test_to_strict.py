@@ -225,7 +225,7 @@ def test_noiseless_edits_keep_the_flag_or_say_why_not() -> None:
     assert netlist.set_model_param("dm", "N", "2").text == netlist.text.replace(
         "Is=1 noiseless", "Is=1 N=2 noiseless"
     )
-    with pytest.raises(EditError, match="LTspice reads it at level 1 only"):
+    with pytest.raises(EditError, match="LTspice stops on the flag at this level"):
         netlist.set_model_param("dm", "level", "2")
     with pytest.raises(EditError, match="flags are not removable"):
         netlist.remove_model_param("vm", "pchan")

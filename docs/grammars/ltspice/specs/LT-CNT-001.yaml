@@ -64,6 +64,7 @@ tests:
 - tests/grammar/test_continuation_comments.py::test_many_comment_lines_in_one_gap_load
 - tests/grammar/test_continuation_comments.py::test_what_stays_refused
 - tests/solver/test_continuation_comments.py::test_ltspice_joins_across_the_lines
+- tests/solver/test_comments_inside_statements.py::test_ltspice_reads_the_statement_around_the_comment
 - tests/solver/test_continuation_comments.py::test_ltspice_joins_with_other_layouts
 - tests/solver/test_continuation_comments.py::test_ltspice_stops_on_a_dollar_or_slash_line
 notes: 'A + line continues the statement before it, also across blank lines and lines that hold a `*` or `;` comment (decision 0042; LTspice joins them, the reference does not allow it); the comment is one of the statement''s trailing comments. A gap is read where a field separator stands; a split inside a field (around =, inside parentheses) is refused. Whole `$`, `//` and `#` lines are refused (discrepancies.md).

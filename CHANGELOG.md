@@ -9,6 +9,7 @@ Removing parameters and models, and adding a model ([#56](https://github.com/xdy
 Added:
 
 - **Comment and blank lines between a statement and its `+` line** on ngspice and LTspice, in strict mode, as both solvers join them (#52, [decision 0042](docs/decisions/0042-comments-between-continuation-lines.md)).
+- **A comment before the line end inside a statement**: after a comma (`D(is=1, ; c` / `+ n=2`) and inside a bare or `{}` expression over `+` lines (`V=v(b) ; c` / `+ +1`) (#52).
 - **The flag `noiseless` on an LTspice `.model`**, read with `strict=False`, which `remove_model_param` removes so that `to_strict()` works (#53).
 - **`strict=`** on `Netlist.load`, `from_text`, `from_source` and `parse`, and **`Netlist.strict`**. `strict=False` also reads a netlist without `.end` and, on ngspice and LTspice, source functions without parentheses (#59).
 - **`Netlist.to_strict()`**, which writes a non-strict netlist the strict way.
@@ -29,11 +30,12 @@ Changed:
 
 Refused (each was loaded before; LTspice stops on each, so this is a correction):
 
-- On LTspice, a comma right after the subcircuit's name of an X line, right after `.param`, or right after the type of a `.model` (#69). After `ako:` LTspice runs the comma, and it still loads.
+- On LTspice, a comma right after the subcircuit's name of an X line, right after `.param`, or right after the type of a `.model`, also after `ako:`, where LTspice exits normally but logs a syntax error and ignores the parameters after the comma (#69).
 
 Fixed:
 
 - **`remove_model_param` beside a comma** takes the comma with the parameter (#70), and so does `remove_param` on an ngspice element line whose comma ends the line before.
+- **Hundreds of comment lines before a `+` line** raise `ParseError`, not `RecursionError` (xyce, and now ngspice and LTspice).
 - **A false `UNRESOLVED_PARAM` on LTspice and xyce** for a parameter without a default that every instance passes, which both solvers run (#65).
 
 ## 1.2.0 — 2026-12-25

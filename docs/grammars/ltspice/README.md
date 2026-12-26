@@ -69,7 +69,7 @@ where LTspice is installed. The table and its totals line are the output of
 | [LT-CAP-001](./specs/LT-CAP-001.yaml) | capacitor (C) lines | validated | 5 + 4 solver | ltspice 26.1.1 (2026-11-01, 2026-11-06) |
 | [LT-CCC-001](./specs/LT-CCC-001.yaml) | current-dependent current source (F) lines | validated | 2 + 2 solver | ltspice 26.1.1 (2026-11-06) |
 | [LT-CCV-001](./specs/LT-CCV-001.yaml) | current-dependent voltage source (H) lines | validated | 1 + 3 solver | ltspice 26.1.1 (2026-11-06) |
-| [LT-CNT-001](./specs/LT-CNT-001.yaml) | + continuation lines | validated | 19 + 8 solver | ltspice 26.1.1 (2026-11-01, 2026-11-11, 2026-12-25) |
+| [LT-CNT-001](./specs/LT-CNT-001.yaml) | + continuation lines | validated | 19 + 9 solver | ltspice 26.1.1 (2026-11-01, 2026-11-11, 2026-12-25) |
 | [LT-COM-001](./specs/LT-COM-001.yaml) | comment lines (* and ;) | validated | 2 + 2 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-COM-002](./specs/LT-COM-002.yaml) | end-of-line comments (; and space-$-space) | validated | 3 + 2 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-CTL-001](./specs/LT-CTL-001.yaml) | shared shape of the linear dependent sources and switches | validated | 3 + 1 solver | ltspice 26.1.1 (2026-11-06) |
@@ -107,7 +107,7 @@ where LTspice is installed. The table and its totals line are the output of
 | [LT-NOD-001](./specs/LT-NOD-001.yaml) | node, element and subcircuit names | validated | 3 + 5 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-NST-001](./specs/LT-NST-001.yaml) | netlist without .end (non-strict mode) | validated | 2 + 3 solver | ltspice 26.1.1 (2026-12-25) |
 | [LT-NST-002](./specs/LT-NST-002.yaml) | source function without parentheses (non-strict mode) | validated | 1 + 1 solver | ltspice 26.1.1 (2026-12-25) |
-| [LT-NST-003](./specs/LT-NST-003.yaml) | the flag noiseless on a .model (non-strict mode) | validated | 13 + 3 solver | ltspice 26.1.1 (2026-12-25) |
+| [LT-NST-003](./specs/LT-NST-003.yaml) | the flag noiseless on a .model (non-strict mode) | validated | 13 + 4 solver | ltspice 26.1.1 (2026-12-25) |
 | [LT-NUM-001](./specs/LT-NUM-001.yaml) | numbers | validated | 1 + 1 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-NUM-002](./specs/LT-NUM-002.yaml) | letters following a number | validated | 2 + 3 solver | ltspice 26.1.1 (2026-11-01, 2026-11-11) |
 | [LT-NUM-003](./specs/LT-NUM-003.yaml) | embedded decimal | validated | 2 + 3 solver | ltspice 26.1.1 (2026-11-01) |

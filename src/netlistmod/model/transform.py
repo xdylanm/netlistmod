@@ -27,7 +27,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any, NoReturn
 
-from lark import Token, Transformer
+from lark import Token, Transformer, Tree
 from lark.exceptions import VisitError
 
 from netlistmod.dialects import _XYCE, Dialect
@@ -92,6 +92,37 @@ class _NodeBuilder(
         raise TypeError(f"Unhandled grammar rule {data!r}")
 
 
+def _too_deep(source: SourceText, tree: Tree[Token]) -> ParseError:
+    """The error for a tree too deep to transform, at the statement that holds its deepest node.
+
+    The lines of a gap are read by rules that nest once per line (decision 0042).
+    """
+    deepest, start = -1, 0
+    for statement in tree.children:
+        if not isinstance(statement, Tree):
+            continue
+        stack: list[tuple[Tree[Token] | Token, int]] = [(statement, 0)]
+        first, depth = len(source.text), 0
+        while stack:
+            node, level = stack.pop()
+            depth = max(depth, level)
+            if isinstance(node, Token):
+                first = min(first, node.start_pos or 0)
+            else:
+                stack.extend((child, level + 1) for child in node.children)
+        if depth > deepest:
+            deepest, start = depth, first
+    line, column = source.position(start)
+    return ParseError(
+        line,
+        column,
+        source.excerpt(start),
+        (),
+        "this statement nests too deeply to read: some hundreds of comment or blank lines "
+        "stand between it and a `+` line",
+    )
+
+
 def parse(
     source: SourceText, dialect: Dialect, *, rkm: bool = False, strict: bool = True
 ) -> ParseResult:
@@ -130,9 +161,13 @@ def parse_as(source: SourceText, mode: ReadMode) -> ParseResult:
     tree = parse_tree(source, dialect, strict=mode.strict)
     try:
         result = _NodeBuilder(source, dialect, rkm=rkm).transform(tree)
+    except RecursionError:
+        raise _too_deep(source, tree) from None
     except VisitError as error:
         if isinstance(error.orig_exc, ParseError | UnsupportedConstruct):
             raise with_dialect_hint(source, dialect, error.orig_exc) from None
+        if isinstance(error.orig_exc, RecursionError):
+            raise _too_deep(source, tree) from None
         raise
     if not _INDENTED_TRAILING[dialect]:
         return result

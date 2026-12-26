@@ -155,13 +155,38 @@ def test_an_odd_pwl_stops_in_both_forms(
     assert not run(solver, tmp_path / "strict", netlist.to_strict().text).ok
 
 
-@pytest.mark.parametrize("model", ["D", "NPN", "PNP", "LPNP", "VDMOS", "NIGBT", "PIGBT", "SW"])
+# For each type: a circuit, and a parameter that changes its operating point. The parameter stands
+# after `noiseless`, so a result equal to the unflagged one says LTspice read on past the flag.
+_NOISELESS_CIRCUITS = {
+    "D": ("I1 0 a 1m\nD1 a 0 m", "is=1e-9"),
+    "NPN": ("I1 0 a 10u\nV2 c 0 5\nQ1 c a 0 m", "is=1e-12"),
+    "PNP": ("I1 a 0 10u\nV2 c 0 -5\nQ1 c a 0 m", "is=1e-12"),
+    "LPNP": ("I1 a 0 10u\nV2 c 0 -5\nQ1 c a 0 0 m", "is=1e-12"),
+    "VDMOS": ("V2 d 0 5\nI1 0 g 1m\nR9 g 0 3k\nM1 d g 0 m", "vto=1"),
+    "NIGBT": ("V2 v 0 5\nR2 v c 100\nV3 g 0 6\nZ1 c g 0 m", "vt=2"),
+    "PIGBT": ("V2 v 0 -5\nR2 v c 100\nV3 g 0 -6\nZ1 c g 0 m", "vt=2"),
+    "SW": ("V2 v 0 5\nR2 v c 1k\nV3 g 0 1\nS1 c 0 g 0 m", "ron=500"),
+}
+
+
+@pytest.mark.parametrize("model", _NOISELESS_CIRCUITS)
 def test_noiseless_runs_on_the_types_the_library_reads_it_on(
     solver: Solver, tmp_path: Path, model: str
 ) -> None:
-    text = f"t\nV1 a 0 1\nR1 a 0 1k\n.model m {model}(noiseless)\n.op\n.end\n"
-    assert run(solver, tmp_path, text).returncode == 0
-    _netlist(text)
+    devices, param = _NOISELESS_CIRCUITS[model]
+    text = f"t\n{devices}\n.model m {model}({{}})\n.op\n.end\n"
+    flagged = run(solver, tmp_path / "flagged", text.format(f"noiseless {param}"))
+    plain = run(solver, tmp_path / "plain", text.format(param))
+    default = run(solver, tmp_path / "default", text.format(""))
+    assert flagged.ok and plain.ok and default.ok, flagged.log
+
+    def values(result: Run) -> list[float]:
+        plot = result.plot("Operating Point")
+        return [float(plot.real(name)[0]) for name in plot.variables]
+
+    assert values(flagged) == pytest.approx(values(plain), rel=1e-6)
+    assert values(flagged) != pytest.approx(values(default), rel=1e-4)
+    _netlist(text.format(f"noiseless {param}"))
 
 
 @pytest.mark.parametrize(
@@ -209,6 +234,40 @@ def test_a_noiseless_diode_has_less_output_noise(solver: Solver, tmp_path: Path)
     assert quiet < noisy * (1 - 1e-3)
     removed = flagged.remove_model_param("dm", "noiseless")
     assert _output_noise(solver, tmp_path / "removed", removed) == pytest.approx(noisy, rel=1e-6)
+
+
+@pytest.mark.parametrize(
+    ("model", "level", "runs"),
+    [
+        ("D", "1.5", True),
+        ("D", "-2", True),
+        ("D", "{1}", True),
+        ("D", "+2", True),
+        ("NPN", "0.5", True),
+        ("NIGBT", "2", True),
+        ("PIGBT", "504", True),
+        ("D", "2.0", False),
+        ("D", "{2}", False),
+        ("D", "0", False),
+        ("NPN", "2k", False),
+        ("NPN", "{a+a}", False),
+    ],
+)
+def test_noiseless_and_the_level(
+    solver: Solver, tmp_path: Path, model: str, level: str, runs: bool
+) -> None:
+    devices, _ = _NOISELESS_CIRCUITS[model]
+    text = f"t\n.param a=1\n{devices}\n.model m {model}(level={level} noiseless)\n.op\n.end\n"
+    result = run(solver, tmp_path, text)
+    # An IGBT model has no level: LTspice says it ignores the parameter, and runs.
+    errors = [line for line in result.errors if "Ignoring unknown model parameter" not in line]
+    assert (result.returncode == 0 and not errors) is runs, result.log
+    # An expression with a parameter is not evaluated, so the library reads it either way.
+    if runs or level == "{a+a}":
+        _netlist(text)
+    else:
+        with pytest.raises(ParseError):
+            _netlist(text)
 
 
 def test_noiseless_with_a_value_stops_ltspice(solver: Solver, tmp_path: Path) -> None:

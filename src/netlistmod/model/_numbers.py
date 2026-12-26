@@ -57,3 +57,28 @@ def _number_end(text: str) -> int | None:
             while i < len(text) and text[i] in _DIGITS:
                 i += 1
     return i
+
+
+_MAGNITUDES = {
+    "t": 1e12,
+    "g": 1e9,
+    "k": 1e3,
+    "m": 1e-3,
+    "u": 1e-6,
+    "µ": 1e-6,
+    "n": 1e-9,
+    "p": 1e-12,
+    "f": 1e-15,
+}
+
+
+def scaled_value(text: str) -> float | None:
+    """The value of a number with a scale factor and unit letters after it (``2k``, ``1meg``,
+    ``2V``), or ``None`` without a digit."""
+    end = _number_end(text)
+    if end is None:
+        return None
+    suffix = text[end:].lower()
+    if suffix.startswith("meg"):
+        return float(text[:end]) * 1e6
+    return float(text[:end]) * _MAGNITUDES.get(suffix[:1], 1.0)
