@@ -94,6 +94,8 @@ def _source(letter: str, line: str) -> str:
 # LTspice stops on these with and without parentheses: a current source needs two values, and
 # takes no trigger.
 _STOPPED = {("I", "one argument"), ("I", "current trigger")}
+# And on an odd number of PWL values, on V and I (test_an_odd_pwl_stops_in_both_forms).
+_STOPPED |= {("V", "pwl three"), ("I", "pwl three")}
 _FUNCTIONS = [
     pytest.param(letter, bare, id=f"{letter}-{name}")
     for name, bare, _, dialects, letters in _ACCEPTED
@@ -135,3 +137,19 @@ def test_an_edited_netlist_without_end_runs(solver: Solver, tmp_path: Path) -> N
     _both(solver, tmp_path, edited)
     values = run(solver, tmp_path / "again", edited.text).plot("Transient")
     assert max(values.real("V(b)")) == pytest.approx(0.75, abs=1e-2)
+
+
+def test_a_one_value_pwl_runs_bare_and_stops_in_parentheses(solver: Solver, tmp_path: Path) -> None:
+    # Why non-strict mode refuses it: it has no strict form that LTspice runs.
+    assert run(solver, tmp_path / "bare", _source("V", "PWL 0")).ok
+    assert not run(solver, tmp_path / "parenthesised", _source("V", "PWL(0)")).ok
+
+
+@pytest.mark.parametrize("line", ["PWL 0 0 1m", "PWL 0 0 1m 1 2m"])
+@pytest.mark.parametrize("letter", ["V", "I"])
+def test_an_odd_pwl_stops_in_both_forms(
+    solver: Solver, tmp_path: Path, letter: str, line: str
+) -> None:
+    netlist = _netlist(_source(letter, line))
+    assert not run(solver, tmp_path / "written", netlist.text).ok
+    assert not run(solver, tmp_path / "strict", netlist.to_strict().text).ok

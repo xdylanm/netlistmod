@@ -7,6 +7,7 @@ do not name the missing field for each construct, which would repeat the grammar
 from __future__ import annotations
 
 from contextlib import AbstractContextManager
+from random import Random
 from unittest.mock import patch
 
 import pytest
@@ -169,7 +170,6 @@ def _parentheses(name: str) -> str:
     ("line", "name", "row", "column"),
     [
         ("V1 a 0 SIN 0 1 1k", "SIN", 2, 12),
-        ("I1 a 0 pwl 0 0 1m 1", "pwl", 2, 12),
         ("V1 a 0 SIN\n+ 0 1 1k", "SIN", 3, 3),
         ("V1 a 0 SIN ; c\n+ 0 1 1k", "SIN", 3, 3),
         ("V1 a 0 DC 3 PULSE 0 1 1u", "PULSE", 2, 19),
@@ -188,6 +188,12 @@ def test_a_function_without_parentheses_says_how_to_read_it(
     assert (error.line, error.column) == (row, column)
 
 
+def test_an_ngspice_pwl_says_how_to_read_it() -> None:
+    error = _reject("t\nI1 a 0 pwl 0 0 1m 1\n.end\n", Dialect.NGSPICE)
+    assert error.reason == _parentheses("pwl")
+    assert (error.line, error.column) == (2, 12)
+
+
 @pytest.mark.parametrize("name", ["AM", "TRNOISE", "TRRANDOM", "SFFM", "SINE"])
 def test_the_ngspice_functions_say_how_to_read_them(name: str) -> None:
     error = _reject(f"t\nV1 a 0 {name} 1 2 3\n.end\n", Dialect.NGSPICE)
@@ -198,3 +204,71 @@ def test_the_ngspice_functions_say_how_to_read_them(name: str) -> None:
 def test_a_name_that_is_no_value_keeps_the_usual_message(dialect: Dialect) -> None:
     error = _reject("t\nV1 a 0 SIN foo 1\n.end\n", dialect)
     assert "go in parentheses" not in error.reason
+
+
+# Lines that start like a function without parentheses and that non-strict mode refuses too.
+_NO_PROMISE = [
+    'V1 a 0 SIN "a"',
+    "V1 a 0 SIN1 1 1k",
+    "V1 a 0 SIN {x 1",
+    "V1 a 0 SIN 'x 1",
+    "V1 a 0 SIN {x",
+    "V1 a 0 SIN -x",
+    "V1 a 0 SIN .",
+    'I1 a 0 PWL "a"',
+]
+
+
+@pytest.mark.parametrize("strict", [True, False], ids=["strict", "non-strict"])
+@pytest.mark.parametrize("dialect", _BOTH)
+@pytest.mark.parametrize("line", _NO_PROMISE)
+def test_no_promise_for_what_non_strict_mode_refuses_too(
+    line: str, dialect: Dialect, strict: bool
+) -> None:
+    with pytest.raises((ParseError, UnsupportedConstruct)) as captured:
+        parse(SourceText(f"t\n{line}\n.end\n"), dialect, strict=strict)
+    assert "strict=False" not in str(captured.value)
+
+
+@pytest.mark.parametrize(
+    ("line", "strict", "reason"),
+    [
+        ("V1 a 0 PWL 0", True, "the arguments of `PWL` go in parentheses"),
+        ("V1 a 0 PWL 0 0 1m 1", True, "the arguments of `PWL` go in parentheses"),
+        ("V1 a 0 PWL 0", False, None),
+    ],
+)
+def test_ltspice_pwl_without_parentheses_is_promised_nothing(
+    line: str, strict: bool, reason: str | None
+) -> None:
+    with pytest.raises(ParseError) as captured:
+        parse(SourceText(f"t\n{line}\n.end\n"), Dialect.LTSPICE, strict=strict)
+    assert "strict=False" not in str(captured.value)
+    if reason is not None:
+        assert captured.value.reason == reason
+
+
+@pytest.mark.parametrize("dialect", list(Dialect))
+def test_an_empty_text_is_not_promised_to_non_strict_mode(dialect: Dialect) -> None:
+    for strict in (True, False):
+        with pytest.raises(ParseError) as captured:
+            parse(SourceText(""), dialect, strict=strict)
+        assert "strict=False" not in str(captured.value)
+
+
+@pytest.mark.parametrize("dialect", list(Dialect))
+def test_no_non_strict_error_names_strict_false(dialect: Dialect) -> None:
+    random = Random(23)
+    heads = ["", "t", "t\n", "t\nV1 a 0 ", "t\nI1 a 0 ", "t\nR1 a 0 ", "t\n.subckt s a\n", "t\n"]
+    words = ["SIN", "PWL", "PULSE", "0", "1k", "{x}", "{", "'", '"', "x", "(", ")", ",", "DC", "AC"]
+    words += [".end", ".op", ".lib", ".ends", "=", ";", "\n", "\n+ ", "load", "Rser=1", "\\\\"]
+    seen = 0
+    for _ in range(1500):
+        text = random.choice(heads) + " ".join(random.choices(words, k=random.randint(0, 5)))
+        text += random.choice(["", "\n", "\n.end\n"])
+        try:
+            parse(SourceText(text), dialect, strict=False)
+        except (ParseError, UnsupportedConstruct) as error:
+            seen += 1
+            assert "strict=False" not in str(error), text
+    assert seen > 500

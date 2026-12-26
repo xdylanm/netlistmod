@@ -7,6 +7,8 @@ non-strict solver tests); each is read with and without its line end.
 from __future__ import annotations
 
 import re
+from pathlib import Path
+from random import Random
 
 import pytest
 
@@ -14,6 +16,7 @@ from netlistmod import Dialect, ParseError, SourceText, UnsupportedConstruct, pa
 from netlistmod.model.nodes import BlankLine, End, ParseResult, TopLevelItem
 
 _DIALECTS = [Dialect.NGSPICE, Dialect.LTSPICE, Dialect.XYCE]
+CORPUS = Path(__file__).parents[1] / "corpus"
 
 # The last lines, after the title. A case is (id, body, dialects).
 _ALL = tuple(_DIALECTS)
@@ -124,3 +127,89 @@ def test_end_with_text_after_it_reads_as_in_strict_mode(dialect: Dialect, ending
             parse(SourceText(text), dialect, strict=False)
     else:
         parse(SourceText(text), dialect, strict=False)
+
+
+# A terminal that looks ahead for a line end must see the end of the text as one.
+_AT_THE_END = [
+    "B1 a 0 V={1+",
+    ".print dc v(a)\\\\",
+    ".lib extras\\\\",
+    "B1 a 0 V=1\\\\",
+]
+
+
+@pytest.mark.parametrize("line", _AT_THE_END)
+def test_the_end_of_the_text_counts_as_a_line_end(line: str) -> None:
+    for text in (f"t\n{line}", f"t\n{line}\n", f"t\n{line}\r\n"):
+        with pytest.raises(ParseError):
+            parse(SourceText(text), Dialect.NGSPICE, strict=False)
+
+
+def _corpus_statements(dialect: Dialect) -> list[str]:
+    """Each distinct statement of the dialect's corpus, with its `+` lines."""
+    found: set[str] = set()
+    for path in (CORPUS / dialect.value).rglob("*"):
+        if path.suffix.lower() not in (".cir", ".net"):
+            continue
+        lines = SourceText.read(path).text.replace("\r\n", "\n").split("\n")[1:]
+        for index, line in enumerate(lines):
+            if line.lstrip().startswith("+"):
+                continue
+            end = index + 1
+            while end < len(lines) and lines[end].lstrip().startswith("+"):
+                end += 1
+            found.add("\n".join(lines[index:end]))
+    return sorted(found)
+
+
+def _outcome(text: str, dialect: Dialect) -> str | None:
+    """The items, without blank lines and with spans cut at the last character that is not a
+    blank or a line end, or ``None`` if the text is refused."""
+    try:
+        result = parse(SourceText(text), dialect, strict=False)
+    except (ParseError, UnsupportedConstruct):
+        return None
+    items = tuple(item for item in result.items if not isinstance(item, BlankLine))
+    return _items(items, len(text.rstrip(" \t\r\n"))).replace("\\r", "").replace("\\n", "")
+
+
+@pytest.mark.parametrize("dialect", _DIALECTS)
+def test_a_last_line_reads_the_same_with_and_without_its_line_end(dialect: Dialect) -> None:
+    random = Random(23)
+    statements = _corpus_statements(dialect)
+    assert len(statements) > 100
+    tails = ("", "\\", "\\\\", " \\\\", " ,", " {", " '", " ; c", "\n+", "\n+ {1+")
+    lines = [
+        cut + random.choice(tails)
+        for line in random.sample(statements, min(len(statements), 400))
+        for cut in (line, line[: random.randint(1, max(1, len(line)))])
+    ]
+    different = []
+    for line in lines:
+        text = "t\n" + line
+        if text.endswith("\r"):
+            continue
+        outcomes = {_outcome(end, dialect) for end in (text, text + "\n", text + "\r\n")}
+        if len(outcomes) != 1:
+            different.append(text)
+    assert different == []
+
+
+def test_the_widened_terminals_are_the_overlays_own_otherwise() -> None:
+    """The fragment repeats three terminals of the ngspice overlay: only the lookahead for a
+    line end differs, so a change to one of them must reach its copy."""
+    grammar = Path(__file__).parents[2] / "src" / "netlistmod" / "grammar"
+
+    def terminal(file: str, name: str) -> str:
+        lines = (grammar / file).read_text(encoding="utf-8").splitlines()
+        (line,) = [one for one in lines if one.removeprefix("%override ").startswith(name)]
+        return line.removeprefix("%override ")
+
+    widened = {
+        "TEXT.2:": (r"\\(?!\\\r?\n)", r"\\(?!\\(?:\r?\n|$))"),
+        "B_PIECE.4:": (r"\\(?!\\\r?\n)", r"\\(?!\\(?:\r?\n|$))"),
+        "OPEN_FORMULA.5:": (r"(?=\r?\n)", r"(?![^\r\n]|\r[^\n])"),
+    }
+    for name, (strict, relaxed) in widened.items():
+        expected = terminal("ngspice.lark", name).replace(strict, relaxed)
+        assert terminal("ngspice-relaxed.lark", name) == expected

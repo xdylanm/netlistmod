@@ -603,14 +603,26 @@ _TOO_DEEP = (
 )
 
 
-# What a number or a delimited expression starts with.
-_VALUE_STARTS = frozenset("0123456789.+-{'\"")
+# The terminals that read a function's arguments inside parentheses: a number or a delimited
+# expression, what non-strict mode takes as an argument.
+_ARGUMENT_TERMINALS: Final[dict[Dialect, tuple[str, ...]]] = {
+    Dialect.NGSPICE: ("NUMBER", "BRACE_FORMULA", "QUOTE_FORMULA"),
+    Dialect.LTSPICE: ("NUMBER", "EMBEDDED", "BRACE_FORMULA", "QUOTE_FORMULA"),
+    _XYCE: (),
+}
 _FUNCTION_KEYWORDS: Final = ("PULSE_KW", "EXP_KW", "SFFM_KW", "SIN_KW", "SINE_KW", "PWL_KW")
 # The source functions each dialect reads without parentheses in non-strict mode, by the terminal
 # of the name. Xyce reads them so in strict mode.
 _BARE_FUNCTIONS: Final[dict[Dialect, frozenset[str]]] = {
     Dialect.NGSPICE: frozenset({*_FUNCTION_KEYWORDS, "AM_KW", "TRNOISE_KW", "TRRANDOM_KW"}),
     Dialect.LTSPICE: frozenset(_FUNCTION_KEYWORDS),
+    _XYCE: frozenset(),
+}
+# Those of them that non-strict mode does not read with every number of arguments (LTspice's PWL
+# takes two at least), so the strict refusal does not promise that it reads the line.
+_NOT_PROMISED: Final[dict[Dialect, frozenset[str]]] = {
+    Dialect.NGSPICE: frozenset(),
+    Dialect.LTSPICE: frozenset({"PWL_KW"}),
     _XYCE: frozenset(),
 }
 
@@ -651,15 +663,12 @@ def parse_tree(source: SourceText, dialect: Dialect, *, strict: bool = True) -> 
             if tree is not None:
                 return tree
         offset = len(source.text) if at_end else int(error.token.start_pos or 0)
-        raise with_dialect_hint(
-            source, dialect, _map_error(source, dialect, offset, error.expected, error)
-        ) from error
+        refused = _map_error(source, dialect, offset, error.expected, error, strict)
+        raise with_dialect_hint(source, dialect, refused) from error
     except UnexpectedCharacters as error:
-        raise with_dialect_hint(
-            source,
-            dialect,
-            _map_error(source, dialect, int(error.pos_in_stream or 0), error.allowed or (), error),
-        ) from error
+        offset = int(error.pos_in_stream or 0)
+        refused = _map_error(source, dialect, offset, error.allowed or (), error, strict)
+        raise with_dialect_hint(source, dialect, refused) from error
 
 
 def _end_last_line(source: SourceText, error: UnexpectedToken) -> Tree[Token] | None:
@@ -878,7 +887,9 @@ def _map_error(
     offset: int,
     expected_terminals: Iterable[object],
     error: UnexpectedToken | UnexpectedCharacters,
+    strict: bool,
 ) -> ParseError | UnsupportedConstruct:
+    """The refusal to raise. Only a strict one may say what ``strict=False`` would read."""
     expected = _expected_names(expected_terminals, dialect)
     if isinstance(error, UnexpectedToken) and error.token.type == _END_OF_INPUT:
         block = _unterminated_block(dialect, error)
@@ -896,7 +907,9 @@ def _map_error(
         missing = _missing_after_line_end(error, expected_terminals)
         if missing is not None:
             return _incomplete_line(source, dialect, offset, missing)
-        reason = _MISSING_END if "END_KW" in {str(t) for t in expected_terminals} else ""
+        # An empty text is refused in both modes.
+        missing_end = "END_KW" in {str(t) for t in expected_terminals}
+        reason = _MISSING_END if missing_end and strict and source.text else ""
         line, column = source.position(offset)
         return ParseError(line, column, source.excerpt(offset), expected, reason)
     too_deep = _too_deep(source, dialect, offset, expected_terminals, error)
@@ -920,7 +933,7 @@ def _map_error(
         if dialect is Dialect.LTSPICE and _comma_after_params(source, offset, error):
             line, column = source.position(offset)
             return ParseError(line, column, source.excerpt(offset), (), _COMMA_AFTER_PARAMS)
-        bare = _bare_function(source, dialect, offset, error)
+        bare = _bare_function(source, dialect, offset, error) if strict else None
         if bare is not None:
             line, column = source.position(offset)
             return ParseError(line, column, source.excerpt(offset), ("`(`",), bare)
@@ -1043,22 +1056,37 @@ def _comma_after_params(source: SourceText, offset: int, error: UnexpectedToken)
 def _bare_function(
     source: SourceText, dialect: Dialect, offset: int, error: UnexpectedToken
 ) -> str | None:
-    """Why a function's arguments without parentheses are refused: the parser wanted ``(`` after
-    one of the names and found the start of a value. Only the strict parser gets there."""
-    functions = _BARE_FUNCTIONS[dialect]
-    start = source.text[offset : offset + 1]
-    if start not in _VALUE_STARTS or "LPAR" not in {str(t) for t in error.expected}:
+    """Why a function's arguments without parentheses are refused: after one of the names and a
+    separator, where the parser wanted ``(``, stands what its own terminals read as an argument.
+    The reason says that ``strict=False`` reads the line, except for a function that it does not
+    read with every number of arguments. Only a strict parse calls this."""
+    if "LPAR" not in {str(t) for t in error.expected}:
         return None
+    separated = False
     for value in reversed(_value_stack(error)):
         if isinstance(value, Token) and value.type in ("SEP", "TRAILING_COMMENT", "BS_CONT"):
+            separated = True
             continue
-        if isinstance(value, Token) and value.type in functions:
-            return (
-                f"the arguments of `{value}` go in parentheses; strict=False also reads them "
-                "without, at the end of the line"
-            )
-        return None
+        if not (
+            separated
+            and isinstance(value, Token)
+            and value.type in _BARE_FUNCTIONS[dialect]
+            and _starts_argument(source.text, dialect, offset)
+        ):
+            return None
+        reason = f"the arguments of `{value}` go in parentheses"
+        if value.type in _NOT_PROMISED[dialect]:
+            return reason
+        return f"{reason}; strict=False also reads them without, at the end of the line"
     return None
+
+
+def _starts_argument(text: str, dialect: Dialect, offset: int) -> bool:
+    parser = build_parser(dialect)
+    return any(
+        re.compile(parser.get_terminal(name).pattern.to_regexp()).match(text, offset)
+        for name in _ARGUMENT_TERMINALS[dialect]
+    )
 
 
 def _element_values(error: UnexpectedToken) -> tuple[Token, list[object]] | None:

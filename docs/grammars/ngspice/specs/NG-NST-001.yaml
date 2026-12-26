@@ -11,6 +11,9 @@ validated_on:
   date: '2026-12-25'
 grammar:
 - start
+- TEXT
+- B_PIECE
+- OPEN_FORMULA
 tests:
 - tests/grammar/test_non_strict_end.py::test_a_netlist_without_end_is_read
 - tests/grammar/test_non_strict_end.py::test_end_with_text_after_it_reads_as_in_strict_mode

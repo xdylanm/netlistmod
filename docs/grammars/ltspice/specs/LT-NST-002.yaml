@@ -35,6 +35,7 @@ grammar:
 - _bare_i_args
 - _bare_i_params
 - bare_fn
+- bare_pwl
 - bare_first
 - bare_arg
 tests:

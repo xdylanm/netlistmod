@@ -76,7 +76,8 @@ _FUNCTIONS = [
     for name, bare, _, dialects, letters in _ACCEPTED
     if Dialect.NGSPICE in dialects
     for letter in letters
-    if name != "one argument"  # ngspice stops on it in both forms
+    # ngspice stops on these in both forms (test_what_stops_stops_in_both_forms).
+    if name not in ("one argument", "one-value pwl")
 ]
 _RANDOM = ("TRNOISE", "TRRANDOM")
 
@@ -95,12 +96,17 @@ def test_a_function_without_parentheses_runs_as_with_them(
     _both(solver, tmp_path, netlist)
     # The source does something: the two runs do not agree on nothing.
     result = run(solver, tmp_path / "again", strict.text)
-    assert len(set(result.plot("Transient").real("v(a)"))) > 1
+    values = set(result.plot("Transient").real("v(a)"))
+    # Two values of a PWL are one point, a constant.
+    assert values != {0.0} if line == "PWL 0 1" else len(values) > 1
 
 
+@pytest.mark.parametrize("line", ["SIN 1", "PWL 0"])
 @pytest.mark.parametrize("letter", ["V", "I"])
-def test_one_argument_stops_in_both_forms(solver: Solver, tmp_path: Path, letter: str) -> None:
-    netlist = _netlist(_source(letter, "SIN 1"))
+def test_what_stops_stops_in_both_forms(
+    solver: Solver, tmp_path: Path, letter: str, line: str
+) -> None:
+    netlist = _netlist(_source(letter, line))
     assert not run(solver, tmp_path / "written", netlist.text).ok
     assert not run(solver, tmp_path / "strict", netlist.to_strict().text).ok
 
