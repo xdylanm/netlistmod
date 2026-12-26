@@ -50,7 +50,9 @@ which a file is, so nothing is detected: `Netlist` reads a title, `Library` does
 
 A library is otherwise what a netlist holds, with these rules:
 
-- No title. Line 1 is a statement, a comment or blank.
+- No title. Line 1 is a statement, a comment or blank, where a comment is one the dialect reads in a
+  netlist: `*` on all three, also `;` on LTspice and Xyce. ngspice runs an included file with `;`,
+  `$` or `//` comment lines, which the library refuses.
 - `.end` may be missing; where it is there, only blank lines may follow it. The last line may lack
   its line end, and an empty file is a library.
 - `.title` is read as a directive. Xyce does not know it: see below.

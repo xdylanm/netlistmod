@@ -240,6 +240,13 @@ def test_lib_without_a_section_runs_on_ltspice_alone(
     _expect(name, outcome, causes)
 
 
+@pytest.mark.parametrize("line", ["; c", "$ c", "// c"], ids=["semicolon", "dollar", "slashes"])
+@pytest.mark.solver("ngspice")
+def test_ngspice_runs_a_foreign_comment_line(line: str, solver: Solver, tmp_path: Path) -> None:
+    for library in (f"{line}\n{_PARAM}", f"{_PARAM}{line}\n"):
+        _runs(_run("ngspice", solver, tmp_path, library, LOAD))
+
+
 # --- 3.2: a section, called ----------------------------------------------------------------------
 
 
@@ -287,6 +294,52 @@ def test_a_call_reads_outside_the_sections_on_xyce_alone(
 ) -> None:
     outcome = _run(name, solver, tmp_path, library, "X1 b 0 s", call=CALL)
     _expect(name, outcome, {"ngspice": NGSPICE_NO_P, "ltspice": LTSPICE_NO_P})
+
+
+@dataclass(frozen=True)
+class Stray:
+    """Lines outside the sections, the lines of the netlist that need them, and what stops."""
+
+    lines: str
+    after: str
+    ngspice: str
+    ltspice: str
+
+
+_STRAYS = {
+    "model": Stray(
+        ".model dm D(is=1e-14)\n",
+        "R1 b 0 3k\nD1 0 b dm",
+        "can't find model 'dm'",
+        'Undefined model "dm"',
+    ),
+    "subckt": Stray(_SUBCKT, "X1 b 0 s", "unknown subckt", "This sub-circuit name is not defined"),
+}
+
+
+def _around(lines: str, where: str) -> str:
+    return lines + _SECTION if where == "before" else _SECTION + lines
+
+
+@pytest.mark.parametrize("where", ["before", "after"])
+@_every_solver
+def test_an_element_outside_the_sections_is_read_by_xyce_alone(
+    name: str, where: str, solver: Solver, tmp_path: Path
+) -> None:
+    library = _around("R9 b 0 3k\n", where)
+    outcome = _run(name, solver, tmp_path, library, "R1 b 0 1e12", call=CALL)
+    _runs(outcome, 0.75 if name == "xyce" else 1.0)
+
+
+@pytest.mark.parametrize("where", ["before", "after"])
+@pytest.mark.parametrize("case", _STRAYS)
+@_every_solver
+def test_a_definition_outside_the_sections_is_found_by_xyce_alone(
+    name: str, case: str, where: str, solver: Solver, tmp_path: Path
+) -> None:
+    stray = _STRAYS[case]
+    outcome = _run(name, solver, tmp_path, _around(stray.lines, where), stray.after, call=CALL)
+    _expect(name, outcome, {"ngspice": stray.ngspice, "ltspice": stray.ltspice})
 
 
 # --- 3.3: edited libraries -----------------------------------------------------------------------

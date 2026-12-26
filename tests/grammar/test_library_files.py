@@ -92,8 +92,42 @@ def test_a_semicolon_line_1_is_read_as_in_a_netlist(dialect: Dialect) -> None:
         with pytest.raises(ParseError) as caught:
             _library(text, dialect)
         assert (caught.value.line, caught.value.column) == (1, 1)
+        assert "no title line" not in str(caught.value)
     else:
         assert _types(_library(text, dialect)) == ["CommentLine", "ParamStatement"]
+
+
+# The comment forms of other dialects, which each of these refuses in a netlist too.
+_FOREIGN_COMMENTS = [
+    (Dialect.NGSPICE, "; c"),
+    (Dialect.NGSPICE, "  ; c"),
+    (Dialect.NGSPICE, "$ c"),
+    (Dialect.NGSPICE, "// c"),
+    (Dialect.LTSPICE, "$ c"),
+    (Dialect.LTSPICE, "// c"),
+    (Dialect("xyce"), "$ c"),
+    (Dialect("xyce"), "// c"),
+]
+
+
+@pytest.mark.parametrize("strict", [True, False], ids=["strict", "relaxed"])
+@pytest.mark.parametrize(
+    ("dialect", "line"),
+    _FOREIGN_COMMENTS,
+    ids=[f"{d.value}-{line.strip()}" for d, line in _FOREIGN_COMMENTS],
+)
+def test_a_comment_of_another_dialect_on_line_1_gets_no_title_hint(
+    dialect: Dialect, line: str, strict: bool
+) -> None:
+    with pytest.raises(ParseError) as caught:
+        _library(f"{line}\n.param p=1\n", dialect, strict)
+    error = caught.value
+    assert error.line == 1
+    assert "no title line" not in str(error)
+    if dialect is Dialect("xyce"):
+        assert error.reason is not None and error.reason.endswith("on Xyce; use `;`")
+    else:
+        assert error.reason == "a whole-line comment starts with `*`"
 
 
 @pytest.mark.parametrize("dialect", _DIALECTS, ids=lambda dialect: dialect.value)

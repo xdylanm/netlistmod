@@ -34,7 +34,7 @@
 |---|---|---|---|---|
 | line 1 is `.subckt`, `.param`, `.model` or an element | a statement | a statement | a statement | a statement |
 | line 1 is free text (`My library of parts`) | stops | stops | stops | refused, with a hint |
-| line 1 is a `*` or `;` comment, or blank | runs | runs | runs | read |
+| line 1 is a `*` or `;` comment, or blank | runs | runs | runs | read; `;` on ngspice refused, as in a netlist |
 | line 1 is an indented `.param` | runs | runs | a comment | as in a netlist |
 | line 1 is a `+` line | joins the including netlist's last line | stops | stops | refused |
 | a BOM first | runs | runs | **stops** | read, and kept (P3) |
@@ -154,7 +154,7 @@ The two new ones, both warnings:
 | Input | Error |
 |---|---|
 | `Netlist`, strict, no `.end` | ``the netlist must end with `.end`, which is missing; strict=False reads it without, and Library loads a library file`` |
-| `Library`, a `ParseError` on line 1, unless the line starts with `.` or `+` | the reason, then `. A library file has no title line: load a netlist with Netlist`; alone, it starts with a small `a` |
+| `Library`, a `ParseError` on line 1, unless the line starts with `.`, `+`, `;`, `$` or `//` | the reason, then `. A library file has no title line: load a netlist with Netlist`; alone, it starts with a small `a` |
 | `Library`, text after `.end` | ``the library ends at `.end`: only blank lines may follow it`` |
 | an edit that does not parse; `to_strict()`; `save()` without a path; `after(.end)` | as today, with `library` for `netlist` |
 
@@ -1050,7 +1050,7 @@ python -m ruff check
 python -m ruff format --check
 python -m mypy
 python -m mypy --strict docs/usage/examples
-python -m mypy --strict tests/support tests/solver tests/conftest.py tests/test_ngspice_raw_reader.py tests/test_ltspice_raw_reader.py tests/test_xyce_raw_reader.py tests/test_corpus_manifests.py tests/test_usage_docs.py tests/test_docs.py
+python -m mypy --strict tests/support tests/solver tests/conftest.py tests/test_ngspice_raw_reader.py tests/test_ltspice_raw_reader.py tests/test_xyce_raw_reader.py tests/test_corpus_manifests.py tests/test_usage_docs.py tests/test_docs.py tests/test_library_typing.py
 python -m pytest --co -q tests
 python -m pytest --no-cov -q tests/grammar tests/roundtrip
 python -m pytest --no-cov -q tests/document tests/edits tests/architecture tests/test_docs.py tests/test_usage_docs.py tests/test_corpus_manifests.py tests/test_package.py
@@ -1064,8 +1064,9 @@ The first run after a `.lark` change builds up to 12 parsers (about 55 s). LTspi
 - **2026-12-26, planning.** Section 3 is the output of the solvers and of the prototype.
 - **Known limit.** On xyce, `ANALYSIS_IGNORED` and its relatives judge the analyses of the library alone; the including netlist may hold another. A library with two analyses is not a case we have seen.
 - **2026-12-26, outside the sections.** The row of 3.2 and the matching line of [v1.3-plan.md](./v1.3-plan.md) section 2 were wrong: ngspice and LTspice do not stop on a statement outside the sections, they do not read it in a call. The planning probe used a parameter that the section needed. An unused statement there runs on all three; a parameter, model or subcircuit there that the netlist or the section needs stops ngspice and LTspice and is found by Xyce; an element there is read by Xyce alone. The table, the line under it, decision 0043's consequence and the guide now say so.
-- **2026-12-26, `;` on line 1.** The `Library` cell of 3.1 says that a `;` comment on line 1 is read. On ngspice the grammar refuses a whole `;`, `$` or `//` line in a netlist too, so a library refuses it as a netlist does (with the line-1 hint, which does not help there). Left as it is.
+- **2026-12-26, `;` on line 1.** The `Library` cell of 3.1 says that a `;` comment on line 1 is read. On ngspice the grammar refuses a whole `;`, `$` or `//` line in a netlist too, so a library refuses it as a netlist does. Review: the line-1 hint is not given for `;`, `$` or `//`; where the refusal has no reason of its own, it says that a whole-line comment starts with `*`.
 - **2026-12-26, refusals that move.** 4.4 names one. It is a class: every refusal from `TEXT`, `B_PIECE` or `OPEN_FORMULA` at the end of the text, on strict ngspice. A `\\` there is refused two columns earlier, and an open `{` or `\'` expects only the end of the line, both as with a line end. One such message changes from "unterminated `.subckt`" to the `\\` error. No load result changed over 47 100 parses of the corpus and mutated texts, compared with the parent commit.
 - **2026-12-26, tests changed beyond section 5.** `tests/grammar/xyce/test_xyce_corpus.py` and `tests/test_corpus_manifests.py` list the corpus families and now know `library_files`; `tests/edits/test_xyce_edit_properties.py` also runs its checks on a `Library`. `tests/document/signature_snapshot.json` was not regenerated: a new corpus file needs no entry there.
 - **2026-12-26, one more file.** `tests/solver/test_xyce_library_probes.py`: the xyce discrepancy rows must cite a `test_xyce_*` solver test.
 - **2026-12-26, messages.** An edit that does not parse says "as a library line" in a library.
+- **2026-12-26, line 1 without a line end.** `Netlist.from_text(".end")`, and another command of the lists of 4.4 alone on line 1 without a line end, is refused as before and now says `Expected: end of line, title text`.
