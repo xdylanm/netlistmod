@@ -11,18 +11,39 @@ validated_on:
 - solver: ltspice
   version: 26.1.1
   date: '2026-11-11'
-grammar: []
+- solver: ltspice
+  version: 26.1.1
+  date: '2026-12-25'
+grammar:
+- SEP
+- _JOIN
+- rest
+- param
+- _param_gap
+- model_flag
+- _model_flag_gap
+- model_text
+- _model_text_gap
+- fn_arg
+- _fn_arg_gap
+- x_param
+- _x_param_gap
+- _param_comma_gap
+- option_item
+- _option_item_gap
+- output_vector
+- _output_vector_gap
 core_rules:
 - CONT
 - NL
 - LINE_END
 - SEP
 tests:
-- tests/grammar/ltspice/test_ltspice_structure.py::test_continuation_must_follow_immediately
+- tests/grammar/ltspice/test_ltspice_structure.py::test_a_continuation_follows_across_comment_and_blank_lines
 - tests/grammar/ltspice/test_ltspice_structure.py::test_backslash_continuation_is_rejected
 - tests/solver/test_ltspice_validation.py::test_continuation_lines_join_the_statement
 - tests/solver/test_ltspice_validation.py::test_backslash_continuation_stops_both
-- tests/solver/test_ltspice_discrepancies.py::test_a_continuation_across_other_lines_runs_but_the_library_rejects_it
+- tests/solver/test_ltspice_discrepancies.py::test_a_continuation_across_other_lines_is_read_as_ltspice_reads_it
 - tests/grammar/ltspice/test_ltspice_structure.py::test_a_comment_only_plus_line_may_end_a_statement
 - tests/grammar/ltspice/test_ltspice_structure.py::test_a_comment_only_plus_line_after_ends_belongs_to_the_definition
 - tests/grammar/ltspice/test_ltspice_structure.py::test_a_comment_only_plus_line_ends_a_statement_with_either_line_ending
@@ -31,7 +52,21 @@ tests:
 - tests/grammar/ltspice/test_ltspice_structure.py::test_ngspice_still_reads_a_comment_only_plus_line
 - tests/solver/test_ltspice_m18_probes.py::test_comment_only_plus_line_probes
 - tests/solver/test_ltspice_m18_probes.py::test_ngspice_runs_and_loads_a_comment_only_plus_line
-notes: 'The + line must follow immediately; LTspice also joins across comment and blank lines (discrepancies.md).
+- tests/grammar/test_continuation_comments.py::test_a_statement_with_a_gap_reads_as_the_clean_one
+- tests/grammar/test_continuation_comments.py::test_ltspice_reads_semicolon_lines
+- tests/grammar/test_continuation_comments.py::test_line_ends_and_plus_layouts
+- tests/grammar/test_continuation_comments.py::test_a_trailing_comment_then_comment_lines
+- tests/grammar/test_continuation_comments.py::test_an_empty_plus_line_before_the_gap
+- tests/grammar/test_continuation_comments.py::test_the_comment_is_a_trailing_comment_of_the_element
+- tests/grammar/test_continuation_comments.py::test_an_indented_comment_keeps_its_blanks
+- tests/grammar/test_continuation_comments.py::test_a_comment_that_no_plus_line_follows_is_its_own_item
+- tests/grammar/test_continuation_comments.py::test_references_after_a_comment_inside_an_expression
+- tests/grammar/test_continuation_comments.py::test_many_comment_lines_in_one_gap_load
+- tests/grammar/test_continuation_comments.py::test_what_stays_refused
+- tests/solver/test_continuation_comments.py::test_ltspice_joins_across_the_lines
+- tests/solver/test_continuation_comments.py::test_ltspice_joins_with_other_layouts
+- tests/solver/test_continuation_comments.py::test_ltspice_stops_on_a_dollar_or_slash_line
+notes: 'A + line continues the statement before it, also across blank lines and lines that hold a `*` or `;` comment (decision 0042; LTspice joins them, the reference does not allow it); the comment is one of the statement''s trailing comments. A gap is read where a field separator stands; a split inside a field (around =, inside parentheses) is refused. Whole `$`, `//` and `#` lines are refused (discrepancies.md).
   No backslash continuation (L24). A + line that holds only a comment (; or space, $, space) continues
   the statement, and its comment is one of the statement''s trailing comments, also as the last line
   (P13; M18 review R1). LTspice 26.1.1 stops on a statement whose last + line that is not blank holds

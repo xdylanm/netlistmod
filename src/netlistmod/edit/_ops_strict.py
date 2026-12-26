@@ -41,6 +41,11 @@ def _strict_edits(netlist: Netlist, form: NonStrictForm) -> list[Edit] | str:
         text = conventions.END_KEYWORD + conventions.terminator_before(netlist.source, end)
         slot = SlotCheck((End,), "the `.end` line")
         return [Edit(Span(end, end), text, _REASON, (slot,), own_line=True)]
+    if form.kind == "model_flag":
+        return (
+            f"the flag `noiseless` of model `{form.model}` is not strict syntax; "
+            f'remove_model_param("{form.model}", "noiseless") removes it'
+        )
     spec = form.spec
     assert spec is not None
     first, last = spec.args[0].span.start, spec.args[-1].span.end

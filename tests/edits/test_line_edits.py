@@ -640,3 +640,98 @@ def test_removing_an_instance_parameter_without_a_default_is_reported() -> None:
         DiagnosticCode.MISSING_INSTANCE_PARAM,
         DiagnosticCode.UNRESOLVED_PARAM,
     ]
+
+
+_BOTH = ("ngspice", "ltspice")
+# Removals beside a comma and across the comment and blank lines of a statement (M24): the
+# statement, the parameter, the statement after, and the dialects.
+_GAP_REMOVALS: list[tuple[str, str, str, tuple[str, ...]]] = [
+    ("D is=1, n=2, rs=3", "is", "D n=2, rs=3", _BOTH),
+    ("D is=1, n=2, rs=3", "n", "D is=1, rs=3", _BOTH),
+    ("D is=1, n=2, rs=3", "rs", "D is=1, n=2", _BOTH),
+    ("D(is=1, n=2, rs=3)", "is", "D(n=2, rs=3)", _BOTH),
+    ("D(is=1, n=2, rs=3)", "n", "D(is=1, rs=3)", _BOTH),
+    ("D(is=1, n=2, rs=3)", "rs", "D(is=1, n=2)", _BOTH),
+    ("D(is=1,\n+ n=2)", "is", "D(\n+ n=2)", _BOTH),
+    ("D(is=1,\n+ n=2)", "n", "D(is=1)", _BOTH),
+    ("D(is=1\n+ , n=2)", "is", "D(\n+ n=2)", _BOTH),
+    ("D(is=1\n+ , n=2)", "n", "D(is=1\n+)", _BOTH),
+    ("D is=1,\n+ n=2", "n", "D is=1", _BOTH),
+    ("D is=1 ; c, d\n+ n=2", "is", "D ; c, d\n+ n=2", _BOTH),
+    ("D(is=1\n* c\n+ n=2)", "n", "D(is=1\n* c\n+ )", _BOTH),
+    ("D(is=1\n* c\n+ n=2 rs=3)", "n", "D(is=1\n* c\n+ rs=3)", _BOTH),
+    ("D is=1\n* c\n+ n=2 ; e\n+ rs=3", "n", "D is=1\n* c ; e\n+ rs=3", _BOTH),
+    ("D is=1\n\n* c\n\n+ n=2 ; e", "n", "D is=1\n\n* c ; e", _BOTH),
+    ("D is=1,\n* c\n+ n=2,\n+ rs=3", "n", "D is=1,\n* c\n+ rs=3", _BOTH),
+    ("D is=1\n* c\n+ n=2\n+ ; e", "n", "D is=1\n* c ; e", ("ltspice",)),
+    ("D is=1\n* c\n+ n=2\n+ ; e", "n", "D is=1\n* c\n+ ; e", ("ngspice",)),
+    ("D, is=1 n=2", "is", "D n=2", ("ngspice",)),
+]
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
+@pytest.mark.parametrize(("before", "name", "after", "dialects"), _GAP_REMOVALS)
+def test_remove_model_param_beside_a_comma_and_a_gap(
+    before: str, name: str, after: str, dialects: tuple[str, ...], newline: str
+) -> None:
+    if current_dialect().value not in dialects:
+        return
+
+    def netlist_text(statement: str) -> str:
+        return f"title\n.model dm {statement}\n.end\n".replace("\n", newline)
+
+    netlist = _netlist(netlist_text(before))
+    edited = netlist.remove_model_param("dm", name)
+    assert edited.source.text == netlist_text(after)
+    assert edited.signature() == netlist.signature()
+
+
+@ngspice_only
+@pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
+def test_remove_param_on_an_element_line_takes_the_comma_of_the_line_before(newline: str) -> None:
+    text = "title\nR1 a 0 1k m=2 tc1=0,\n+ tc2=0\n.end\n".replace("\n", newline)
+    edited = _netlist(text).remove_param("R1", "tc2")
+    assert edited.source.text == "title\nR1 a 0 1k m=2 tc1=0\n.end\n".replace("\n", newline)
+
+
+# One parameter of three, over every separator and gap, with and without parentheses.
+_SEPARATORS = {"blank": " ", "comma": ", ", "comma-plus": ",\n+ ", "plus-comma": " \n+ , "}
+_GAP_LINES = {"none": "", "comment": "* c, x\n", "blank": "\n", "both": "; t\n* c\n"}
+
+
+def _three(separator: str, gap: str, parenthesized: bool) -> str:
+    """``.model dm D`` with three parameters. ``gap`` stands before the second and third, on
+    their own ``+`` lines; a ``; t`` line of it is a trailing comment of the line before."""
+    trailing, _, lines = gap.partition("; t\n")
+    lines = lines if _ else gap
+    mark = " ; t" if _ else ""
+    body = "is=1"
+    for name in ("n=2", "rs=3"):
+        first, _plus, rest = separator.partition("+")
+        if gap and not _plus:
+            body += f"{separator.rstrip()}{mark}\n{lines}+ {name}"
+        elif gap:
+            body += f"{first.rstrip()}{mark}\n{lines}+{rest}{name}"
+        else:
+            body += f"{separator}{name}"
+    return f".model dm D({body})" if parenthesized else f".model dm D {body}"
+
+
+@pytest.mark.parametrize("parenthesized", [False, True], ids=["plain", "parentheses"])
+@pytest.mark.parametrize("gap", _GAP_LINES)
+@pytest.mark.parametrize("separator", _SEPARATORS)
+@pytest.mark.parametrize("name", ["is", "n", "rs"])
+def test_removal_matrix_keeps_the_comments(
+    name: str, separator: str, gap: str, parenthesized: bool
+) -> None:
+    statement = _three(_SEPARATORS[separator], _GAP_LINES[gap], parenthesized)
+    netlist = _netlist(f"title\n{statement}\n.end\n")
+    model = netlist.scope().models["dm"][0]
+    before = [netlist.slice(span).strip() for span in model.trailing_comments]
+    edited = netlist.remove_model_param("dm", name)
+    after = edited.scope().models["dm"][0]
+    assert [param.name for param in after.params] == [n for n in ("is", "n", "rs") if n != name]
+    kept = edited.source.text
+    for comment in before:
+        assert comment in kept
+    assert edited.signature() == netlist.signature()

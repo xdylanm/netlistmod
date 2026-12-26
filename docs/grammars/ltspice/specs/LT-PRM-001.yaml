@@ -8,11 +8,17 @@ validated_on:
 - solver: ltspice
   version: 26.1.1
   date: '2026-11-01'
+- solver: ltspice
+  version: 26.1.1
+  date: '2026-12-25'
 grammar:
 - PARAM_NAME
 - param_def
 - param_value
 - BARE_FORMULA
+- _param_value_gap
+- param_comma
+- param_stmt
 core_rules:
 - param_stmt
 - PARAM_KW
@@ -25,5 +31,8 @@ tests:
 - tests/solver/test_ltspice_validation.py::test_other_parameter_names_run
 - tests/solver/test_ltspice_validation.py::test_a_string_parameter_runs
 - tests/solver/test_ltspice_validation.py::test_malformed_params_stop_both
+- tests/grammar/ltspice/test_ltspice_commas.py::test_the_comma_is_refused_where_it_stands
+- tests/grammar/ltspice/test_ltspice_commas.py::test_the_other_commas_still_load
+- tests/solver/test_ltspice_discrepancies.py::test_a_comma_right_after_a_name_stops_ltspice_and_the_library
 notes: name=value, name value (L11, observed), bare expressions (documented; Formula with an empty delimiter).
-  time, temper and hertz are ordinary names.
+  time, temper and hertz are ordinary names. A comma right after `.param` stops LTspice and is refused (decision 0042).

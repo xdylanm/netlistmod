@@ -1,6 +1,6 @@
 """Write-time verification (architecture §7.6, decision 0007 item 8).
 
-Every plan is applied and verified in six steps, and a failure raises before anything is
+Every plan is applied and verified in five steps, and a failure raises before anything is
 returned or written:
 
 1. the splice (§7.5 rules, :func:`~netlistmod.edit.plan.apply_edits`), and a check that no
@@ -15,33 +15,26 @@ returned or written:
    (``TopologyViolation``, naming the first differing entry);
 4. a check that every character outside the edited spans is unchanged (always on);
 5. the slot check: each :class:`~netlistmod.edit.plan.SlotCheck` of an edit names a part of
-   its text that must re-parse as a node of the expected kind with exactly that span;
-6. no ``X`` line or ``.param`` that lost a parameter keeps a comma before its first one
-   (``EditError``): LTspice loads it and then stops, and two removals of one batch, each computed
-   on the unedited line, can leave one.
+   its text that must re-parse as a node of the expected kind with exactly that span.
 
 The re-parse makes the verifier independent of the splice logic (§3).
 """
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import fields, is_dataclass
 from typing import TypeVar
 
 from netlistmod.document import TopologySignature
 from netlistmod.document.document import Netlist
-from netlistmod.edit._ops_remove import _comma, _field_spans, _list_start
 from netlistmod.edit.plan import Edit, EditPlan, apply_edits, end_last_line
 from netlistmod.errors import EditError, ParseError, TopologyViolation, UnsupportedConstruct
 from netlistmod.grammar.mode import ReadMode
 from netlistmod.model.nodes import (
     OpaqueBlock,
     OpaqueStatement,
-    ParamStatement,
     ParseResult,
-    SubcktInstance,
 )
 from netlistmod.model.transform import parse_as
 from netlistmod.source import SourceText, Span
@@ -70,7 +63,16 @@ def apply_plan(
         reasons = "; ".join(sorted({edit.reason for edit in plan if edit.reason}))
         context = f" ({reasons})" if reasons else ""
         hint = ""
-        if len({edit.reason for edit in plan if edit.reason.startswith("remove_param")}) > 1:
+        if (
+            len(
+                {
+                    edit.reason
+                    for edit in plan
+                    if edit.reason.startswith(("remove_param", "remove_model_param"))
+                }
+            )
+            > 1
+        ):
             # `params:,` is one such: each removal of a batch is computed on the unedited line.
             hint = "\nIf the removals were in one batch, use a separate call for each removal."
         raise EditError(f"the edited netlist does not parse{context}: {error}{hint}") from error
@@ -78,7 +80,6 @@ def apply_plan(
     check_signature(baseline, netlist.signature())
     check_outside(source.text, text, plan)
     check_slots(text, result, plan)
-    check_first_comma(original, netlist, plan)
     return netlist
 
 
@@ -144,51 +145,6 @@ def _same(original: str, text: str, start: int, end: int, shift: int) -> None:
             f"text outside the edited spans changed in [{start}, {end}) of the original; "
             "nothing was written"
         )
-
-
-def check_first_comma(original: ParseResult, edited: Netlist, plan: EditPlan) -> None:
-    """``EditError`` if an ``X`` line or ``.param`` statement from which ``plan`` removed a
-    parameter has a comma between the start of its parameter list and its first field. A
-    statement that lost none is not checked, so a comma that was there refuses no other edit."""
-    if not plan.edits:
-        return
-    found = {
-        span.start: node
-        for node, span in _spanned(edited.parse_result.items)
-        if isinstance(node, SubcktInstance | ParamStatement)
-    }
-    edits = plan.ordered()
-    for node, span in _spanned(original.items):
-        if not isinstance(node, SubcktInstance | ParamStatement):
-            continue
-        if not any(edit.span.overlaps(span) for edit in edits):
-            continue
-        start = span.start + sum(
-            len(edit.text) - edit.span.length for edit in edits if edit.span.end <= span.start
-        )
-        after = found.get(start)
-        if after is None or not _names(node) - _names(after):
-            continue
-        opening = _list_start(after)
-        assert opening is not None
-        first = min(
-            (field.start for field in _field_spans(after) if field.start >= opening),
-            default=after.span.end,
-        )
-        if _comma(edited, after, opening, first) is not None:
-            line = edited.text.count("\n", 0, after.span.start) + 1
-            reasons = "; ".join(sorted({edit.reason for edit in plan if edit.reason}))
-            context = f" ({reasons})" if reasons else ""
-            raise EditError(
-                f"the edit would leave a comma before the first parameter on line {line}"
-                f"{context}, and LTspice stops on it; in a batch, use a separate call for each "
-                "removal"
-            )
-
-
-def _names(node: SubcktInstance | ParamStatement) -> Counter[str]:
-    params = node.params if isinstance(node, SubcktInstance) else node.assignments
-    return Counter(param.name.casefold() for param in params)
 
 
 def check_slots(text: str, result: ParseResult, plan: EditPlan) -> None:

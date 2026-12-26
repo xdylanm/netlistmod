@@ -287,8 +287,6 @@ def test_lone_cr_in_full_line_comment_is_free_text() -> None:
 @pytest.mark.parametrize(
     ("text", "line", "column", "excerpt"),
     [
-        ("title\n.foo x\n* comment\n+ y\n.end\n", 4, 1, "+ y\n^"),
-        ("title\n.foo x\n\n+ y\n.end\n", 4, 1, "+ y\n^"),
         ("title\n* comment\n+ y\n.end\n", 3, 1, "+ y\n^"),
         ("title\n\n+ y\n.end\n", 3, 1, "+ y\n^"),
         ("title\n+ y\n.end\n", 2, 1, "+ y\n^"),

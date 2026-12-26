@@ -6,11 +6,6 @@
   "date": "2026-10-22",
   "notes": "Each fixture is a minimal strict-grammar rejection; line and column are 1-based.",
   "fixtures": {
-    "blank_between_continuation.cir": {
-      "sha256": "edbf184319dd8ae38f6dda42d1ad6a419fa597b68eed66f38f33f875d653a0af",
-      "line": 4,
-      "column": 1
-    },
     "block_after_end.cir": {
       "sha256": "04bb466e235696ba1e4612b54e90abb1305c66fabb1e0f9336f7dd3fc4aa5f78",
       "line": 3,
@@ -19,11 +14,6 @@
     "comment_after_end.cir": {
       "sha256": "3b018a7aa8a831a15d847304bdf33520e10c8b2d723294b9cfb2d40e99efccba",
       "line": 3,
-      "column": 1
-    },
-    "comment_between_continuation.cir": {
-      "sha256": "c6b7b2254c9751218ac2730d499333d423c74ff21e937107656f00886378a474",
-      "line": 4,
       "column": 1
     },
     "continuation_after_blank.cir": {

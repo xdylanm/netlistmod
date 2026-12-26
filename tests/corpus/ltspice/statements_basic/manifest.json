@@ -21,6 +21,7 @@
       "solver": {
         "skip": "Neither solver runs a `.lib` block in a netlist, only in a library file (decision 0012)."
       }
-    }
+    },
+    "continuation_comments.cir": "3ad318b8e0b70fe56ffe3471a7ce0a6288e84a8c81be96fa8b246798d4673f96"
   }
 }

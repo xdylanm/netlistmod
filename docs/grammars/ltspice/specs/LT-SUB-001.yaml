@@ -11,6 +11,9 @@ validated_on:
 - solver: ltspice
   version: 26.1.1
   date: '2026-11-11'
+- solver: ltspice
+  version: 26.1.1
+  date: '2026-12-25'
 grammar:
 - x_last
 - x_param
@@ -29,7 +32,11 @@ tests:
 - tests/solver/test_ltspice_m18_probes.py::test_comma_after_params_probes
 - tests/solver/test_ltspice_validation.py::test_subcircuit_calls
 - tests/solver/test_ltspice_edit_results.py::test_set_instance_param_moves_only_that_instance
+- tests/grammar/ltspice/test_ltspice_commas.py::test_the_comma_is_refused_where_it_stands
+- tests/grammar/ltspice/test_ltspice_commas.py::test_the_other_commas_still_load
+- tests/solver/test_ltspice_discrepancies.py::test_a_comma_right_after_a_name_stops_ltspice_and_the_library
 notes: 'Nodes, the name, then name=value, with or without params: (L40, the reference shows it on .subckt).
   The ;§pnba comment is an ordinary comment. A comma may stand before a parameter (observed),
   but not right after params:, where LTspice 26.1.1 stops (M18 D2): params_first takes only blanks, +
-  lines and comments before it, and the loader names the comma.'
+  lines and comments before it, and the loader names the comma. A comma right after the subcircuit''s name stops
+  LTspice too and is refused the same way (decision 0042).'

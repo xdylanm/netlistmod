@@ -269,3 +269,52 @@ def test_set_value_on_a_b_line_names_set_expression() -> None:
     # A B line has no value slot; the refusal names the edit that changes it (M20 D4-n2).
     with pytest.raises(EditError, match="has no value slot; use set_expression"):
         _netlist().set_value("B1", "2")
+
+
+# A bare expression may run over `+` lines with a comment inside (decision 0042), which replacing
+# the expression would delete.
+_BARE: dict[str, tuple[str, tuple[Dialect, ...]]] = {
+    "B1": ("B1 o 0 V=2*v(a)+", (Dialect.NGSPICE, Dialect.LTSPICE)),
+    "E1": ("E1 o 0 value=2*v(a)+", (Dialect.LTSPICE,)),
+    "C1": ("C1 o 0 Q=1n*x+", (Dialect.LTSPICE,)),
+}
+
+
+@pytest.mark.parametrize("designator", _BARE)
+@pytest.mark.parametrize(
+    ("first_end", "gap", "comment"),
+    [("", "* c\n", "* c"), (" ; c", "", "; c"), ("", "\n  * c\n\n", "  * c")],
+    ids=["comment-line", "trailing", "indented"],
+)
+def test_set_expression_refuses_to_delete_a_comment(
+    designator: str, first_end: str, gap: str, comment: str
+) -> None:
+    head, dialects = _BARE[designator]
+    if current_dialect() not in dialects:
+        return
+    text = f"t\nV1 a 0 1\n{head}{first_end}\n{gap}+ 1\n.end\n"
+    netlist = Netlist.from_text(text, dialect=current_dialect())
+    line = text[: text.index(comment)].count("\n") + 1
+    with pytest.raises(EditError) as captured:
+        netlist.set_expression(designator, "3")
+    assert str(captured.value) == (
+        f"the expression of `{designator}` holds the comment `{comment}` (line {line}); the edit "
+        "would lose it. Edit the line by hand, or remove the comment first"
+    )
+
+
+@pytest.mark.parametrize("designator", _BARE)
+@pytest.mark.parametrize(
+    "tail", [" ; c", "\n* c", "\n\n"], ids=["trailing", "comment-line", "blank"]
+)
+def test_set_expression_keeps_a_comment_that_follows_the_expression(
+    designator: str, tail: str
+) -> None:
+    head, dialects = _BARE[designator]
+    if current_dialect() not in dialects:
+        return
+    before = f"t\nV1 a 0 1\n{head}1{tail}\n.end\n"
+    netlist = Netlist.from_text(before, dialect=current_dialect())
+    old = head.split("=", 1)[1] + "1"
+    edited = netlist.set_expression(designator, "3")
+    assert edited.text == before.replace(f"={old}", "=3")

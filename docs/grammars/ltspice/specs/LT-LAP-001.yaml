@@ -17,6 +17,7 @@ grammar:
 - lap_param
 - LAPLACE_KW
 - LAP_PARAM_KW
+- _lap_next
 tests:
 - tests/grammar/ltspice/test_ltspice_nonlinear.py::test_laplace_is_a_formula_then_its_parameters
 - tests/grammar/ltspice/test_ltspice_nonlinear.py::test_malformed_laplace_lines_are_refused

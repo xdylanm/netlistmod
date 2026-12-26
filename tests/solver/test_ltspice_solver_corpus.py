@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 
 from netlistmod import Dialect, Netlist
+from tests.support.corpus import non_strict_files
 from tests.support.ltspice import Run, run
 from tests.support.solvers import Solver, copy_external_files
 
@@ -39,6 +40,7 @@ FAMILIES = (
     "special_functions",
 )
 _NETLISTS = {".cir", ".net"}
+_NON_STRICT = frozenset(non_strict_files(CORPUS))
 
 
 def solver_fields() -> dict[Path, dict[str, Any]]:
@@ -68,9 +70,13 @@ RUNNABLE = [
 ]
 
 
-def _run(solver: Solver, folder: Path, path: Path, field: dict[str, Any]) -> Run:
+def _load(path: Path, *, strict: bool) -> Netlist:
+    return Netlist.load(path, dialect=Dialect.LTSPICE, strict=strict)
+
+
+def _run(solver: Solver, folder: Path, path: Path, field: dict[str, Any], *, strict: bool) -> Run:
     copy_external_files(folder, field)
-    netlist = Netlist.load(path, dialect=Dialect.LTSPICE)
+    netlist = _load(path, strict=strict)
     harness = field.get("harness")
     result = run(
         solver,
@@ -93,7 +99,7 @@ def _run(solver: Solver, folder: Path, path: Path, field: dict[str, Any]) -> Run
 def test_accept_fixture_runs_in_ltspice(
     solver: Solver, tmp_path: Path, path: Path, field: dict[str, Any]
 ) -> None:
-    result = _run(solver, tmp_path, path, field)
+    result = _run(solver, tmp_path, path, field, strict=path not in _NON_STRICT)
     assert result.plots, result.log
     assert all(plot.rows for plot in result.plots), result.log
 
@@ -104,8 +110,9 @@ def test_unedited_round_trip_gives_identical_results(
 ) -> None:
     saved = tmp_path / "saved" / path.name
     saved.parent.mkdir()
-    Netlist.load(path, dialect=Dialect.LTSPICE).save(saved)
+    strict = path not in _NON_STRICT
+    _load(path, strict=strict).save(saved)
     assert saved.read_bytes() == path.read_bytes()
-    original = _run(solver, tmp_path / "original", path, field)
-    again = _run(solver, tmp_path / "again", saved, field)
+    original = _run(solver, tmp_path / "original", path, field, strict=strict)
+    again = _run(solver, tmp_path / "again", saved, field, strict=strict)
     assert again.comparable == original.comparable

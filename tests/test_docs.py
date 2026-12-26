@@ -64,4 +64,4 @@ def test_the_non_strict_guide_lists_each_form() -> None:
     listed = [identifier for row in rows for identifier in re.findall(r"[A-Z]{2}-NST-\d+", row[2])]
     assert sorted(listed) == sorted(marked)
     forms = [{identifier[-3:] for identifier in re.findall(r"NST-\d+", row[2])} for row in rows]
-    assert sorted(forms, key=sorted) == [{"001"}, {"002"}]
+    assert sorted(forms, key=sorted) == [{"001"}, {"002"}, {"003"}]

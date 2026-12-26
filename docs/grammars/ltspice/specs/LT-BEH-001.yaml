@@ -20,6 +20,7 @@ grammar:
 - B_PARAM_KW
 - B_PIECE
 - B_NAME
+- _b_next
 core_rules:
 - B_NAME
 tests:

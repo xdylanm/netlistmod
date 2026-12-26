@@ -44,9 +44,12 @@ The schematics named below are the repository's examples ([for contributors](#fo
 - A source function (`half_rectifier.asc`: `SINE(0 1 60k) Rser=1`) loads as `stimulus`, and
   `set_stimulus_arg` edits it. `Rser` stays a parameter of the line.
 
+`half_rectifier_noiseless.asc` puts `noiseless` on a `.model`, so its export loads only with
+`strict=False` (`LT-NST-003`; see [non-strict mode](./non-strict.md)).
+
 ## Encoding
 
-Every export (the eight `contributed_examples`, whether the schematic is UTF-16 or 8-bit, and the
+Every export (the nine `contributed_examples`, whether the schematic is UTF-16 or 8-bit, and the
 samples in [`encoding_samples`](../../tests/corpus/ltspice/encoding_samples/)) is **UTF-8 without a
 BOM**, which is the reference's statement about the netlister. The source layer's order (BOM, then
 UTF-8, then `cp1252`, then Latin-1; [decision 0001](../decisions/0001-source-text-policy.md)) reads

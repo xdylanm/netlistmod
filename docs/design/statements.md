@@ -88,6 +88,8 @@ Fields reuse the M3 separator design: each field rule starts with its gap (`SEP`
 
 - Item spans tile the source as before: from the end of the previous item to the end of the
   statement's last `NL`, so they include leading blanks, continuation lines and comments.
+  On ngspice and LTspice also the comment and blank lines before a `+` line, whose comments are in
+  `trailing_comments` (decision 0042).
 - In a `SubcktDefinition`, `header_span` runs from `span.start` to the end of the header line
   (with its continuations), the `body` items tile from there to `ends.span.start`, and
   `ends.span` runs to `span.end`. The same holds recursively for nested definitions.

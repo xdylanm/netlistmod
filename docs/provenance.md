@@ -29,7 +29,7 @@ do not normalize line endings or whitespace.
 | `ngspice/code_models` | Authored in this repository (M17) and run in ngspice 47, with variants; the ngspice distribution's examples are not copied | xdylanm | MIT |
 | `ngspice/osdi_devices` | Authored in this repository (M17), with a variant | xdylanm | MIT |
 | `ltspice/encoding_samples`, `ltspice/m0_export_candidate` | LTspice exports of circuits authored here | xdylanm | MIT |
-| `ltspice/contributed_examples` | LTspice schematics (`.asc`, `.asy`) drawn by the maintainer in LTspice 26.1.1 for M8 (2026-11-01), with their `-netlist` exports (path comment normalised). LTspice run output is never committed (`.gitignore`; decision 0009 item 2). | xdylanm | MIT |
+| `ltspice/contributed_examples` | LTspice schematics (`.asc`, `.asy`) drawn by the maintainer in LTspice 26.1.1 for M8 (2026-11-01), with their `-netlist` exports (path comment normalised). LTspice run output is never committed (`.gitignore`; decision 0009 item 2). `half_rectifier_noiseless.asc` and its export are of 2026-12-25 (M24). | xdylanm | MIT |
 | `ltspice/elements_basic`, `ltspice/statements_basic`, `ltspice/names_basic`, `ltspice/elements_rejects`, `ltspice/statements_rejects`, `ltspice/names_rejects` | Authored in this repository (M8) | xdylanm | MIT |
 | `ltspice/solver_stubs` | Authored in this repository (M9); stand-ins for included files | xdylanm | MIT |
 | `ltspice/edits_golden` | Authored in this repository (M8, M9); expected outputs of golden edits on `contributed_examples` and an authored input, reviewed by hand | xdylanm | MIT |

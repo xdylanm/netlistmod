@@ -117,15 +117,26 @@ BLOCK_TEXT.2: /[^ \t\r\n](?:[^\r\n]|\r(?!\n))*/
 BS_CONT.7: /\\\\\r?\n(?=[ \t]*(?![*+;$]|\/\/)[^ \t\r\n])/
 
 // spec: NG-TXT-001
-%override rest: (TEXT | QUOTED | TRAILING_COMMENT | BS_CONT)*
+%override rest: (TEXT | QUOTED | TRAILING_COMMENT | _JOIN | BS_CONT)*
 
 // End-of-line comments start at ";", "$" or "//", with or without whitespace before them, and
 // run to the end of the line, so quotes inside a comment are plain text. TEXT stops before any
 // of the three markers; a single "/" (as in a path) is ordinary text. TEXT also stops before a
 // "\\" that ends the line (BS_CONT); other backslashes, and "\\" followed by spaces, are text.
+// A "*" line between a statement and its "+" line is a comment of the statement, with the blanks
+// before it: the lookbehind keeps a "*" elsewhere in a line from starting one.
 // spec: NG-TXT-001
-%override TRAILING_COMMENT.3: /(?:[;$]|\/\/)(?:[^\r\n]|\r(?!\n))*/
+%override TRAILING_COMMENT.12: /(?:[;$]|\/\/)(?:[^\r\n]|\r(?!\n))*|(?<=\n)[ \t]*\*(?:[^\r\n]|\r(?!\n))*/
 %override TEXT.2: /(?:[^ \t\r\n;$'"\/\\]|\/(?!\/)|\\(?!\\\r?\n))(?:[^\r\n;$'"\/\\]|\/(?!\/)|\\(?!\\\r?\n)|\r(?!\n))*/
+
+// Comment and blank lines may stand between a statement and its "+" line (decision 0042; ngspice
+// joins across "*" and blank lines, and loses the "+" line after a ";" line). A gap is one or more
+// such lines with a "+" line after them, which the lookahead checks as a whole. SEP takes the line
+// end before the first of them, each comment line is a TRAILING_COMMENT, and the next SEP goes on
+// from there; _JOIN is the same line end where SEP cannot stand (free text, and after a comma).
+// spec: NG-CNT-001
+%override SEP.10: /[ \t]*\r?\n[ \t]*\+[ \t]*|[ \t]*\r?\n(?=(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)+[ \t]*\+)|[ \t]+/
+_JOIN.6: /\r?\n(?=(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)+[ \t]*\+)/
 
 // spec: NG-FLD-001
 %extend eol: BS_CONT (NL | eol)
@@ -468,7 +479,7 @@ VALUE_WORD_KW.3: /value(?=[ \t]+[^ \t\r\n={'])/i
 // recognised only so that it gets its own message.
 // The terminal runs over the + lines that follow, since their text may hold the closing quote.
 unclosed_expression: OPEN_FORMULA NL
-OPEN_FORMULA.5: /(?:\{[^{}\r\n]*|'[^'\r\n]*)(?=\r?\n)(?:\r?\n[ \t]*\+[^\r\n]*)*/
+OPEN_FORMULA.5: /(?:\{[^{}\r\n]*|'[^'\r\n]*)(?=\r?\n)(?:\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+[^\r\n]*)*/
 
 // The nonlinear forms of §5 (decision 0017). A tail that ends the line holds its own NL.
 // TABLE {expression} = points (§5.2.3, §5.3.3): the expression in braces or quotes, = optional,
@@ -578,7 +589,9 @@ behavioral: B_NAME node node b_quantity (BRACE_FORMULA | QUOTE_FORMULA) _b_tail
 b_quantity: (SEP | CSEP | BS_CONT) B_QUANTITY_KW EQ
           | (SEP | TRAILING_COMMENT | BS_CONT) b_quantity
 _b_more: _b_tail
-       | SEP B_PIECE _b_more
+       | _b_next
+_b_next: SEP B_PIECE _b_more
+       | (SEP | TRAILING_COMMENT) _b_next
 _b_tail: b_param* ((NL | eol) | b_second_quantity)
 // Forms that stop ngspice, recognised only so that each gets its own message: a second quantity,
 // and LTspice's r= and p=.
@@ -591,7 +604,7 @@ b_param: (SEP | CSEP | BS_CONT) B_PARAM_KW EQ (NUMBER | BRACE_FORMULA | QUOTE_FO
        | (SEP | TRAILING_COMMENT | BS_CONT) b_param
 B_QUANTITY_KW.3: /[vi](?=[ \t]*=)/i
 B_PARAM_KW.3: /(?:tc1|tc2|temp|dtemp)(?=[ \t]*=)/i
-B_PIECE.4: /(?![A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))(?!(?:\{[^{}\r\n]*\}|'[^'\r\n]*')[ \t]*(?:\r?\n|$|[;$]|\/\/|(?:,(?:[ \t]|\r?\n[ \t]*\+|(?:[;$]|\/\/)[^\r\n]*(?=\r?\n[ \t]*\+)|\\\\\r?\n)*)?[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=)))(?:(?:[^ \t\r\n;$'\"\/\\,]|,(?!(?:[ \t]|\r?\n[ \t]*\+|(?:[;$]|\/\/)[^\r\n]*(?=\r?\n[ \t]*\+)|\\\\\r?\n)*[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))|\/(?!\/)|\\(?!\\\r?\n))|[ \t]+(?!(?:,(?:[ \t]|\r?\n[ \t]*\+|(?:[;$]|\/\/)[^\r\n]*(?=\r?\n[ \t]*\+)|\\\\\r?\n)*)?[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))(?=(?:[^ \t\r\n;$'\"\/\\]|\/(?!\/)|\\(?!\\\r?\n))))+/i
+B_PIECE.4: /(?![A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))(?!(?:\{[^{}\r\n]*\}|'[^'\r\n]*')[ \t]*(?:\r?\n|$|[;$]|\/\/|(?:,(?:[ \t]|\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+|(?:[;$]|\/\/)[^\r\n]*(?=\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+)|\\\\\r?\n)*)?[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=)))(?:(?:[^ \t\r\n;$'\"\/\\,]|,(?!(?:[ \t]|\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+|(?:[;$]|\/\/)[^\r\n]*(?=\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+)|\\\\\r?\n)*[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))|\/(?!\/)|\\(?!\\\r?\n))|[ \t]+(?!(?:,(?:[ \t]|\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+|(?:[;$]|\/\/)[^\r\n]*(?=\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+)|\\\\\r?\n)*)?[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))(?=(?:[^ \t\r\n;$'\"\/\\]|\/(?!\/)|\\(?!\\\r?\n))))+/i
 %override B_NAME.4: /[Bb]/ _NG_UNIT*
 
 // Transmission lines (§6; decision 0019). Each line has fixed nodes, then a model on all but T,
@@ -816,3 +829,34 @@ CURRENT_VARIANT_OPEN.3: /i(?:r|i|m|p|db)\(/i
 %extend meas_body: (CSEP | BS_CONT) (TEXT | QUOTED) rest
                  | BS_CONT meas_body
 SP_KW.2: "sp"i
+
+// The comment lines after a comma, where SEP cannot follow CSEP. Each list rule has its own
+// right-recursive helper: a shared one makes Lark reduce too early and the terminals collide.
+// spec: NG-CNT-001
+%extend param: CSEP _param_gap
+_param_gap: (_JOIN | TRAILING_COMMENT) WORD EQ (NUMBER | BRACE_FORMULA | QUOTE_FORMULA)
+    | (_JOIN | TRAILING_COMMENT) _param_gap
+%extend model_flag: CSEP _model_flag_gap
+_model_flag_gap: (_JOIN | TRAILING_COMMENT) (PCHAN_KW | NCHAN_KW | _ltra_flag)
+    | (_JOIN | TRAILING_COMMENT) _model_flag_gap
+%extend model_text: CSEP _model_text_gap
+_model_text_gap: (_JOIN | TRAILING_COMMENT) WORD EQ DOTTED_VALUE
+    | (_JOIN | TRAILING_COMMENT) _model_text_gap
+%extend model_more: CSEP _model_more_gap
+_model_more_gap: (_JOIN | TRAILING_COMMENT) (NUMBER | BRACE_FORMULA | QUOTE_FORMULA)
+    | (_JOIN | TRAILING_COMMENT) _model_more_gap
+%extend model_code: CSEP _model_code_gap
+_model_code_gap: (_JOIN | TRAILING_COMMENT) WORD EQ _code_value
+    | (_JOIN | TRAILING_COMMENT) _model_code_gap
+%extend fn_arg: CSEP _fn_arg_gap
+_fn_arg_gap: (_JOIN | TRAILING_COMMENT) (NUMBER | BRACE_FORMULA | QUOTE_FORMULA)
+    | (_JOIN | TRAILING_COMMENT) _fn_arg_gap
+%extend option_item: CSEP _option_item_gap
+_option_item_gap: (_JOIN | TRAILING_COMMENT) WORD (EQ (NUMBER | BRACE_FORMULA | QUOTE_FORMULA | WORD))?
+    | (_JOIN | TRAILING_COMMENT) _option_item_gap
+%extend node_condition: CSEP _node_condition_gap
+_node_condition_gap: (_JOIN | TRAILING_COMMENT) V_OPEN WORD RPAR EQ (NUMBER | BRACE_FORMULA | QUOTE_FORMULA)
+    | (_JOIN | TRAILING_COMMENT) _node_condition_gap
+%extend output_vector: CSEP _output_vector_gap
+_output_vector_gap: (_JOIN | TRAILING_COMMENT) (OUTPUT_VECTOR | voltage_vector | current_vector)
+    | (_JOIN | TRAILING_COMMENT) _output_vector_gap

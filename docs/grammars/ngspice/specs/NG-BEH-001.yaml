@@ -27,6 +27,7 @@ grammar:
 - B_QUANTITY_KW
 - B_PARAM_KW
 - B_PIECE
+- _b_next
 tests:
 - tests/grammar/ngspice/test_behavioral.py::test_a_b_line_has_a_quantity_and_an_expression
 - tests/grammar/ngspice/test_behavioral.py::test_a_bare_expression_runs_over_a_continuation

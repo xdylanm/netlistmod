@@ -478,7 +478,13 @@ break before it, so a comment after it moves to the end of the line before
 statement whose last `+` line holds only a comment, a removal that would leave one joins its
 comments to the end of the last line with a field instead (`V1 a 0 ; c` / `+ SIN(0 1) ; d`
 loses its function as `V1 a 0 ; c ; d`); ngspice keeps `+ ; d`. A removal that leaves a line
-without what it needs (a T's `Z0=`, a U's `l=`) is refused by the verification. Nodes, P's
+without what it needs (a T's `Z0=`, a U's `l=`) is refused by the verification.
+
+Comment and blank lines between `+` lines stay where they are, and a removal takes a comma that
+would be left beside the parameter. An edit that would replace a bare expression with a comment
+inside it (`set_expression`) is an `EditError` that names the comment. On a `.model`,
+`remove_model_param` also removes the LTspice flag `noiseless` (see [non-strict
+mode](./non-strict.md)). Nodes, P's
 line count and an O line's (absent) parameters are not editable.
 
 ## Edit a code model, an OSDI device or an analyzer

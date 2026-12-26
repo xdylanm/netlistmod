@@ -68,8 +68,20 @@
 // An end-of-line comment starts at ";", anywhere, or at "$" with a space on both sides: LTspice
 // 26.1.1 reads "1k $ c" as a comment but fails on "1k$ c", "1k $c", "1k $" and on a tab next to the
 // "$" (probe, M8 T3). A "$" elsewhere is a name character ("$G_x", "a$b"). "//" is not a comment.
+// A "*" or ";" line between a statement and its "+" line is a comment of the statement, with the
+// blanks before it: the lookbehind keeps a "*" elsewhere in a line from starting one.
 // spec: LT-COM-002
-%override TRAILING_COMMENT.3: /(?:;|(?<= )\$ )(?:[^\r\n]|\r(?!\n))*/
+%override TRAILING_COMMENT.12: /(?:;|(?<= )\$ )(?:[^\r\n]|\r(?!\n))*|(?<=\n)(?:\*|[ \t]+[*;])(?:[^\r\n]|\r(?!\n))*/
+
+// Comment and blank lines may stand between a statement and its "+" line (decision 0042; LTspice
+// joins across "*", ";" and blank lines). A gap is one or more such lines with a "+" line after
+// them, which the lookahead checks as a whole. SEP takes the line end before the first of them,
+// each comment line is a TRAILING_COMMENT, and the next SEP goes on from there; _JOIN is the same
+// line end where SEP cannot stand (free text, and after a comma).
+// spec: LT-CNT-001
+%override SEP.10: /[ \t]*\r?\n[ \t]*\+[ \t]*|[ \t]*\r?\n(?=(?:[ \t]*(?:[*;](?:[^\r\n]|\r(?!\n))*)?\r?\n)+[ \t]*\+)|[ \t]+/
+_JOIN.6: /\r?\n(?=(?:[ \t]*(?:[*;](?:[^\r\n]|\r(?!\n))*)?\r?\n)+[ \t]*\+)/
+%override rest: (TEXT | QUOTED | TRAILING_COMMENT | _JOIN)*
 
 // Statement text runs up to a comment or a quote. "/" and "\" are ordinary text here.
 // spec: LT-TXT-001
@@ -122,8 +134,14 @@ EMBEDDED.4: /[0-9]+(?:meg|mil|[tgkmunpfr]|µ|μ)[0-9]+/i
                          | MODEL_TEXT_KW EQ (STRING_VALUE | WORD)
 MODEL_TEXT_KW.3: /(?:mfg|type)(?=[ \t]*=)/i
 MODEL_BARE.5: /(?![+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:e[+-]?[0-9]+)?(?:[^\W\d_]*|(?:meg|mil|[tgkmunpfr]|µ|μ)[0-9]+)(?:[ \t\r\n,)]|$))[^ \t\r\n=(),{}'"|;]+/i
-%extend model_stmt: MODEL_KW x_name model_ako x_name (param | model_flag | model_text)* (NL | eol)
-                  | MODEL_KW x_name model_ako x_name model_paren (NL | eol)
+// A comma may not stand right after the type: LTspice 26.1.1 stops on "D, is=1" (decision 0042), so
+// the first field takes only blanks, "+" lines and comments before it, and the loader names the
+// comma. After "ako:" LTspice runs the comma, so that form keeps it.
+%override model_stmt: MODEL_KW x_name x_name (_model_head (param | model_flag | model_text)*)? (NL | eol)
+                    | MODEL_KW x_name x_name model_paren (NL | eol)
+                    | MODEL_KW x_name model_ako x_name (param | model_flag | model_text)* (NL | eol)
+                    | MODEL_KW x_name model_ako x_name model_paren (NL | eol)
+_model_head: (SEP | TRAILING_COMMENT) (model_param_first | model_flag_first)
 %extend model_flag: CSEP (PCHAN_KW | NCHAN_KW)
                   | (SEP | CSEP) _ltra_flag
 %extend model_flag_first: _ltra_flag
@@ -180,9 +198,12 @@ C_PARAM_KW.2: /(?:ic|rser|lser|rpar|cpar|rlshunt|temp|irms|v|m)(?=[ \t]*=)/i
 C_TEXT_KW.2: /(?:mfg|pn|type)(?=[ \t]*=)/i
 // Q= takes an expression in braces, in quotes, or bare (as B's), then the capacitor's parameters
 // (reference C; decision 0016 item 4). x in it is the voltage across the capacitor.
+// Here and in the other bare expressions, a comment line between two pieces is a token of its own.
 _c_tail: (c_param | noiseless_flag)* (NL | eol)
 _c_more: _c_tail
-       | SEP B_PIECE _c_more
+       | _c_next
+_c_next: SEP B_PIECE _c_more
+       | (SEP | TRAILING_COMMENT) _c_next
 
 // Flux= takes an expression, as Q= does (x in it is the inductor's current); the hysteretic core
 // takes the reference's closed list of parameters and no value (decision 0016 item 4).
@@ -355,7 +376,9 @@ value_form: SEP VALUE_FORM_KW EQ
 _x_expression: (BRACE_FORMULA | QUOTE_FORMULA) (NL | eol)
              | B_PIECE _x_more
 _x_more: (NL | eol)
-       | SEP B_PIECE _x_more
+       | _x_next
+_x_next: SEP B_PIECE _x_more
+       | (SEP | TRAILING_COMMENT) _x_next
 VALUE_FORM_KW.3: /value(?=[ \t]*=)/i
 // `value` and a blank after the output nodes is the keyword to LTspice: it stops on E and G
 // ("Unknown parameter") and reads F and H as the value form. Recognised only so that it gets
@@ -378,7 +401,9 @@ laplace_clause: SEP LAPLACE_KW EQ _lap_expr
 _lap_expr: (BRACE_FORMULA | QUOTE_FORMULA) _lap_tail
          | B_PIECE _lap_more
 _lap_more: _lap_tail
-         | SEP B_PIECE _lap_more
+         | _lap_next
+_lap_next: SEP B_PIECE _lap_more
+         | (SEP | TRAILING_COMMENT) _lap_next
 _lap_tail: lap_param* (NL | eol)
 lap_param: SEP LAP_PARAM_KW EQ (NUMBER | EMBEDDED | BRACE_FORMULA | QUOTE_FORMULA)
          | (SEP | TRAILING_COMMENT) lap_param
@@ -450,7 +475,9 @@ behavioral: B_NAME node node b_quantity (BRACE_FORMULA | QUOTE_FORMULA) _b_tail
 b_quantity: SEP B_QUANTITY_KW EQ
           | (SEP | TRAILING_COMMENT) b_quantity
 _b_more: _b_tail
-       | SEP B_PIECE _b_more
+       | _b_next
+_b_next: SEP B_PIECE _b_more
+       | (SEP | TRAILING_COMMENT) _b_next
 _b_tail: b_param* ((NL | eol) | laplace_clause | b_second_quantity)
 // A second quantity stops LTspice; recognised only so that it gets its own message.
 b_second_quantity: SEP B_QUANTITY_KW rest NL
@@ -571,7 +598,8 @@ D_PARAM_KW.2: /(?:temp|area|rpar|m|n)(?=[ \t]*=)/i
 // "params:, r=1k" on X and on .subckt (M18 D2), so the first parameter after it takes only blanks,
 // "+" lines and comments before it, and the loader names the comma.
 // spec: LT-SUB-001
-%extend x_last: x_name params_marker (params_first x_param*)? (NL | eol)
+%override x_last: x_name (params_first x_param*)? (NL | eol)
+                | x_name params_marker (params_first x_param*)? (NL | eol)
 %extend x_param: SEP WORD EQ EMBEDDED
                | CSEP WORD EQ (NUMBER | EMBEDDED | BRACE_FORMULA | QUOTE_FORMULA | STRING_VALUE)
 params_marker: SEP PARAMS_KW
@@ -688,8 +716,14 @@ BLOCK_TEXT.2: /[^ \t\r\n](?:[^\r\n]|\r(?!\n))*/
 // An expression holds no blank except around an operator or inside parentheses (three levels).
 // spec: LT-PRM-001
 %override PARAM_NAME.2: /[^\W\d][\w#.]*/
-%extend param_def: SEP PARAM_NAME SEP param_value
-                 | CSEP PARAM_NAME EQ param_value
+%override param_stmt: PARAM_KW param_def (param_def | param_comma)* (NL | eol)
+// Without "=" a comment line may stand before the value too: a "*" there would else be read as a
+// bare expression.
+%extend param_def: SEP PARAM_NAME _param_value_gap param_value
+_param_value_gap: SEP | (SEP | TRAILING_COMMENT) _param_value_gap
+param_comma: CSEP PARAM_NAME EQ param_value
+           | CSEP _param_comma_gap
+           | (SEP | TRAILING_COMMENT) param_comma
 %extend param_value: EMBEDDED
                    | BARE_FORMULA
 BARE_FORMULA.5: /(?![+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?[^\W\d_]*[0-9]*(?:[ \t]*(?:[\r\n,;]|$)|[ \t]+(?![-+*\/%^&|<>=!])))(?:[<>!=]=|[^ \t\r\n=,;(){}'"]|\((?:[^()\r\n;]|\((?:[^()\r\n;]|\([^()\r\n;]*\))*\))*\))+(?:[ \t]*(?:\*\*|==|!=|<=|>=|[-+*\/%^&|<>])[ \t]*(?:[<>!=]=|[^ \t\r\n=,;(){}'"]|\((?:[^()\r\n;]|\((?:[^()\r\n;]|\([^()\r\n;]*\))*\))*\))+)*/
@@ -785,3 +819,31 @@ STEP_KW.4: ".step"i
 STEP_PARAM_KW.2: "param"i
 STEP_TEMP_KW.2: "temp"i
 STEP_MODEL_REF.5: /[^ \t\r\n=(),{}'"|;]+\([^ \t\r\n=(),{}'"|;]+\)/
+
+// The comment lines after a comma, where SEP cannot follow CSEP. Each list rule has its own
+// right-recursive helper: a shared one makes Lark reduce too early and the terminals collide.
+// spec: LT-CNT-001
+%extend param: CSEP _param_gap
+_param_gap: (_JOIN | TRAILING_COMMENT) WORD EQ (NUMBER | EMBEDDED | BRACE_FORMULA | QUOTE_FORMULA | MODEL_BARE)
+    | (_JOIN | TRAILING_COMMENT) MODEL_TEXT_KW EQ (STRING_VALUE | WORD)
+    | (_JOIN | TRAILING_COMMENT) _param_gap
+%extend model_flag: CSEP _model_flag_gap
+_model_flag_gap: (_JOIN | TRAILING_COMMENT) (PCHAN_KW | NCHAN_KW | _ltra_flag)
+    | (_JOIN | TRAILING_COMMENT) _model_flag_gap
+%extend model_text: CSEP _model_text_gap
+_model_text_gap: (_JOIN | TRAILING_COMMENT) WORD EQ DOTTED_VALUE
+    | (_JOIN | TRAILING_COMMENT) _model_text_gap
+%extend fn_arg: CSEP _fn_arg_gap
+_fn_arg_gap: (_JOIN | TRAILING_COMMENT) (NUMBER | EMBEDDED | BRACE_FORMULA | QUOTE_FORMULA)
+    | (_JOIN | TRAILING_COMMENT) _fn_arg_gap
+%extend x_param: CSEP _x_param_gap
+_x_param_gap: (_JOIN | TRAILING_COMMENT) WORD EQ (NUMBER | EMBEDDED | BRACE_FORMULA | QUOTE_FORMULA | STRING_VALUE)
+    | (_JOIN | TRAILING_COMMENT) _x_param_gap
+_param_comma_gap: (_JOIN | TRAILING_COMMENT) PARAM_NAME EQ param_value
+    | (_JOIN | TRAILING_COMMENT) _param_comma_gap
+%extend option_item: CSEP _option_item_gap
+_option_item_gap: (_JOIN | TRAILING_COMMENT) WORD (EQ (NUMBER | EMBEDDED | BRACE_FORMULA | QUOTE_FORMULA | WORD))?
+    | (_JOIN | TRAILING_COMMENT) _option_item_gap
+%extend output_vector: CSEP _output_vector_gap
+_output_vector_gap: (_JOIN | TRAILING_COMMENT) (voltage_vector | current_vector)
+    | (_JOIN | TRAILING_COMMENT) _output_vector_gap

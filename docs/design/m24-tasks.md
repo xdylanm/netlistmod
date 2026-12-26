@@ -1,6 +1,6 @@
 # M24 task list — comments between `+` lines, `noiseless`, and commas
 
-> **Status:** ACTIVE (planned 2026-12-25; not implemented)
+> **Status:** ACTIVE (implemented 2026-12-25; in review)
 > **Follows:** [v1.3-plan.md](./v1.3-plan.md) section 6. **Decision:** [0042](../decisions/0042-comments-between-continuation-lines.md) (proposed), which also amends [0041](../decisions/0041-non-strict-mode.md).
 > **Governed by:** [architecture.md](../architecture.md) §2, §6, §7, §10, §11, §19; decisions [0003](../decisions/0003-grammar-composition-and-opaque-regions.md), [0007](../decisions/0007-edit-lifecycle-and-edit-semantics.md), [0019](../decisions/0019-transmission-lines.md) item 11, [0024](../decisions/0024-the-1-0-public-api.md) item 3, [0040](../decisions/0040-statement-and-instance-parameter-edits.md) item 2.
 
@@ -8,9 +8,9 @@
 
 - **#52:** comment and blank lines between a statement and its `+` lines, in the strict grammars of ngspice and LTspice.
 - **#53:** `noiseless` on an LTspice `.model`, in non-strict mode only.
-- **#69:** LTspice refuses a comma right after the subcircuit's name on an X line, and right after `.param`.
+- **#69:** LTspice refuses a comma right after the subcircuit's name on an X line, right after `.param`, and right after a `.model`'s type (added by the maintainer during implementation, 2026-12-25).
 - **#70:** `remove_model_param` takes the comma with the parameter.
-- **Not in M24:** `core.lark`'s rules and `xyce.lark`; a brace or quote that runs over lines; the lines inside `.control` and `.if` blocks; a comma right after a model's type (`.model dm D, is=1`); `noiseless=1` on a `.model`; library files (M25).
+- **Not in M24:** `core.lark`'s rules and `xyce.lark`; a brace or quote that runs over lines; the lines inside `.control` and `.if` blocks; `noiseless=1` on a `.model`; library files (M25).
 
 ## 2. Rules for the implementer
 
@@ -63,7 +63,8 @@ About 50 kinds of statement with 26 kinds of gap. "Joins" means the result is th
 | `X1 b, 0 s`, `X1 b 0, s`, `X1 b 0 s,` | refused | stops | refused |
 | `.param, r=1` in the same four layouts | runs | **stops** | ngspice refuses it; LTspice loads |
 | `.subckt s p n, q=1k` | — | runs | loads |
-| `.model dm D, is=1`, `D` / `+ , is=1` | runs | **stops** | loads |
+| `.model dm D, is=1`, `D` / `+ , is=1` | runs | **stops** | loads (now refused) |
+| `.model dm ako:dm0 D, is=1` | — | runs | loads |
 | `.model dm D(,is=1)`, `D(is=1,)`, `D is=1,` | runs | stops | refused |
 | `.model dm D(is=1` / `+)`, and with `+ )` | runs | runs | loads |
 
@@ -292,7 +293,7 @@ What a caller sees:
 
 ### 4.2 #69: LTspice's commas
 
-The two rules `x_last` and `param_stmt` in the diff of 4.1 do it. `param_comma` is the same field as `param_def`, so in `model/_rules_statements.py` add `param_comma = param_def` right after that method.
+The two rules `x_last` and `param_stmt` in the diff of 4.1 do it, and for `.model` an override of `model_stmt` in `ltspice.lark` whose first field after the type (not after `ako:`, where LTspice runs the comma) takes no comma. The message is ``a comma right after the type of a `.model`: LTspice stops on it; write the first parameter after a blank, `.model dm D is=1` ``. `param_comma` is the same field as `param_def`, so in `model/_rules_statements.py` add `param_comma = param_def` right after that method.
 
 Messages, in `loader.py`:
 
@@ -737,120 +738,19 @@ Results, the same on both dialects unless marked. `/` is a line break and `·` a
 | `D is=1` / · / `* c` / · / `+ n=2 ; e` | `n` | `D is=1` / · / `* c ; e` | — |
 | `D is=1,` / `* c` / `+ n=2,` / `+ rs=3` | `n` | `D is=1,` / `* c` / `+ rs=3` | — |
 | `D is=1` / `* c` / `+ n=2` / `+ ; e` | `n` | LTspice: `D is=1` / `* c ; e`. ngspice: `D is=1` / `* c` / `+ ; e` | — |
-| `D, is=1 n=2` | `is` | `D n=2` | the same |
+| ngspice `D, is=1 n=2` (LTspice refuses it, #69) | `is` | `D n=2` | the same |
 | ngspice `R1 a 0 1k m=2 tc1=0,` / `+ tc2=0` | `tc2` | `R1 a 0 1k m=2 tc1=0` | `EditError` |
 
 ### 4.5 `verify`: the first comma of a batch
 
-Each removal of a batch is computed on the unedited text, so two of them can leave a comma first. For X lines and `.param` the LTspice grammar now refuses that, so `check_first_comma` no longer needs them. It is still needed for one case: `.model dm D is=1 n=2, k=3` without `is` and `n` leaves `D, k=3`, which loads and on which LTspice stops. So the check stays, for `ModelStatement` on LTspice only, and only if the comma was not first before. The "does not parse" hint about batches now also covers `remove_model_param`.
-
-```diff
-@@
- from typing import TypeVar
-
-+from netlistmod.dialects import Dialect
- from netlistmod.document import TopologySignature
- from netlistmod.document.document import Netlist
-@@
- from netlistmod.grammar.mode import ReadMode
- from netlistmod.model.nodes import (
-+    ModelStatement,
-     OpaqueBlock,
-     OpaqueStatement,
--    ParamStatement,
-     ParseResult,
--    SubcktInstance,
- )
- from netlistmod.model.transform import parse_as
-@@
-         context = f" ({reasons})" if reasons else ""
-         hint = ""
--        if len({edit.reason for edit in plan if edit.reason.startswith("remove_param")}) > 1:
-+        if (
-+            len(
-+                {
-+                    edit.reason
-+                    for edit in plan
-+                    if edit.reason.startswith(("remove_param", "remove_model_param"))
-+                }
-+            )
-+            > 1
-+        ):
-             # `params:,` is one such: each removal of a batch is computed on the unedited line.
-             hint = "\nIf the removals were in one batch, use a separate call for each removal."
-@@
-     check_outside(source.text, text, plan)
-     check_slots(text, result, plan)
--    check_first_comma(original, netlist, plan)
-+    if netlist.dialect is Dialect.LTSPICE:
-+        check_first_comma(source.text, original, netlist, plan)
-     return netlist
-
-@@
-
-
--def check_first_comma(original: ParseResult, edited: Netlist, plan: EditPlan) -> None:
-+def check_first_comma(
-+    original_text: str, original: ParseResult, edited: Netlist, plan: EditPlan
-+) -> None:
-     """``EditError`` if an ``X`` line or ``.param`` statement from which ``plan`` removed a
-     parameter has a comma between the start of its parameter list and its first field. A
-@@
-         span.start: node
-         for node, span in _spanned(edited.parse_result.items)
--        if isinstance(node, SubcktInstance | ParamStatement)
-+        if isinstance(node, ModelStatement)
-     }
-     edits = plan.ordered()
-     for node, span in _spanned(original.items):
--        if not isinstance(node, SubcktInstance | ParamStatement):
-+        if not isinstance(node, ModelStatement):
-             continue
-         if not any(edit.span.overlaps(span) for edit in edits):
-@@
-         if after is None or not _names(node) - _names(after):
-             continue
--        opening = _list_start(after)
--        assert opening is not None
--        first = min(
--            (field.start for field in _field_spans(after) if field.start >= opening),
--            default=after.span.end,
--        )
--        if _comma(edited, after, opening, first) is not None:
-+        if _starts_with_comma(edited.text, after) and not _starts_with_comma(original_text, node):
-             line = edited.text.count("\n", 0, after.span.start) + 1
-             reasons = "; ".join(sorted({edit.reason for edit in plan if edit.reason}))
-@@
-
-
--def _names(node: SubcktInstance | ParamStatement) -> Counter[str]:
--    params = node.params if isinstance(node, SubcktInstance) else node.assignments
--    return Counter(param.name.casefold() for param in params)
-+def _starts_with_comma(text: str, node: ModelStatement) -> bool:
-+    opening = _list_start(node)
-+    assert opening is not None
-+    first = min(
-+        (field.start for field in _field_spans(node) if field.start >= opening),
-+        default=node.span.end,
-+    )
-+    return _comma(text, node, opening, first) is not None
-+
-+
-+def _names(node: ModelStatement) -> Counter[str]:
-+    return Counter(
-+        [*(p.name.casefold() for p in node.params), *(f.name.casefold() for f in node.flags)]
-+    )
-
-
-```
-
-Write the dialect test as a table keyed by `Dialect` (`True` for LTspice, `False` for ngspice and xyce), and update the docstring of the function and step 6 of the module's docstring.
+Each removal of a batch is computed on the unedited text, so two of them can leave a comma first. The LTspice grammar refuses that on an X line, a `.param` and a `.model`, so the re-parse catches it and `check_first_comma` is removed (changed 2026-12-25, with the `.model` part of #69; the plan first kept it for `ModelStatement`). The "does not parse" hint about batches now also covers `remove_model_param`.
 
 | Batch | Result |
 |---|---|
 | `X1 a b s p=2k q=2k, r=3k` without `p`, `q`; the same on `.param` | `EditError`: does not parse, with the hint "use a separate call for each removal" |
-| LTspice `D is=1 n=2, k=3` without `is`, `n` | `EditError`: "the edit would leave a comma before the first parameter …" |
-| ngspice, the same | `D, k=3`, which ngspice runs |
+| LTspice `D is=1 n=2, k=3` without `is`, `n` | the same |
+| LTspice `ako:dm0 D is=1 n=2, k=3` without `is`, `n` | `D, k=3`, which LTspice runs |
+| ngspice `D is=1 n=2, k=3` without `is`, `n` | `D, k=3`, which ngspice runs |
 | `D(is=1, n=2, k=3)` without `is`, `k` | `D(n=2)` |
 
 ### 4.6 Expressions with a comment inside
@@ -867,7 +767,7 @@ Message: ``the expression of `B1` holds the comment `* c` (line 3); the edit wou
 
 ## 5. Tasks
 
-[ ] **T1 — Comments and blank lines between `+` lines: the grammar** (4.1). The four `.lark` files, `formula.lark`, `loader.py`, `_tree.py`. The LTspice diff also holds the rules of #69 (`x_last`, `param_stmt`, `param_comma`): apply it whole, with `param_comma = param_def` (4.2). T4 adds their messages and tests, so the edit test that T4 names fails until then.
+[x] **T1 — Comments and blank lines between `+` lines: the grammar** (4.1). The four `.lark` files, `formula.lark`, `loader.py`, `_tree.py`. The LTspice diff also holds the rules of #69 (`x_last`, `param_stmt`, `param_comma`): apply it whole, with `param_comma = param_def` (4.2). T4 adds their messages and tests, so the edit test that T4 names fails until then.
   - New `tests/grammar/test_continuation_comments.py`, on both dialects: every "read" row of 3.1 for an element with nodes, a value, a parameter, a stimulus and its arguments, `.model` with and without parentheses, `.param`, `.subckt` header, X line, `.options`, `.ic`, `.save`, `.tran`, an untyped dot-command, a B expression, and on LTspice E `value=` and `Laplace=` and C `Q=`. Each has the items of the clean line apart from offsets and comments, `trailing_comments` in source order with exact spans, and a byte-exact round trip. LF and CRLF.
   - The same file, refused: every "refused" row, with line and column; the last three rows of the table in 4.1; a comment after a comma between nodes.
   - The same file: references in an expression with a comment line; a comment line that no `+` follows is a `CommentLine`; 200 comment lines in one gap load.
@@ -875,47 +775,47 @@ Message: ``the expression of `B1` holds the comment `* c` (line 3); the edit wou
   - Move `structure_rejects/blank_between_continuation.cir` and `comment_between_continuation.cir` to `tests/corpus/ngspice/structure_basic/`, with a `sha256` entry in that manifest, and remove their entries from the other (`tests/roundtrip/test_ngspice_structure.py::test_rejection_corpus_reports_manifest_positions` reads it). Give them a `solver` field if ngspice cannot run them as they are. Regenerate `tree_snapshot.json` with `python -m tests.grammar.ngspice.test_tree_snapshot`: only these two entries may change. Say so in that module's docstring.
   - `tests/architecture/test_contracts.py::test_terminals_outside_strict_collision_checking_are_known`: add `SEP` and `_JOIN` for both dialects and `OPEN_FORMULA` for ngspice, in both modes.
 
-[ ] **T2 — Solver tests for #52.** `tests/solver/test_ltspice_discrepancies.py::test_a_continuation_across_other_lines_runs_but_the_library_rejects_it` and `tests/solver/test_ngspice_solver_structure.py::test_continuation_across_comment_and_blank_is_solver_leniency` now assert that the library loads the text and the solver gives the result of the clean line; rename both.
+[x] **T2 — Solver tests for #52.** `tests/solver/test_ltspice_discrepancies.py::test_a_continuation_across_other_lines_runs_but_the_library_rejects_it` and `tests/solver/test_ngspice_solver_structure.py::test_continuation_across_comment_and_blank_is_solver_leniency` now assert that the library loads the text and the solver gives the result of the clean line; rename both.
   - New `tests/solver/test_continuation_comments.py`: the "joins" rows of 3.1 on six kinds of statement for each solver, and the rows that stop or lose the line.
 
-[ ] **T3 — Corpus and round trips for #52.** One new accept file for each dialect, `continuation_comments.cir`, in `document_basic` (ngspice) and `statements_basic` (LTspice), with a commented-out parameter in a `.model`, a `.subckt` header and an X line. Manifest entries, and the snapshot entry on ngspice.
+[x] **T3 — Corpus and round trips for #52.** One new accept file for each dialect, `continuation_comments.cir`, in `document_basic` (ngspice) and `statements_basic` (LTspice), with a commented-out parameter in a `.model`, a `.subckt` header and an X line. Manifest entries, and the snapshot entry on ngspice.
   - The property tests in `tests/edits/test_edit_properties.py` generate comment and blank lines before `+` lines.
 
-[ ] **T4 — #69** (4.2). `loader.py`; the grammar is in since T1.
+[x] **T4 — #69** (4.2). `loader.py`; the grammar is in since T1.
   - `tests/grammar/ltspice/`: each layout of the two rows of 3.3, also with a comment line before the comma, refused with the exact message, line and column. `X1 a b s q=1, r=2`, `X1 a b s params: q=1, r=2`, `.param r=1, q=2`, `.param r 1, q=2` and `.subckt s p n, q=1k` still load. `.param r=1, q 2` and `.param r=1,,q=2` stay refused.
-  - `tests/edits/test_edit_statements.py::test_a_comma_that_was_there_does_not_refuse_an_edit_that_removes_nothing`: rewrite it on `.model dm D, is=1 n=2` (4.5).
+  - `tests/edits/test_edit_statements.py::test_a_comma_that_was_there_does_not_refuse_an_edit_that_removes_nothing`: dropped. Its subject, the comma check, is gone, and the text it was to be rewritten on no longer loads.
   - `tests/solver/test_ltspice_discrepancies.py`: LTspice stops on them.
 
-[ ] **T5 — Removals** (4.4, 4.5). `_ops_remove.py`, `_ops_common.py`, `verify.py`.
+[x] **T5 — Removals** (4.4, 4.5). `_ops_remove.py`, `_ops_common.py`, `verify.py` (the check of 4.5 removed).
   - `tests/edits/test_line_edits.py`: the table of 4.4, on the dialects it applies to, LF and CRLF, each with the signature unchanged and every comment kept.
   - `tests/edits/test_edit_statements.py`: the batch table of 4.5; the same gaps for `remove_param` on X lines and `remove_param_statement`.
   - A matrix test: each of three parameters, with the separators ` `, `, `, `,` / `+ ` and ` ` / `+ , `, and the gaps none, `* c, x`, blank, and `; t` then `* c`, on `.model` with and without parentheses. The result parses and keeps the comments.
   - `tests/solver/`: twenty results of the matrix for each solver run with the result of the clean line. Add golden files to `edits_golden` for one removal in a gap for each dialect.
 
-[ ] **T6 — `set_expression`** (4.6). `tests/edits/`: the refusal on B (both dialects), on LTspice E `value=` and C `Q=`, with a `*` line and with a trailing comment; an expression without a comment inside is set as before, also when a comment follows it.
+[x] **T6 — `set_expression`** (4.6). `tests/edits/`: the refusal on B (both dialects), on LTspice E `value=` and C `Q=`, with a `*` line and with a trailing comment; an expression without a comment inside is set as before, also when a comment follows it.
 
-[ ] **T7 — `noiseless`** (4.3). `ltspice-relaxed.lark`, `loader.py`, `_rules_statements.py`, `non_strict.py`, `_ops_strict.py`, `_ops_remove.py`, and the docstring of `remove_model_param` in `api.py`.
+[x] **T7 — `noiseless`** (4.3). `ltspice-relaxed.lark`, `loader.py`, `_rules_statements.py`, `non_strict.py`, `_ops_strict.py`, `_ops_remove.py`, and the docstring of `remove_model_param` in `api.py`.
   - New `tests/grammar/ltspice/test_noiseless_model.py`: every row of 3.2 in both modes, with the messages, and the flag after a comma and a comment line. `noiseless=1` gives the same parameter in both modes.
   - `tests/document/test_non_strict.py`: the diagnostic. `tests/edits/test_to_strict.py`: the table of 4.3; two models with the flag, one in a subcircuit, give one `EditError` with both lines in source order; with a missing `.end` as well, the error lists the flags only. `tests/edits/test_non_strict_edits.py`: the edits of the table, on `Netlist` and `Batch`.
   - `tests/solver/test_ltspice_non_strict.py`: the types that run and those that stop; with `.noise`, a D with the flag has less output noise than without it, and `remove_model_param` gives the result of the clean model.
 
-[ ] **T8 — The fixture.** Copy `half_rectifier_noiseless.asc` from the main checkout's `tests/corpus/ltspice/contributed_examples/` (never move or edit it there). SHA-256 `1217ed9dd5ac6df7da60952ff9bba0ddf1c98eca6a210eaa58f3bbef63b5b5a9`.
+[x] **T8 — The fixture.** Copy `half_rectifier_noiseless.asc` from the main checkout's `tests/corpus/ltspice/contributed_examples/` (never move or edit it there). SHA-256 `1217ed9dd5ac6df7da60952ff9bba0ddf1c98eca6a210eaa58f3bbef63b5b5a9`.
   - `half_rectifier_noiseless.net` is LTspice's `-netlist` export of it, normalised as `tests/test_ltspice_export.py` does: UTF-8 without a BOM, LF, and the path in the first comment replaced by the file name (`* half_rectifier_noiseless.asc`). SHA-256 `7333e267fe769a43f4edd769377d662bb7c72f5050332eca3a815b88fcebb1aa`. Its line 11 is `.model DX D(Is=1e-14 noiseless)`.
   - The manifest: the `.asc` as a plain hash; the `.net` as `{"sha256": "…", "strict": false}`; the notes say that the two files are of 2026-12-25 and that strict mode refuses the export. Describe the field in the docstring of `tests/support/corpus.py`.
   - `accept_files` leaves out entries with `"strict": false`, as it does pending ones, and a new function `non_strict_files(root)` returns them. `test_ltspice_corpus.py::_accept_files` takes only plain entries, so it needs no change. `test_ltspice_solver_corpus.py` loads such a file with `strict=False` in both of its tests.
   - New in `test_noiseless_model.py`: strict mode refuses the export at line 11, column 22; `strict=False` loads it, byte-exact; `remove_model_param("DX", "noiseless").to_strict()` loads in strict mode with the same signature. `test_non_strict_mode_reads_the_corpus_as_strict_mode_does` needs no change: `accept_files` leaves the file out.
 
-[ ] **T9 — Spec entries and documentation.**
+[x] **T9 — Spec entries and documentation.**
   - `docs/grammars/`: `NG-CNT-001` and `LT-CNT-001` (the rules now under their marker, the tests, the notes, `validated_on`); new `LT-NST-003`, `status: validated`, `manual_ref` as `LT-MOD-001`; `LT-SUB-001` and `LT-PRM-001` for the commas; the entries of the B, C, E and G expressions for the new `_…_next` rules. `tests/architecture/test_spec_coverage.py` fails until then and says which rules an entry lacks. Regenerate the README tables with `python -m tests.support.spec_coverage <dialect>`.
-  - `docs/grammars/ltspice/discrepancies.md`, the row "Joins a `+` line across comment and blank lines", and `docs/grammars/ngspice/discrepancies.md`, the row of the same form: the library reads it too, although the reference does not allow it (decision 0042). New rows: whole `$`, `//` and `#` lines between `+` lines (ngspice), whole `#` lines (LTspice); `.model dm D, is=1` loads and LTspice stops; `noiseless=1` on a `.model` loads and LTspice stops; bare `noiseless`, read with `strict=False` (`LT-NST-003`).
+  - `docs/grammars/ltspice/discrepancies.md`, the row "Joins a `+` line across comment and blank lines", and `docs/grammars/ngspice/discrepancies.md`, the row of the same form: the library reads it too, although the reference does not allow it (decision 0042). New rows: whole `$`, `//` and `#` lines between `+` lines (ngspice), whole `#` lines (LTspice); `noiseless=1` on a `.model` loads and LTspice stops; bare `noiseless`, read with `strict=False` (`LT-NST-003`).
   - `docs/usage/non-strict.md`: the new row (`to_strict()` column: "refuses it; `remove_model_param` removes the flag"), a short executed example (it says that a model in a subcircuit also needs `scope=` and `in_definition=True`), and the last paragraph no longer names comments between `+` lines. `tests/test_docs.py::test_the_non_strict_guide_lists_each_form` fails until then.
   - `docs/usage/structural-parse.md` (the paragraph "Continuations must immediately follow", the list of what is rejected, the LTspice section), `elements.md` (Fields), `editing.md` (removals beside a comma and a comment; the flag), `ltspice-export.md` ("eight" becomes "nine", and which one needs `strict=False`), `errors.md` if an example shows a changed message.
   - `docs/design/edit-layer.md` (`remove_param`, `remove_model_param`, `set_expression`, the verification step), `statements.md`, `elements.md`, `document-layer.md` (a statement's gap belongs to it).
   - `docs/architecture.md`: §6.3 rule 3, §19 decisions 21 and 22, §20's first risk. Each links decision 0042. The header comments of `core.lark` that say "immediately following": say which dialects relax it. No rule of `core.lark` changes.
   - A note at the amended item of decisions 0003, 0019, 0040 and 0041 that links 0042. Nothing else in them changes. `docs/provenance.md`: the new fixture.
-  - `CHANGELOG.md`, 1.3.0. Added: comment and blank lines between `+` lines (#52); `noiseless` with `strict=False`, and its removal (#53). Changed: `set_expression` refuses an expression with a comment inside. A new "Refused:" list: a comma right after the subcircuit's name or `.param` on LTspice, which LTspice stops on (#69). Fixed: `remove_model_param` beside a comma (#70), and `remove_param` on an ngspice element line whose comma ends the line before. Correct the sentence "Strict mode reads and refuses what it did."
+  - `CHANGELOG.md`, 1.3.0. Added: comment and blank lines between `+` lines (#52); `noiseless` with `strict=False`, and its removal (#53). Changed: `set_expression` refuses an expression with a comment inside. A new "Refused:" list: a comma right after the subcircuit's name, `.param` or a `.model`'s type on LTspice, which LTspice stops on (#69). Fixed: `remove_model_param` beside a comma (#70), and `remove_param` on an ngspice element line whose comma ends the line before. Correct the sentence "Strict mode reads and refuses what it did."
 
-[ ] **T10 — Verification** (section 7), and this list's log.
+[x] **T10 — Verification** (section 7), and this list's log.
 
 ## 6. Exit criteria
 
@@ -946,6 +846,11 @@ The solver files changed can run alone while you work. The first run after a `.l
 ## 8. Findings and log
 
 - **2026-12-25, planning.** Section 3 and the tables of section 4 are the output of the solvers and of the prototype.
-- **`.model dm D, is=1` on LTspice** loads and LTspice stops, the same defect as #69 on another line. It is recorded, not refused, because #69 does not name it. If the maintainer wants it refused too, `check_first_comma` can go.
+- **`.model dm D, is=1` on LTspice (2026-12-25, implementation).** The maintainer added it to #69: it is refused in both modes, and `check_first_comma` is gone. `.model d2 ako:dm D, is=1` runs on LTspice 26.1.1, so it still loads. The refused comma may carry the blanks before it, so the loader reports the comma's own column.
 - **`noiseless=1` on a `.model`** loads in strict mode and LTspice stops. The library does not check a model's parameter names, so it stays, with a row in `discrepancies.md`.
 - **`.model d2 ako:dm noiseless`**, without a type, reads `noiseless` as the type in both modes, as today.
+- **Two prototype bugs, fixed.** `.save V(a),` / `* c` / `+ V(b)` lost the comment (`output_vector`). On LTspice `.param b` / `* c` / `+ 2k` read `b` as `*` without an error; `param_def` now takes comment lines before a value written without `=` (`_param_value_gap`). A new architecture test, `test_no_field_terminal_reads_a_comment_line`, guards the second kind.
+- **Known limit.** A gap is read only where a field separator stands. Some splits that load with a plain `+` are refused (loudly) with a comment or blank line in the gap: around `=` (`w =` / `* c` / `+ 1u`, `.param r` / `+ = 2k`, B `V =`), inside parentheses (`v(` / `+ in )`, `.ic i( l1`), between a keyword and its value where the grammar has no separator (`PWL REPEAT FOR` / `2`), `.save v(in,` / `out)`, ngspice `a2 %v|(out2)`, and a comma before a gap between nodes. Decision 0042 item 1 is worded without this limit.
+- **A whole `#` line** between `+` lines is joined by both solvers (ngspice also `$` and `//`); they stay refused (decision 0042 item 2), with rows in `discrepancies.md`.
+- **Test changed that section 5 does not name:** `tests/test_docs.py::test_the_non_strict_guide_lists_each_form` expects the third form, and `tests/roundtrip/test_roundtrip.py::test_non_strict_mode_reads_four_of_the_refused_corpus_files` (was `three`) also reads the new export.
+- **Verification (2026-12-25).** `ruff check`, `ruff format --check` and the three `mypy` runs are clean. `tests/grammar tests/roundtrip`: 8047 passed (one failure fixed and rerun). `tests/document tests/edits tests/architecture` with the docs and manifest tests: 7810 passed, 2 skipped (two cases of 4.4 fixed and rerun). Solver and export tests: ngspice and shared files 1649 passed; LTspice 1808 passed and 1 timeout (`ltspice_transistors/edges.net`), which passes alone; xyce 2504 passed.

@@ -42,9 +42,11 @@ The netlist must be non-empty and end with `.end`. A final newline after
 
 ```
 
-Continuations must immediately follow their statement: a comment or blank line
-between them is an error, as is a `+` line after a title, comment, blank line,
-`.end`, `.include` or `.lib` (the last two cannot be continued). A line that
+A `+` line continues the statement before it, also across blank lines and comment
+lines (`*` on ngspice; `*` and `;` on LTspice; [decision 0042](../decisions/0042-comments-between-continuation-lines.md)).
+The comments are part of the statement and are listed in its `trailing_comments`. A split inside a
+field (around `=`, inside parentheses) across such lines is refused. A `+` line after a title, `.end`,
+`.include` or `.lib` (the last two cannot be continued) is an error, also with comment lines between. A line that
 ends in `\\` (with nothing after the backslashes) also continues a statement;
 the next line must start with statement text.
 
@@ -59,8 +61,7 @@ and excerpt. The LTspice and xyce dialects are described below and in their gram
 
 The parser intentionally follows the manual's strict structure rather than
 ngspice's lenient behavior. For example, it rejects missing `.end`, content
-after `.end`, standalone `//` lines, and continuations separated by comments or
-blank lines. Solver observations are documented in
+after `.end`, and standalone `//` lines, also between a statement and its `+` line. Solver observations are documented in
 [`discrepancies.md`](../grammars/ngspice/discrepancies.md).
 
 End-of-line comments start at `;`, `$` or `//` after a command, with or without
@@ -77,6 +78,7 @@ The rules differ in these ways; see [decision 0009](../decisions/0009-ltspice-di
 - `.end` is required here too, although LTspice lets it be omitted. This is deliberate.
 - `*` and `;` start a comment line, and `;` an end-of-line comment. `$` does so only with a space on both sides, and `//` is not a comment.
 - There is no `\\` continuation, and `.control` and `.if` are a `ParseError`.
+- A comma right after the subcircuit's name on an X line, right after `.param`, or right after a `.model`'s type is a `ParseError`, since LTspice stops on it (not after `ako:`).
 - Dot-commands are a closed list, so a misspelling fails at load.
 
 ```python

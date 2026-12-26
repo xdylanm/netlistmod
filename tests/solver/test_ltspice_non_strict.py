@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from netlistmod import Dialect, Netlist
+from netlistmod import Dialect, Netlist, ParseError
 from tests.grammar.test_non_strict_functions import _ACCEPTED
 from tests.support.ltspice import Run, run
 from tests.support.solvers import Solver
@@ -153,3 +153,65 @@ def test_an_odd_pwl_stops_in_both_forms(
     netlist = _netlist(_source(letter, line))
     assert not run(solver, tmp_path / "written", netlist.text).ok
     assert not run(solver, tmp_path / "strict", netlist.to_strict().text).ok
+
+
+@pytest.mark.parametrize("model", ["D", "NPN", "PNP", "LPNP", "VDMOS", "NIGBT", "PIGBT", "SW"])
+def test_noiseless_runs_on_the_types_the_library_reads_it_on(
+    solver: Solver, tmp_path: Path, model: str
+) -> None:
+    text = f"t\nV1 a 0 1\nR1 a 0 1k\n.model m {model}(noiseless)\n.op\n.end\n"
+    assert run(solver, tmp_path, text).returncode == 0
+    _netlist(text)
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        "NMOS(noiseless)",
+        "PMOS(noiseless)",
+        "NJF(noiseless)",
+        "PJF(noiseless)",
+        "NMF(noiseless)",
+        "PMF(noiseless)",
+        "CSW(noiseless)",
+        "LTRA(noiseless)",
+        "URC(noiseless)",
+        "NPN(level=2 noiseless)",
+        "NPN(level=4 noiseless)",
+        "NPN(level=9 noiseless)",
+        "NPN(level=504 noiseless)",
+        "D(level=2 noiseless)",
+        "D(foo)",
+    ],
+)
+def test_noiseless_stops_ltspice_where_the_library_refuses_it(
+    solver: Solver, tmp_path: Path, model: str
+) -> None:
+    text = f"t\nV1 a 0 1\nR1 a 0 1k\n.model m {model}\n.op\n.end\n"
+    assert run(solver, tmp_path, text).returncode != 0
+    with pytest.raises(ParseError):
+        _netlist(text)
+
+
+def _output_noise(solver: Solver, folder: Path, netlist: Netlist) -> float:
+    result = run(solver, folder, netlist)
+    assert result.ok, result.log
+    (plot,) = [p for p in result.plots if "v(onoise)" in p.variables]
+    return abs(complex(plot.column("v(onoise)")[0]))
+
+
+def test_a_noiseless_diode_has_less_output_noise(solver: Solver, tmp_path: Path) -> None:
+    circuit = "t\nV1 a 0 1 AC 1\nR1 a b 1k\nD1 b 0 dm\n{}\n.noise V(b) V1 dec 1 1k 10k\n.end\n"
+    clean = _netlist(circuit.format(".model dm D(Is=1e-12 N=2)"))
+    flagged = _netlist(circuit.format(".model dm D(Is=1e-12 N=2 noiseless)"))
+    quiet = _output_noise(solver, tmp_path / "flagged", flagged)
+    noisy = _output_noise(solver, tmp_path / "clean", clean)
+    assert quiet < noisy * (1 - 1e-3)
+    removed = flagged.remove_model_param("dm", "noiseless")
+    assert _output_noise(solver, tmp_path / "removed", removed) == pytest.approx(noisy, rel=1e-6)
+
+
+def test_noiseless_with_a_value_stops_ltspice(solver: Solver, tmp_path: Path) -> None:
+    text = "t\nV1 a 0 1\nR1 a 0 1k\n.model m D(noiseless=1)\n.op\n.end\n"
+    assert run(solver, tmp_path, text).returncode != 0
+    Netlist.from_text(text, dialect=Dialect.LTSPICE)

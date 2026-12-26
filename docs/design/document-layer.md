@@ -145,6 +145,10 @@ body's entries, then the following lines), with exact text everywhere; `scope` i
 `digest()` is the SHA-256 hex digest of `json.dumps(entries, ensure_ascii=False,
 separators=(",", ":"))` encoded as UTF-8.
 
+A statement's gap, the comment and blank lines before one of its `+` lines, belongs to the
+statement: an insertion before or after it is placed outside, and removing the statement removes
+it (decision 0042).
+
 ## 4. Diagnostics
 
 | Code | Severity | Span | When |

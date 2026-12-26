@@ -45,3 +45,9 @@ bare_first: SEP (NUMBER | EMBEDDED | BRACE_FORMULA | QUOTE_FORMULA)
           | (SEP | TRAILING_COMMENT) bare_first
 bare_arg: (SEP | CSEP) (NUMBER | EMBEDDED | BRACE_FORMULA | QUOTE_FORMULA)
         | (SEP | TRAILING_COMMENT) bare_arg
+
+// spec: LT-NST-003
+%extend model_flag: (SEP | CSEP) MODEL_NOISELESS_KW
+%extend model_flag_first: MODEL_NOISELESS_KW
+MODEL_NOISELESS_KW.3: /noiseless(?![^ \t\r\n,();])(?![ \t]*=)/i
+%extend _model_flag_gap: (_JOIN | TRAILING_COMMENT) MODEL_NOISELESS_KW

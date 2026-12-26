@@ -191,6 +191,9 @@ def _function_type_reason(model_type: str) -> str:
     )
 
 
+_NOISELESS_TYPES = frozenset({"d", "npn", "pnp", "lpnp", "vdmos", "nigbt", "pigbt", "sw"})
+
+
 class StatementsRules(ElementsRules):
     """Rules for typed statements and dot-commands (decision 0005)."""
 
@@ -226,6 +229,8 @@ class StatementsRules(ElementsRules):
             )
 
         return self._field(children, build)
+
+    param_comma = param_def
 
     def bare_value(self, children: list[Token]) -> _Bare:
         return _Bare(Span(_span(children[0]).start, _span(children[-1]).end))
@@ -342,7 +347,30 @@ class StatementsRules(ElementsRules):
                         f"ngspice ignores it on a `{model_type}` model",
                     )
                 flags.append(node)
+        self._check_noiseless(model_type, params, flags)
         return tuple(params), tuple(flags)
+
+    def _check_noiseless(
+        self, model_type: str, params: list[ParamAssignment], flags: list[Flag]
+    ) -> None:
+        flag = next((flag for flag in flags if flag.name.lower() == "noiseless"), None)
+        if flag is None:
+            return
+        if model_type.lower() not in _NOISELESS_TYPES:
+            raise self._error_at(
+                flag.span.start,
+                f"`{flag.name}` is not a flag of a `{model_type}` model: LTspice stops on it",
+            )
+        for param in params:
+            if param.name.lower() != "level" or not isinstance(param.value, NumericValue):
+                continue
+            level = param.value.text
+            if level.isdigit() and int(level) > 1:
+                raise self._error_at(
+                    flag.span.start,
+                    f"`{flag.name}` on a `{model_type}` model with `level={level}`: LTspice "
+                    "reads it at level 1 only and stops",
+                )
 
     def _check_model_values(
         self, model_type: str, params: tuple[ParamAssignment, ...]
@@ -708,8 +736,8 @@ class StatementsRules(ElementsRules):
     def output_vector(self, children: list[Any]) -> _Field:
         inner = children[-1]
         if isinstance(inner, OutputVector):
-            # [gap] voltage_vector or current_vector: one separator, no comments.
-            return _Field(inner, ())
+            # [gap] voltage_vector or current_vector; a comment line after a comma is in the gap.
+            return _Field(inner, _comment_spans(children))
         return self._field(children, lambda token: OutputVector(str(token), _span(token)))
 
     def voltage_vector(self, children: list[Token]) -> OutputVector:
