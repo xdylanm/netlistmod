@@ -17,7 +17,7 @@
 - **Consequences:**
   - Every netlist that loads today loads with the same result. Some have a new warning.
   - The first `Library` load of a dialect builds a parser: about 7 s on ngspice, 3 s on the others.
-  - A top-level statement added to a file with sections makes ngspice and LTspice stop when they call a section. M25 does not refuse the edit; the guide warns of it.
+  - ngspice and LTspice do not read the top level of a file with sections when a netlist calls one of them, so a statement added there is not seen; Xyce reads it. M25 does not refuse the edit; the guide warns of it.
   - Refused although some solvers run them, with rows in `discrepancies.md`: text other than blank lines after `.end`, and a file that starts with a `+` line, which on ngspice joins the netlist's last statement.
   - The including netlist is not read, so its `.GLOBAL` and `.PREPROCESS REPLACEGROUND` are not seen.
   - M26 adds a grammar fragment for the library parsers alone. All three dialects were tried.

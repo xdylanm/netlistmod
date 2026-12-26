@@ -721,6 +721,16 @@
    "nodes": 25
   }
  },
+ "document_basic/title_is_a_statement.cir": {
+  "rkm": {
+   "digest": "598261b1218751b0763b2e8c94108eb67ce6e547d08f10eef0d55e3e742f5ad9",
+   "nodes": 15
+  },
+  "standard": {
+   "digest": "598261b1218751b0763b2e8c94108eb67ce6e547d08f10eef0d55e3e742f5ad9",
+   "nodes": 15
+  }
+ },
  "edits_golden/add_lib_block.expected.cir": {
   "rkm": {
    "digest": "ca5b1269ed24e8f29255f942d569823c0aa416510f976682a3391733f9ec10e3",

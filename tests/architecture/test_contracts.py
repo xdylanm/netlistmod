@@ -120,7 +120,7 @@ def _dropped_read_modes(root: Path) -> list[str]:
                     and id(node) in from_source
                     and isinstance(mode, ast.Call)
                     and _last_name(mode.func) == "ReadMode"
-                    and len(mode.args) + len(mode.keywords) == 3
+                    and len(mode.args) + len(mode.keywords) == 4
                 )
                 if not (carried or made):
                     violations.append(f"{where}:{node.lineno}: parse_as without the mode")
@@ -384,10 +384,16 @@ def test_every_package_grammar_builds_in_strict_mode() -> None:
     for grammar in SOURCE.rglob("*.lark"):
         if grammar.name.endswith("-relaxed.lark"):
             # A fragment is appended to its overlay; one the loader does not list is never read.
-            _build_relaxed(fragments.pop(grammar.name), grammar.name)
+            overlay = fragments.pop(grammar.name)
+            _build_relaxed(overlay, grammar.name)
+            _build_relaxed(overlay, grammar.name, library=True)
         else:
             Lark.open(grammar, parser="lalr", strict=True)
     assert not fragments
+    # Each dialect's overlay is also built with the start rule of a library file.
+    for dialect in registered_dialects():
+        overlay = SOURCE / "grammar" / GRAMMARS[dialect][-1]
+        Lark.open(overlay, parser="lalr", strict=True, start="library")
 
 
 def test_parser_registry_accounts_for_each_dialect() -> None:
@@ -469,21 +475,35 @@ def _collision_unchecked(regexp: str) -> bool:
     return False
 
 
-# Every parser of the package: each dialect's strict one and its non-strict one.
+# Every parser of the package: each dialect's strict one and its non-strict one, for a netlist and
+# for a library file.
 _PARSERS = [
-    pytest.param(dialect, strict, id=f"{dialect.value}-{'strict' if strict else 'non-strict'}")
+    pytest.param(
+        dialect,
+        strict,
+        library,
+        id=f"{dialect.value}-{'strict' if strict else 'non-strict'}{'-library' if library else ''}",
+    )
     for dialect in sorted(registered_dialects(), key=lambda item: item.value)
     for strict in (True, False)
+    for library in (False, True)
 ]
 
 
-@pytest.mark.parametrize(("dialect", "strict"), _PARSERS)
+@pytest.mark.parametrize(("dialect", "strict", "library"), _PARSERS)
 def test_terminals_outside_strict_collision_checking_are_known(
-    dialect: Dialect, strict: bool
+    dialect: Dialect, strict: bool, library: bool
 ) -> None:
-    terminals = build_parser(dialect, strict).terminals
+    terminals = build_parser(dialect, strict, library).terminals
     unchecked = {item.name for item in terminals if _collision_unchecked(item.pattern.to_regexp())}
-    assert unchecked == UNCHECKED_TERMINALS[dialect]
+    expected = set(UNCHECKED_TERMINALS[dialect])
+    if library:
+        # A library has no title: TITLE_TEXT is not reached, and on xyce `.title`, which only a
+        # library reads there, brings in TITLE_ARG.
+        expected.discard("TITLE_TEXT")
+        if dialect is _XYCE:
+            expected.add("TITLE_ARG")
+    assert unchecked == expected
 
 
 # A comment or blank line between a statement and its "+" line is lexed after SEP has taken the line
@@ -492,11 +512,13 @@ def test_terminals_outside_strict_collision_checking_are_known(
 _GAP_LINES = ("* c", "; c", "  * c")
 
 
-@pytest.mark.parametrize(("dialect", "strict"), _PARSERS)
-def test_no_field_terminal_reads_a_comment_line(dialect: Dialect, strict: bool) -> None:
+@pytest.mark.parametrize(("dialect", "strict", "library"), _PARSERS)
+def test_no_field_terminal_reads_a_comment_line(
+    dialect: Dialect, strict: bool, library: bool
+) -> None:
     if dialect is _XYCE:
         return  # its SEP takes no line end, so no terminal there ever starts at a comment line
-    parser = build_parser(dialect, strict)
+    parser = build_parser(dialect, strict, library)
     patterns = {item.name: re.compile(item.pattern.to_regexp()) for item in parser.terminals}
     matching = {
         name
@@ -522,15 +544,18 @@ _BLOCK_TERMINALS = frozenset({"BLOCK_TEXT", "BLOCK_DOT_NAME"})
 _BLOCK_LINE_STARTS = frozenset({"LINE_END", "IF_KW"})
 
 
-def _statement_starts(parser: Lark) -> frozenset[str]:
-    """The terminals a body line may start with: those the parser accepts after the title."""
-    interactive = parser.parse_interactive("title\n")
+def _statement_starts(parser: Lark, library: bool = False) -> frozenset[str]:
+    """The terminals a body line may start with: those the parser accepts after the title, or in a
+    library after a comment line."""
+    interactive = parser.parse_interactive("* c\n" if library else "title\n")
     interactive.exhaust_lexer()
     return frozenset(str(name) for name in interactive.accepts() if str(name).isupper())
 
 
-def _states_mixing_block_and_statement_starts(parser: Lark) -> list[tuple[int, list[str]]]:
-    starts = _statement_starts(parser) - _BLOCK_LINE_STARTS
+def _states_mixing_block_and_statement_starts(
+    parser: Lark, library: bool = False
+) -> list[tuple[int, list[str]]]:
+    starts = _statement_starts(parser, library) - _BLOCK_LINE_STARTS
     table = parser.parser.parser._parse_table.states
     return [
         (state, sorted(starts & set(actions)))
@@ -542,13 +567,13 @@ def _states_mixing_block_and_statement_starts(parser: Lark) -> list[tuple[int, l
 # M18 A2-19: a contextual-lexer state that offers a block line's terminals and a statement's first
 # terminal lets the statement's terminal win inside a block (DOT_NAME over BLOCK_DOT_NAME, as
 # BLOCK_TEXT is below WORD and COMMENT_LINE), so a valid block line is refused.
-@pytest.mark.parametrize(("dialect", "strict"), _PARSERS)
+@pytest.mark.parametrize(("dialect", "strict", "library"), _PARSERS)
 def test_no_lexer_state_offers_a_block_line_and_a_statement_start(
-    dialect: Dialect, strict: bool
+    dialect: Dialect, strict: bool, library: bool
 ) -> None:
-    parser = build_parser(dialect, strict)
-    assert "DOT_NAME" in _statement_starts(parser)
-    assert _states_mixing_block_and_statement_starts(parser) == []
+    parser = build_parser(dialect, strict, library)
+    assert "DOT_NAME" in _statement_starts(parser, library)
+    assert _states_mixing_block_and_statement_starts(parser, library) == []
 
 
 def test_the_block_state_check_finds_a_merged_nested_block(tmp_path: Path) -> None:

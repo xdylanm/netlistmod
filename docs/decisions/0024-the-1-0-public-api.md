@@ -74,7 +74,7 @@
      - LTspice B's `laplace=` parameter beside the E and G `Laplace=` form.
 
      **The rule for vocabularies:** an open, growing set (`DiagnosticCode`) is an enum; a small closed vocabulary is a `Literal` string.
-  10. **Library files** stay a candidate after 1.0. They need their own entry point and result type, so a minor release can add them without changing 1.0 behaviour.
+  10. **Library files** stay a candidate after 1.0. They need their own entry point and result type, so a minor release can add them without changing 1.0 behaviour. (1.3.0 adds `Library`; [decision 0043](./0043-library-files.md).)
   11. **Growth and designators** (from the xyce and qspice audit, [m21-tasks.md](../design/archive/v1.0/m21-tasks.md) section 5.1 items 1 and 2).
       - **Growth is minor.** A minor release may add `Dialect` members, node classes, members of the public unions (`TopLevelItem`, `BodyItem` and others) and values of `Literal` vocabularies. Code that matches exhaustively on any of them keeps a default case.
       - **A designator** is the string that names an element in its dialect. It need not be a single token: a dialect may name a device with more than one, as xyce's Y devices write a type and a name. The dialect that needs such a name decides how it is written.

@@ -39,7 +39,8 @@
 //    a gap are extended with INDENTED_TRAILING.
 //  * REST_TEXT (2) is the text after a refused line's keyword, to the end of the line.
 
-%import .core (end_stmt, trailer, eol, global_stmt)
+%import .core (end_stmt, trailer, eol, global_stmt, title_stmt)
+%import .core (TITLE_KW, TITLE_ARG, TITLE_COMMAND)
 %import .core (WS, LINE_END, CONT, NL, TITLE_TEXT, COMMENT_LINE, END_KW, DOT_NAME)
 %import .core (SEP, TRAILING_COMMENT, WORD, NUMBER, GLOBAL_KW)
 %import .core (CSEP, EQ, BRACE_FORMULA, QUOTE_FORMULA, STRING_VALUE, PARAM_KW, RPAR)
@@ -52,14 +53,24 @@
 %ignore WS
 %ignore CONT
 
+// The dot-commands that TITLE_LOOKS_LIKE_STATEMENT reports on line 1: the closed list.
+// spec: XY-TTL-002
+%override TITLE_COMMAND.4: /\.(?:embeddedsampling|global_param|preprocess|sampling|enddata|include|measure|nodeset|options|dcvolt|global|option|result|subckt|model|noise|param|print|data|endl|ends|four|func|incl|meas|save|sens|step|tran|end|fft|inc|lib|lin|pce|ac|dc|hb|ic|op)(?![^ \t\r\n;])/i
+
 // The lines before the first statement are `lead` lines, which a `+` line cannot follow.
 // spec: XY-STR-001
 start: first_line lead* (statement line*)? end_stmt
+
+// A library file: no title, so line 1 is a line like any other, and `.END` may be missing. Only
+// here is `.title` read: Xyce warns that it does not know it and ignores it.
+// spec: XY-LBF-001
+library: (lead | title_stmt)* (statement (line | title_stmt)*)? end_stmt?
 
 // The first line is always the title, even when it is blank or looks like a statement: Xyce has
 // no `.TITLE`, so there is no explicit title.
 // spec: XY-TTL-001
 first_line: TITLE_TEXT LINE_END             -> implicit_title
+          | TITLE_COMMAND TITLE_TEXT? LINE_END -> command_title
           | LINE_END                        -> empty_title
 
 // spec: XY-STR-001

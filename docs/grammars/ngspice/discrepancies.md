@@ -359,3 +359,13 @@ The tests are in `tests/solver/test_ngspice_behavioral_probes.py`.
 | Ignores a plain value beside `q=` and runs a braced one as a constant charge (`C1 a 0 1u q={…}`, `{1u} q={…}`, `c=1u q={…}`, `q={…} 1u`, `q={…} c=1u`, with or without a model). | `ParseError`. It read the value, with `q` as a parameter. | `test_a_value_beside_the_charge_form_runs_one_of_them_and_is_refused`; `elements_rejects/c_value_beside_charge.cir` |
 | Stops on a number as the charge (`q=1n`, `cmod q=1n`). | `ParseError`. It read `cmod q=1n` as a model-only C with a parameter `q`. | `test_a_number_as_the_charge_stops_ngspice_and_is_refused`; `elements_rejects/c_number_charge.cir` |
 | Uses `m=` before `q=` after a model (`cmod m=2 q={…}` is 2n), and ignores it without one (`m=2 q={…}` is 1n). | Loads the first; refuses the second, and so `remove_model` on the first. | `test_a_parameter_before_the_charge_counts_only_after_a_model` |
+
+## Library files (ngspice 47, 2026-12-26; issue #54)
+
+A library is read with `Library` ([decision 0043](../../decisions/0043-library-files.md)).
+
+| Solver behavior | Library behavior | Evidence |
+|---|---|---|
+| Reads the statements after `.end` in an included file. | `ParseError`: only blank lines may follow `.end`. | `tests/solver/test_library_runs.py::test_statements_after_end_are_read_by_ngspice_alone`; `tests/grammar/test_library_files.py::test_what_a_library_refuses` |
+| Runs an included file with a comment after `.end`. | `ParseError`: only blank lines may follow `.end`. | `tests/solver/test_library_runs.py::test_a_library_is_read` (`comment-after-end`); `tests/grammar/test_library_files.py::test_what_a_library_refuses` |
+| Joins an included file's first line, a `+` line, to the netlist's last statement. | `ParseError`: a library's first line continues nothing. | `tests/solver/test_library_runs.py::test_a_plus_line_first_joins_the_netlist_on_ngspice_alone`; `tests/grammar/test_library_files.py::test_what_a_library_refuses` |

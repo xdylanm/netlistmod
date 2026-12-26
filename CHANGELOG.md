@@ -4,10 +4,15 @@
 
 Non-strict mode ([#59](https://github.com/xdylanm/netlistmod/issues/59), [decision 0041](docs/decisions/0041-non-strict-mode.md)): the [guide](docs/usage/non-strict.md) lists what it reads.
 
+Library files ([#54](https://github.com/xdylanm/netlistmod/issues/54), [decision 0043](docs/decisions/0043-library-files.md)): the [guide](docs/usage/library-files.md) says how to load, edit and save one.
+
 Removing parameters and models, and adding a model ([#56](https://github.com/xdylanm/netlistmod/issues/56), [#57](https://github.com/xdylanm/netlistmod/issues/57), [#58](https://github.com/xdylanm/netlistmod/issues/58), [decision 0040](docs/decisions/0040-statement-and-instance-parameter-edits.md)). Every change to the public API is an addition, or turns an `EditError` into a success, under [decision 0024](docs/decisions/0024-the-1-0-public-api.md).
 
 Added:
 
+- **`Library`**, a file that a netlist includes, with no title line and an optional `.end`: the members of `Netlist`, on all three dialects. A `.lib` section in it is kept as text, a reading that a later minor release may change (#54).
+- **`TITLE_LOOKS_LIKE_STATEMENT`**, a warning on a netlist whose line 1 starts with a dot-command, and **`TITLE_IGNORED`**, a warning on `.title` in an xyce library (best-effort).
+- **`Title.command_span`** (best-effort), the dot-command an implicit title starts with, or `None`.
 - **Comment and blank lines between a statement and its `+` line** on ngspice and LTspice, in strict mode, as both solvers join them (#52, [decision 0042](docs/decisions/0042-comments-between-continuation-lines.md)).
 - **A comment before the line end inside a statement**: after a comma (`D(is=1, ; c` / `+ n=2`) and inside a bare or `{}` expression over `+` lines (`V=v(b) ; c` / `+ +1`) (#52).
 - **The flag `noiseless` on an LTspice `.model`**, read with `strict=False`, which `remove_model_param` removes so that `to_strict()` works (#53).
@@ -22,6 +27,9 @@ Added:
 
 Changed:
 
+- **A netlist whose line 1 starts with a dot-command**, other than `.title`, loads as before and has the warning `TITLE_LOOKS_LIKE_STATEMENT`.
+- **The message for a missing `.end`** also names `Library`.
+- **`Batch` is generic** in the document it edits, with `Netlist` as the default, so the annotation `Batch` means what it did.
 - **`set_model`'s `allow_external`** defaults to `None`, which means "only in a non-strict netlist"; there is no change in strict mode.
 - **Two `ParseError` messages**, for a missing `.end` and for a source function without parentheses, name `strict=False`.
 - **`remove_param` removes an X line's parameter**, which it refused (#58).

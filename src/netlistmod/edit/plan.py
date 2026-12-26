@@ -111,10 +111,13 @@ class EditPlan:
 
 def end_last_line(source: SourceText, plan: EditPlan) -> EditPlan:
     """``plan`` with a terminator before the lines it adds at the end of a text whose last line
-    has none (non-strict mode: a strict netlist ends with ``.end``, and no line goes after it)."""
+    has none (non-strict mode and library files: a strict netlist ends with ``.end``, and no
+    line goes after it). An empty text has no last line."""
     end = len(source.text)
     others = [edit for edit in plan if not (edit.own_line and edit.span.start == end)]
     if len(others) == len(plan) or apply_edits(source.text, others).endswith("\n"):
+        return plan
+    if not apply_edits(source.text, others):
         return plan
     terminator = conventions.terminator_before(source, end)
     ending = Edit(Span(end, end), terminator, "end the last line", leads=True, own_line=True)

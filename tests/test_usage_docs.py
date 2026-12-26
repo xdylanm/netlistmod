@@ -28,6 +28,7 @@ EXECUTED = [
             "editing.md",
             "errors.md",
             "non-strict.md",
+            "library-files.md",
         )
     ),
 ]

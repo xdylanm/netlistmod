@@ -4,9 +4,9 @@
 // %ignore is not carried by %import, so it is declared again here. Every core rule and terminal
 // used by this dialect is imported by name, which keeps tree and token names unprefixed.
 
-%import .core (start, first_line, line, body_line, statement, top_statement, title_stmt)
+%import .core (start, library, first_line, line, body_line, statement, top_statement, title_stmt)
 %import .core (unknown_stmt, rest, line_rest, end_stmt, trailer)
-%import .core (WS, LINE_END, CONT, NL, TITLE_KW, TITLE_ARG, TITLE_TEXT, COMMENT_LINE)
+%import .core (WS, LINE_END, CONT, NL, TITLE_KW, TITLE_ARG, TITLE_TEXT, TITLE_COMMAND, COMMENT_LINE)
 %import .core (TRAILING_COMMENT, TEXT, QUOTED, END_KW, DOT_NAME)
 %import .core (resistor, capacitor, inductor, mutual_coupling, voltage_source, current_source)
 %import .core (diode, subckt_instance, x_node, x_last, x_name, x_param, eol, node, value, param)
@@ -38,6 +38,10 @@
 
 %ignore WS
 %ignore CONT
+
+// The dot-commands that TITLE_LOOKS_LIKE_STATEMENT reports on line 1: those the manual names.
+// spec: NG-TTL-002
+%override TITLE_COMMAND.4: /\.(?:sndparam|sndprint|control|csparam|include|incpslt|measure|nodeset|options|elseif|global|option|subckt|disto|endif|model|noise|param|print|probe|width|else|endc|endl|ends|four|func|meas|plot|save|sens|temp|tran|end|inc|lib|pss|ac|dc|ic|if|op|pz|sp|tf)(?![A-Za-z0-9_-])/i
 
 // Element lines of the phase 1 letters (M3, decision 0004); each later letter extends
 // `body_line` beside its own rules, and a letter outside the grammar is an error. They
@@ -127,7 +131,7 @@ BS_CONT.7: /\\\\\r?\n(?=[ \t]*(?![*+;$]|\/\/)[^ \t\r\n])/
 // before it: the lookbehind keeps a "*" elsewhere in a line from starting one.
 // spec: NG-TXT-001
 %override TRAILING_COMMENT.12: /(?:[;$]|\/\/)(?:[^\r\n]|\r(?!\n))*|(?<=\n)[ \t]*\*(?:[^\r\n]|\r(?!\n))*/
-%override TEXT.2: /(?:[^ \t\r\n;$'"\/\\]|\/(?!\/)|\\(?!\\\r?\n))(?:[^\r\n;$'"\/\\]|\/(?!\/)|\\(?!\\\r?\n)|\r(?!\n))*/
+%override TEXT.2: /(?:[^ \t\r\n;$'"\/\\]|\/(?!\/)|\\(?!\\(?:\r?\n|$)))(?:[^\r\n;$'"\/\\]|\/(?!\/)|\\(?!\\(?:\r?\n|$))|\r(?!\n))*/
 
 // Comment and blank lines may stand between a statement and its "+" line (decision 0042; ngspice
 // joins across "*" and blank lines, and loses the "+" line after a ";" line). A gap is one or more
@@ -479,7 +483,7 @@ VALUE_WORD_KW.3: /value(?=[ \t]+[^ \t\r\n={'])/i
 // recognised only so that it gets its own message.
 // The terminal runs over the + lines that follow, since their text may hold the closing quote.
 unclosed_expression: OPEN_FORMULA NL
-OPEN_FORMULA.5: /(?:\{[^{}\r\n]*|'[^'\r\n]*)(?=\r?\n)(?:\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+[^\r\n]*)*/
+OPEN_FORMULA.5: /(?:\{[^{}\r\n]*|'[^'\r\n]*)(?![^\r\n]|\r[^\n])(?:\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+[^\r\n]*)*/
 
 // The nonlinear forms of §5 (decision 0017). A tail that ends the line holds its own NL.
 // TABLE {expression} = points (§5.2.3, §5.3.3): the expression in braces or quotes, = optional,
@@ -604,7 +608,7 @@ b_param: (SEP | CSEP | BS_CONT) B_PARAM_KW EQ (NUMBER | BRACE_FORMULA | QUOTE_FO
        | (SEP | TRAILING_COMMENT | BS_CONT) b_param
 B_QUANTITY_KW.3: /[vi](?=[ \t]*=)/i
 B_PARAM_KW.3: /(?:tc1|tc2|temp|dtemp)(?=[ \t]*=)/i
-B_PIECE.4: /(?![A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))(?!(?:\{[^{}\r\n]*\}|'[^'\r\n]*')[ \t]*(?:\r?\n|$|[;$]|\/\/|(?:,(?:[ \t]|\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+|(?:[;$]|\/\/)[^\r\n]*(?=\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+)|\\\\\r?\n)*)?[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=)))(?:(?:[^ \t\r\n;$'\"\/\\,]|,(?!(?:[ \t]|\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+|(?:[;$]|\/\/)[^\r\n]*(?=\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+)|\\\\\r?\n)*[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))|\/(?!\/)|\\(?!\\\r?\n))|[ \t]+(?!(?:,(?:[ \t]|\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+|(?:[;$]|\/\/)[^\r\n]*(?=\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+)|\\\\\r?\n)*)?[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))(?=(?:[^ \t\r\n;$'\"\/\\]|\/(?!\/)|\\(?!\\\r?\n))))+/i
+B_PIECE.4: /(?![A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))(?!(?:\{[^{}\r\n]*\}|'[^'\r\n]*')[ \t]*(?:\r?\n|$|[;$]|\/\/|(?:,(?:[ \t]|\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+|(?:[;$]|\/\/)[^\r\n]*(?=\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+)|\\\\\r?\n)*)?[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=)))(?:(?:[^ \t\r\n;$'\"\/\\,]|,(?!(?:[ \t]|\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+|(?:[;$]|\/\/)[^\r\n]*(?=\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+)|\\\\\r?\n)*[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))|\/(?!\/)|\\(?!\\(?:\r?\n|$)))|[ \t]+(?!(?:,(?:[ \t]|\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+|(?:[;$]|\/\/)[^\r\n]*(?=\r?\n(?:[ \t]*(?:\*(?:[^\r\n]|\r(?!\n))*)?\r?\n)*[ \t]*\+)|\\\\\r?\n)*)?[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))(?=(?:[^ \t\r\n;$'\"\/\\]|\/(?!\/)|\\(?!\\(?:\r?\n|$)))))+/i
 %override B_NAME.4: /[Bb]/ _NG_UNIT*
 
 // Transmission lines (§6; decision 0019). Each line has fixed nodes, then a model on all but T,

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping, Sequence
-from typing import Self
+from typing import ClassVar, Self
 
 from netlistmod.dialects import Dialect
 from netlistmod.document.diagnostics import Diagnostic, collect_diagnostics
@@ -52,6 +52,7 @@ class Netlist:
     are not read: their elements, models and parameters are not seen (§7.8).
     """
 
+    _library: ClassVar[bool] = False
     __slots__ = ("_diagnostics", "_index", "_mode", "_result", "_source", "_topology")
 
     def __init__(
@@ -66,8 +67,8 @@ class Netlist:
         """Wrap a source and its parse; use the class constructors instead."""
         self._source = source
         self._result = result
-        self._mode = ReadMode(dialect, rkm, strict)
-        self._index = Index(result.items, source, result.dialect)
+        self._mode = ReadMode(dialect, rkm, strict, self._library)
+        self._index = Index(result.items, source, result.dialect, library=self._library)
         self._topology = TopologyView(self._index)
         self._diagnostics = collect_diagnostics(
             self._index, source, indented=result.indented_comments
@@ -99,7 +100,7 @@ class Netlist:
         cls, source: SourceText, *, dialect: Dialect, rkm: bool = False, strict: bool = True
     ) -> Self:
         """Parse a :class:`SourceText`."""
-        result = parse_as(source, ReadMode(dialect, rkm, strict))
+        result = parse_as(source, ReadMode(dialect, rkm, strict, cls._library))
         return cls(source, result, dialect=dialect, rkm=rkm, strict=strict)
 
     # Source.
@@ -277,4 +278,4 @@ class Netlist:
 
     def __repr__(self) -> str:
         """Show the dialect and size."""
-        return f"Netlist({self.dialect.value}, {len(self.lines)} lines)"
+        return f"{type(self).__name__}({self.dialect.value}, {len(self.lines)} lines)"

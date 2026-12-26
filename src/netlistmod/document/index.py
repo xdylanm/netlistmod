@@ -393,7 +393,8 @@ class Scope:
     @property
     def may_define_elsewhere(self) -> bool:
         """Whether this scope holds an opaque item that may define names its tables do not show:
-        an ``.include`` or ``.lib`` statement, or an ``.if`` or ``.lib`` block (§7.8)."""
+        an ``.include`` or ``.lib`` statement, or an ``.if`` or ``.lib`` block (§7.8). So does
+        the top level of a library file, which the netlist that includes it completes."""
         return self._may_define_elsewhere
 
     def fold(self, name: str) -> str:
@@ -484,10 +485,17 @@ class Index:
     """The scopes of a netlist and every reference in it, resolved at construction."""
 
     def __init__(
-        self, items: tuple[TopLevelItem, ...], source: SourceText, dialect: Dialect
+        self,
+        items: tuple[TopLevelItem, ...],
+        source: SourceText,
+        dialect: Dialect,
+        *,
+        library: bool = False,
     ) -> None:
-        """Build lines, scopes and references for a parsed netlist."""
+        """Build lines, scopes and references for a parsed netlist, or for a library file, whose
+        top level is part of the netlist that includes it."""
         self.dialect = dialect
+        self.library = library
         self.lines = build_lines(items, (), source, dialect)
         # `.PREPROCESS REPLACEGROUND` acts on the whole netlist, wherever it stands (decision
         # 0027 item 3); the grammar admits one.
@@ -498,6 +506,8 @@ class Index:
         self.root = _build_scope(
             self.lines, (), (), None, None, dialect, replace_ground=self.replace_ground
         )
+        if library:
+            self.root._may_define_elsewhere = True
         self.scopes = tuple(self.root.walk())
         self._by_path: dict[ScopePath, Scope] = {}
         for scope in self.scopes:

@@ -30,7 +30,7 @@ def strict_plan(netlist: Netlist) -> EditPlan:
         else:
             edits.extend(written)
     if refused:
-        raise EditError("the netlist has no strict form: " + "; ".join(refused))
+        raise EditError(f"the {netlist._mode.noun} has no strict form: " + "; ".join(refused))
     return EditPlan(edits)
 
 

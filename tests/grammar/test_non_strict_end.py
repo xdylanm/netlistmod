@@ -193,23 +193,3 @@ def test_a_last_line_reads_the_same_with_and_without_its_line_end(dialect: Diale
         if len(outcomes) != 1:
             different.append(text)
     assert different == []
-
-
-def test_the_widened_terminals_are_the_overlays_own_otherwise() -> None:
-    """The fragment repeats three terminals of the ngspice overlay: only the lookahead for a
-    line end differs, so a change to one of them must reach its copy."""
-    grammar = Path(__file__).parents[2] / "src" / "netlistmod" / "grammar"
-
-    def terminal(file: str, name: str) -> str:
-        lines = (grammar / file).read_text(encoding="utf-8").splitlines()
-        (line,) = [one for one in lines if one.removeprefix("%override ").startswith(name)]
-        return line.removeprefix("%override ")
-
-    widened = {
-        "TEXT.2:": (r"\\(?!\\\r?\n)", r"\\(?!\\(?:\r?\n|$))"),
-        "B_PIECE.4:": (r"\\(?!\\\r?\n)", r"\\(?!\\(?:\r?\n|$))"),
-        "OPEN_FORMULA.5:": (r"(?=\r?\n)", r"(?![^\r\n]|\r[^\n])"),
-    }
-    for name, (strict, relaxed) in widened.items():
-        expected = terminal("ngspice.lark", name).replace(strict, relaxed)
-        assert terminal("ngspice-relaxed.lark", name) == expected

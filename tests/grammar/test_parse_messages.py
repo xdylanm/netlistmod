@@ -17,7 +17,10 @@ from netlistmod import Dialect, ParseError, SourceText, UnsupportedConstruct, pa
 _BOTH = [Dialect.NGSPICE, Dialect.LTSPICE]
 _INCOMPLETE = "this line ends too early"
 _PUNCTUATION = ("separator", "continuation", "comment")
-_MISSING_END = "the netlist must end with `.end`, which is missing; strict=False reads it without"
+_MISSING_END = (
+    "the netlist must end with `.end`, which is missing; strict=False reads it without, and "
+    "Library loads a library file"
+)
 
 
 def _reject(text: str, dialect: Dialect) -> ParseError:

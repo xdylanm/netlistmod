@@ -32,7 +32,7 @@ from lark.exceptions import VisitError
 
 from netlistmod.dialects import _XYCE, Dialect
 from netlistmod.errors import ParseError, UnsupportedConstruct
-from netlistmod.grammar.loader import parse_tree, with_dialect_hint
+from netlistmod.grammar.loader import parse_tree, with_hints
 from netlistmod.grammar.mode import ReadMode
 from netlistmod.model._rules_behavioral import BehavioralRules
 from netlistmod.model._rules_digital import DigitalRules
@@ -195,7 +195,7 @@ def parse_as(source: SourceText, mode: ReadMode) -> ParseResult:
     refusal = _RKM_REFUSAL[dialect]
     if rkm and refusal is not None:
         raise ValueError(f"rkm=True applies only to ngspice: {refusal}")
-    tree = parse_tree(source, dialect, strict=mode.strict)
+    tree = parse_tree(source, dialect, strict=mode.strict, library=mode.library)
     try:
         if _DOLLAR_COMMENTS[dialect]:
             _refuse_dollar_field(source, tree)
@@ -204,7 +204,7 @@ def parse_as(source: SourceText, mode: ReadMode) -> ParseResult:
         raise _too_deep(source, tree) from None
     except VisitError as error:
         if isinstance(error.orig_exc, ParseError | UnsupportedConstruct):
-            raise with_dialect_hint(source, dialect, error.orig_exc) from None
+            raise with_hints(source, mode, error.orig_exc) from None
         if isinstance(error.orig_exc, RecursionError):
             raise _too_deep(source, tree) from None
         raise

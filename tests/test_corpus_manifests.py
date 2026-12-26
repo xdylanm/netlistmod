@@ -9,6 +9,8 @@ from typing import Any
 CORPUS = Path(__file__).parent / "corpus"
 NGSPICE = CORPUS / "ngspice"
 STUBS = NGSPICE / "solver_stubs"
+# Library files hold no netlist, so no solver sweep runs them (tests/solver/test_library_runs.py).
+LIBRARIES = "library_files"
 
 
 def test_every_corpus_family_has_a_manifest_and_matching_hashes() -> None:
@@ -53,7 +55,10 @@ def test_every_accept_fixture_runs_in_ltspice_or_has_a_reason() -> None:
     families = {
         family.name
         for family in ltspice.iterdir()
-        if family.is_dir() and not family.name.endswith("_rejects") and family != STUBS
+        if family.is_dir()
+        and not family.name.endswith("_rejects")
+        and family.name != LIBRARIES
+        and family != STUBS
     }
     assert set(FAMILIES) == families
     fields = solver_fields()
@@ -76,7 +81,10 @@ def test_every_accept_fixture_runs_in_ngspice_or_has_a_reason() -> None:
     families = sorted(
         family.name
         for family in NGSPICE.iterdir()
-        if family.is_dir() and not family.name.endswith("_rejects") and family != STUBS
+        if family.is_dir()
+        and not family.name.endswith("_rejects")
+        and family.name != LIBRARIES
+        and family != STUBS
     )
     from tests.solver.test_ngspice_corpus import FAMILIES, solver_fields
 
@@ -104,7 +112,8 @@ def test_every_xyce_fixture_names_its_solver_outcome_or_role() -> None:
     from tests.solver.test_xyce_solver_corpus import FAMILIES, REJECT_FAMILIES, solver_fields
 
     xyce = CORPUS / "xyce"
-    assert {family.name for family in xyce.iterdir()} == {*FAMILIES, *REJECT_FAMILIES}
+    found = {family.name for family in xyce.iterdir()}
+    assert found == {*FAMILIES, *REJECT_FAMILIES, LIBRARIES}
     for path, field in solver_fields().items():
         assert set(field) <= {"skip", "mode"} and len(field) <= 1, path
         assert field.get("mode", "print") == "print", path

@@ -25,6 +25,7 @@ do not normalize line endings or whitespace.
 | `ngspice/solver_stubs` (with `raw/`) | Authored in this repository (M7); stand-ins for include files, and raw-file samples written by ngspice 47 for netlists authored here | xdylanm | MIT |
 | `ngspice/kicad_transistors` | Exports of KiCad schematics owned by the maintainer, and variants made for M13, each changing one form; `mesfet_common_source.cir` is authored. Three files carry copied openjellybean model blocks (MIT) with their notice | xdylanm | MIT |
 | `ngspice/controlled_sources` | Exports of KiCad schematics owned by the maintainer, and variants made for M14, M15 and M15b, each changing one form | xdylanm | MIT |
+| `ngspice/library_files`, `ltspice/library_files`, `xyce/library_files` | Authored in this repository (M25); library files without a title | xdylanm | MIT |
 | `ngspice/transmission_lines` | Exports of KiCad schematics owned by the maintainer, and variants made for M16, each changing one form | xdylanm | MIT |
 | `ngspice/code_models` | Authored in this repository (M17) and run in ngspice 47, with variants; the ngspice distribution's examples are not copied | xdylanm | MIT |
 | `ngspice/osdi_devices` | Authored in this repository (M17), with a variant | xdylanm | MIT |
