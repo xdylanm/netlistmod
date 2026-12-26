@@ -102,7 +102,7 @@ class _NodeBuilder(
 
 
 def _refuse_dollar_field(source: SourceText, tree: Tree[Token]) -> None:
-    """Raise for a field that is a ``$`` with a blank on both sides, which starts a comment on
+    """Raise for a field that is a ``$`` with a space on both sides, which starts a comment on
     LTspice (#72).
 
     The lexer reads one as a comment wherever the grammar takes a comment. Elsewhere a ``$`` is
@@ -124,7 +124,7 @@ def _refuse_dollar_field(source: SourceText, tree: Tree[Token]) -> None:
             column,
             source.excerpt(start),
             (),
-            "`$` with a blank on both sides starts a comment on LTspice, and no comment is read "
+            "`$` with a space on both sides starts a comment on LTspice, and no comment is read "
             "here",
         )
 

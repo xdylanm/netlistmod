@@ -595,7 +595,29 @@ def test_a_value_after_a_comment_is_read_from_the_plus_line(
     parse(SourceText(_K.format(param)), Dialect.LTSPICE)
 
 
-@pytest.mark.parametrize("param", [".param k= $\n+ 2", ".param k= 2 $", ".options reltol= $ x"])
+@pytest.mark.parametrize(
+    ("param", "expected"),
+    [
+        (".param k= $", 2 / 3),
+        (".param k $", 2 / 3),
+        (".param k= 1 * $", 2 / 3),
+        (".param k= 1 + $\n+ j=1", 3 / 4),
+    ],
+)
+def test_a_dollar_that_ends_a_line_is_the_parameter_of_an_included_file(
+    solver: Solver, tmp_path: Path, param: str, expected: float
+) -> None:
+    (tmp_path / "p.inc").write_text(".param $=2\n")
+    text = _K.format(f".include p.inc\n{param}")
+    result = run(solver, tmp_path, text)
+    assert result.ok, result.log
+    assert result.voltage("b") == pytest.approx(expected, rel=1e-6)
+    parse(SourceText(text), Dialect.LTSPICE)
+
+
+@pytest.mark.parametrize(
+    "param", [".param k= $\n+ 2", ".param k= $ ", ".param k= 2 $", ".options reltol= $ x"]
+)
 def test_a_dollar_that_stops_ltspice_stops_the_library(
     solver: Solver, tmp_path: Path, param: str
 ) -> None:

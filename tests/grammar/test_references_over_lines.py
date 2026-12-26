@@ -30,7 +30,7 @@ _BREAKS = {
         " $ v(zz)\n+ ",
     ),
 }
-# A statement, "|" where it breaks. "$" starts a comment on LTspice only with a blank on both
+# A statement, "|" where it breaks. "$" starts a comment on LTspice only with a space on both
 # sides, and "//" is none there; on ngspice both start one anywhere.
 _STATEMENTS = {
     Dialect.NGSPICE: (
