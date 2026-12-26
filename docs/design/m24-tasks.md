@@ -1,6 +1,6 @@
 # M24 task list — comments between `+` lines, `noiseless`, and commas
 
-> **Status:** ACTIVE (implemented 2026-12-25; in review)
+> **Status:** READY FOR REVIEW (implemented and reviewed 2026-12-26; awaiting the maintainer)
 > **Follows:** [v1.3-plan.md](./v1.3-plan.md) section 6. **Decision:** [0042](../decisions/0042-comments-between-continuation-lines.md) (proposed), which also amends [0041](../decisions/0041-non-strict-mode.md).
 > **Governed by:** [architecture.md](../architecture.md) §2, §6, §7, §10, §11, §19; decisions [0003](../decisions/0003-grammar-composition-and-opaque-regions.md), [0007](../decisions/0007-edit-lifecycle-and-edit-semantics.md), [0019](../decisions/0019-transmission-lines.md) item 11, [0024](../decisions/0024-the-1-0-public-api.md) item 3, [0040](../decisions/0040-statement-and-instance-parameter-edits.md) item 2.
 
