@@ -41,7 +41,7 @@ The text does not match the dialect's grammar. The library does not guess: it st
 
 ```
 
-Two of the refusals are forms that [`strict=False`](./non-strict.md) reads, and their messages say so: a netlist without `.end`, and a source function without parentheses.
+Two of the refusals are forms that [`strict=False`](./non-strict.md) reads, and their messages say so: a netlist without `.end`, and a source function without parentheses (except LTspice's `PWL`, whose message only asks for the parentheses).
 
 ```python
 >>> try:
