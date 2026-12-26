@@ -45,3 +45,4 @@ them. Use [the decision record template](TEMPLATE.md).
 - [0040 — Removing parameters and models, adding a model, and `MISSING_INSTANCE_PARAM`](0040-statement-and-instance-parameter-edits.md)
 - [0041 — A non-strict read mode, and `to_strict()`](0041-non-strict-mode.md)
 - [0042 — Comments and blank lines between `+` lines, and LTspice's model flag and commas](0042-comments-between-continuation-lines.md)
+- [0043 — Library files, and the title warning](0043-library-files.md)
