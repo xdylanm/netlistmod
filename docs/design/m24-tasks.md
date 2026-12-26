@@ -870,4 +870,3 @@ The solver files changed can run alone while you work. The first run after a `.l
   - The `RecursionError` message is neutral; the reference scan of a long expression no longer recurses.
   - **Seen, not changed:** LTspice stops on `.param k=$ c` (no blank before `$`) and on a tab beside the `$`, and the library reads `$` there as before.
 - **Verification after the second review (2026-12-25).** `ruff check`, `ruff format --check` and the three `mypy` runs are clean. `tests/grammar tests/roundtrip`: 8270 passed. `tests/document tests/edits tests/architecture` with the docs and other non-solver tests: 7852 passed, 4 skipped. Solver tests: ngspice and shared files 1711 passed; LTspice and export 1857 passed; xyce 2545 passed.
-
