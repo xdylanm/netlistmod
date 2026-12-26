@@ -10,7 +10,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from netlistmod import DiagnosticCode, EditError, Netlist
+from netlistmod import DiagnosticCode, EditError, Netlist, ValueList
 from tests.support.dialects import current_dialect, is_ltspice, ltspice_only, ngspice_only
 
 Operation = Callable[[Netlist], Netlist]
@@ -154,7 +154,9 @@ def test_a_cpl_matrix_is_set_and_removed_whole() -> None:
     edited = netlist.set_model_param("pmod", "R", "2 0.1 2")
     assert "+R=2 0.1 2\n" in edited.source.text
     model = edited.models["pmod"][0]
-    assert [value.text for value in model.params[1].value.values] == ["2", "0.1", "2"]
+    matrix = model.params[1].value
+    assert isinstance(matrix, ValueList)
+    assert [value.text for value in matrix.values] == ["2", "0.1", "2"]
     removed = netlist.remove_model_param("pmod", "R")
     assert "+R=" not in removed.source.text and "+L=50n\n" in removed.source.text
 
