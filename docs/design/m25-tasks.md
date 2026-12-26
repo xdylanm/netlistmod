@@ -1,6 +1,6 @@
 # M25 task list — library files
 
-> **Status:** ACTIVE (implemented 2026-12-26; in review)
+> **Status:** READY FOR REVIEW (implemented and reviewed 2026-12-26; awaiting the maintainer)
 > **Follows:** [v1.3-plan.md](./v1.3-plan.md) section 7. **Issue:** [#54](https://github.com/xdylanm/netlistmod/issues/54). **Decision:** [0043](../decisions/0043-library-files.md) (proposed).
 > **Governed by:** [architecture.md](../architecture.md) §2, §5, §6, §7, §8, §10, §17, §21; decisions [0007](../decisions/0007-edit-lifecycle-and-edit-semantics.md), [0012](../decisions/0012-carried-limits.md) item 6, [0024](../decisions/0024-the-1-0-public-api.md) items 3 and 10, [0039](../decisions/0039-per-user-parser-cache.md), [0041](../decisions/0041-non-strict-mode.md).
 
