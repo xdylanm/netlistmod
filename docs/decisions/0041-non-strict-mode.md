@@ -15,6 +15,7 @@
      | A source function without parentheses, as the last thing on a V or I line except the parameters below | ngspice, LTspice | `NG-NST-002`, `LT-NST-002` |
 
      - The functions are those the dialect reads with parentheses. The arguments are numbers and delimited expressions, separated by blanks or single commas.
+     - On LTspice a PWL takes two arguments at least: LTspice runs `PWL 0` and stops on `PWL(0)`, so one value has no strict form there.
      - What may follow: on ngspice, `r=` and `td=` after PWL. On LTspice, the parameters of the line (`Rser=`, `Cpar=`, `Trigger=`, `tripdv=`, `tripdt=` on V; the trigger ones and `load` on I).
      - DC and AC go before the function. `SIN 0 1 1k AC 1` stays refused.
      - Functions without parentheses are strict syntax on xyce, and nothing changes there.

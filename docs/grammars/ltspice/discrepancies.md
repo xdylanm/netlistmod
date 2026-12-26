@@ -50,6 +50,7 @@ of the `*_rejects` families.
 | LTspice 26.1.1 | Library behaviour | Evidence |
 |---|---|---|
 | `PULSE 0 1 1u`, with no parentheses, runs. | `ParseError`: the reference writes them (decision 0013). In strict mode only: read with `strict=False` (`LT-NST-002`). | `test_forms_that_run_and_the_library_refuses` |
+| `PWL 0`, one value with no parentheses, runs, although LTspice stops on `PWL(0)`. | `ParseError` in both modes (`LT-NST-002`): it has no strict form that LTspice runs. | `tests/solver/test_ltspice_non_strict.py::test_a_one_value_pwl_runs_bare_and_stops_in_parentheses`; `tests/grammar/test_non_strict_functions.py::test_what_is_not_on_the_list_is_refused` |
 | `PWL(file=x.txt)` runs. | `ParseError`: the reference writes `PWL FILE=`. | `test_forms_that_run_and_the_library_refuses` |
 | `PULSE(…) m=2` runs. | `ParseError`: the reference gives V no `m`. | `test_forms_that_run_and_the_library_refuses` |
 | Two `REPEAT` blocks in a row run. | `ParseError`: the reference shows one. | `test_forms_that_the_reference_does_not_show_are_refused` |

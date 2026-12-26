@@ -2,9 +2,15 @@
 // appended to ngspice.lark, so it extends and overrides that grammar's own rules; it is not a
 // grammar by itself.
 
-// The netlist may end without `.end`.
+// The netlist may end without `.end`, and the end of the text then counts as a line end. The
+// three terminals are the overlay's own, with a lookahead for a line end widened to the end of
+// the text: without that they read what they leave to another terminal before a line end, a
+// `\\` that ends the last line and a brace or quote that does not close on it.
 // spec: NG-NST-001
 %override start: first_line line* end_stmt?
+%override TEXT.2: /(?:[^ \t\r\n;$'"\/\\]|\/(?!\/)|\\(?!\\(?:\r?\n|$)))(?:[^\r\n;$'"\/\\]|\/(?!\/)|\\(?!\\(?:\r?\n|$))|\r(?!\n))*/
+%override B_PIECE.4: /(?![A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))(?!(?:\{[^{}\r\n]*\}|'[^'\r\n]*')[ \t]*(?:\r?\n|$|[;$]|\/\/|(?:,(?:[ \t]|\r?\n[ \t]*\+|(?:[;$]|\/\/)[^\r\n]*(?=\r?\n[ \t]*\+)|\\\\\r?\n)*)?[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=)))(?:(?:[^ \t\r\n;$'\"\/\\,]|,(?!(?:[ \t]|\r?\n[ \t]*\+|(?:[;$]|\/\/)[^\r\n]*(?=\r?\n[ \t]*\+)|\\\\\r?\n)*[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))|\/(?!\/)|\\(?!\\(?:\r?\n|$)))|[ \t]+(?!(?:,(?:[ \t]|\r?\n[ \t]*\+|(?:[;$]|\/\/)[^\r\n]*(?=\r?\n[ \t]*\+)|\\\\\r?\n)*)?[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))(?=(?:[^ \t\r\n;$'\"\/\\]|\/(?!\/)|\\(?!\\(?:\r?\n|$)))))+/i
+%override OPEN_FORMULA.5: /(?:\{[^{}\r\n]*|'[^'\r\n]*)(?![^\r\n]|\r[^\n])(?:\r?\n[ \t]*\+[^\r\n]*)*/
 
 // A source function without its parentheses, up to the end of the line. bare_fn holds the first
 // argument, because after the name a blank starts either the list or the argument.

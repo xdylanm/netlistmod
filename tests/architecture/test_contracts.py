@@ -80,17 +80,16 @@ def _regex_imports(root: Path) -> list[str]:
 
 def _dropped_read_modes(root: Path) -> list[str]:
     """Where a module of ``document/`` or ``edit/`` under ``root`` could parse without the mode of
-    its netlist (M23): every parse there is a ``parse_as`` of a netlist's ``ReadMode``."""
+    its netlist (M23): every parse there is a ``parse_as`` of a netlist's ``ReadMode``. ``edit/``
+    builds no netlist from a constructor that takes the mode apart, and no ``ReadMode`` but in
+    ``to_strict``."""
     violations: list[str] = []
     for path in sorted((*root.glob("document/**/*.py"), *root.glob("edit/**/*.py"))):
         where = path.relative_to(root).as_posix()
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        from_source = {
-            id(node)
-            for function in ast.walk(tree)
-            if isinstance(function, ast.FunctionDef) and function.name == "from_source"
-            for node in ast.walk(function)
-        }
+        from_source = _nodes_in(tree, "from_source")
+        to_strict = _nodes_in(tree, "to_strict")
+        load = _nodes_in(tree, "load")
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom):
                 violations.extend(
@@ -103,8 +102,14 @@ def _dropped_read_modes(root: Path) -> list[str]:
             called = _last_name(node.func)
             if called in {"parse", "parse_tree"}:
                 violations.append(f"{where}: calls {called}")
-            elif called == "ReadMode" and where.startswith("edit/") and where != "edit/api.py":
+            elif called == "ReadMode" and where.startswith("edit/") and id(node) not in to_strict:
                 violations.append(f"{where}: builds a ReadMode")
+            elif (
+                called in {"from_text", "from_source", "load"}
+                and where.startswith("edit/")
+                and not (id(node) in load and _passes_the_mode_on(node))
+            ):
+                violations.append(f"{where}: calls {called}")
             elif called == "parse_as":
                 mode = node.args[1] if len(node.args) == 2 else None
                 carried = mode is not None and _last_name(mode) in {"mode", "_mode"}
@@ -119,6 +124,32 @@ def _dropped_read_modes(root: Path) -> list[str]:
                 if not (carried or made):
                     violations.append(f"{where}:{node.lineno}: parse_as without the mode")
     return violations
+
+
+def _nodes_in(tree: ast.AST, name: str) -> set[int]:
+    return {
+        id(node)
+        for function in ast.walk(tree)
+        if isinstance(function, ast.FunctionDef) and function.name == name
+        for node in ast.walk(function)
+    }
+
+
+def _passes_the_mode_on(node: ast.Call) -> bool:
+    """Whether ``node`` is ``super().load(...)`` with ``rkm=rkm`` and ``strict=strict``, as the
+    editable class's own ``load`` calls it."""
+    passed = {
+        keyword.arg
+        for keyword in node.keywords
+        if isinstance(keyword.value, ast.Name) and keyword.value.id == keyword.arg
+    }
+    func = node.func
+    return (
+        isinstance(func, ast.Attribute)
+        and isinstance(func.value, ast.Call)
+        and _last_name(func.value.func) == "super"
+        and {"rkm", "strict"} <= passed
+    )
 
 
 def _last_name(node: ast.expr) -> str:
@@ -280,12 +311,30 @@ def test_the_read_mode_guard_detects_deliberate_violations(tmp_path: Path) -> No
         "parse(text, netlist.dialect, rkm=netlist.rkm)\n"
         "parse_as(text, ReadMode(netlist.dialect, False, True))\n"
         "parse_as(text, other)\n"
-        "parse_as(text, netlist._mode)\n",
+        "parse_as(text, netlist._mode)\n"
+        "Netlist.from_text(text, dialect=netlist.dialect)\n"
+        "netlist.from_source(source, dialect=netlist.dialect, rkm=netlist.rkm)\n"
+        "Netlist.load(path, dialect=netlist.dialect)\n",
+        encoding="utf-8",
+    )
+    (edit / "api.py").write_text(
+        "class Netlist:\n"
+        "    def apply(self, plan):\n"
+        "        return apply_plan(plan, mode=ReadMode(self.dialect, self.rkm))\n"
+        "    def to_strict(self):\n"
+        "        return apply_plan(mode=ReadMode(self.dialect, self.rkm))\n"
+        "    def load(cls, path, dialect, rkm, strict):\n"
+        "        return super().load(path, dialect=dialect, rkm=rkm)\n",
         encoding="utf-8",
     )
 
     assert sorted(_dropped_read_modes(tmp_path)) == [
+        "edit/api.py: builds a ReadMode",
+        "edit/api.py: calls load",
         "edit/bad.py: builds a ReadMode",
+        "edit/bad.py: calls from_source",
+        "edit/bad.py: calls from_text",
+        "edit/bad.py: calls load",
         "edit/bad.py: calls parse",
         "edit/bad.py: imports parse",
         "edit/bad.py:3: parse_as without the mode",

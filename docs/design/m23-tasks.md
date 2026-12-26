@@ -45,6 +45,7 @@ Transient waveforms compared with the parenthesised form, on V and I. xyce alrea
 | `+` after the name or between arguments; a comment there or at the end; ngspice `\\` | same | same | read |
 | a value, DC, AC, AC with a phase, before | same | same | read |
 | PWL with `r=0`, `r = 0`, `td=1u` after | same | — | read |
+| PWL with one value | same | **stops in parentheses**, runs without | ngspice reads; LTspice refuses |
 | V: `Rser=`, `Cpar=` before or after; `Trigger=`, `tripdv=`, `tripdt=` after; I: `load` after | — | same | read |
 | `(` in place of the blanks, or inserted after a comment or a `+` line | same | same | what `to_strict()` writes |
 | a comma after the name; a trailing comma; a bare name as an argument | runs | **stops** | refused |
@@ -93,9 +94,15 @@ The three new fragments, in `src/netlistmod/grammar/`. A fragment is appended to
 // appended to ngspice.lark, so it extends and overrides that grammar's own rules; it is not a
 // grammar by itself.
 
-// The netlist may end without `.end`.
+// The netlist may end without `.end`, and the end of the text then counts as a line end. The
+// three terminals are the overlay's own, with a lookahead for a line end widened to the end of
+// the text: without that they read what they leave to another terminal before a line end, a
+// `\\` that ends the last line and a brace or quote that does not close on it.
 // spec: NG-NST-001
 %override start: first_line line* end_stmt?
+%override TEXT.2: /(?:[^ \t\r\n;$'"\/\\]|\/(?!\/)|\\(?!\\(?:\r?\n|$)))(?:[^\r\n;$'"\/\\]|\/(?!\/)|\\(?!\\(?:\r?\n|$))|\r(?!\n))*/
+%override B_PIECE.4: /(?![A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))(?!(?:\{[^{}\r\n]*\}|'[^'\r\n]*')[ \t]*(?:\r?\n|$|[;$]|\/\/|(?:,(?:[ \t]|\r?\n[ \t]*\+|(?:[;$]|\/\/)[^\r\n]*(?=\r?\n[ \t]*\+)|\\\\\r?\n)*)?[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=)))(?:(?:[^ \t\r\n;$'\"\/\\,]|,(?!(?:[ \t]|\r?\n[ \t]*\+|(?:[;$]|\/\/)[^\r\n]*(?=\r?\n[ \t]*\+)|\\\\\r?\n)*[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))|\/(?!\/)|\\(?!\\(?:\r?\n|$)))|[ \t]+(?!(?:,(?:[ \t]|\r?\n[ \t]*\+|(?:[;$]|\/\/)[^\r\n]*(?=\r?\n[ \t]*\+)|\\\\\r?\n)*)?[A-Za-z_][A-Za-z0-9_]*[ \t]*=(?!=))(?=(?:[^ \t\r\n;$'\"\/\\]|\/(?!\/)|\\(?!\\(?:\r?\n|$)))))+/i
+%override OPEN_FORMULA.5: /(?:\{[^{}\r\n]*|'[^'\r\n]*)(?![^\r\n]|\r[^\n])(?:\r?\n[ \t]*\+[^\r\n]*)*/
 
 // A source function without its parentheses, up to the end of the line. bare_fn holds the first
 // argument, because after the name a blank starts either the list or the argument.
@@ -153,14 +160,16 @@ bare_arg: (SEP | CSEP | BS_CONT) (NUMBER | BRACE_FORMULA | QUOTE_FORMULA)
 %extend _ida: _bare_i
 %extend _iam: _bare_i
 %extend _ia: _bare_i
-_bare_v: bare_fn _bare_v_args
+_bare_v: bare_fn _bare_v_args | bare_pwl bare_arg _bare_v_args
 _bare_v_args: bare_arg _bare_v_args | (v_param | trigger_param) _bare_v_params | _line_end
 _bare_v_params: (v_param | trigger_param) _bare_v_params | _line_end
-_bare_i: bare_fn _bare_i_args
+_bare_i: bare_fn _bare_i_args | bare_pwl bare_arg _bare_i_args
 _bare_i_args: bare_arg _bare_i_args | (trigger_param | load_flag) _bare_i_params | _line_end
 _bare_i_params: (trigger_param | load_flag) _bare_i_params | _line_end
-bare_fn: SEP (PULSE_KW | EXP_KW | SFFM_KW | SIN_KW | SINE_KW | PWL_KW) bare_first
+bare_fn: SEP (PULSE_KW | EXP_KW | SFFM_KW | SIN_KW | SINE_KW) bare_first
        | (SEP | TRAILING_COMMENT) bare_fn
+bare_pwl: SEP PWL_KW bare_first
+        | (SEP | TRAILING_COMMENT) bare_pwl
 bare_first: SEP (NUMBER | EMBEDDED | BRACE_FORMULA | QUOTE_FORMULA)
           | (SEP | TRAILING_COMMENT) bare_first
 bare_arg: (SEP | CSEP) (NUMBER | EMBEDDED | BRACE_FORMULA | QUOTE_FORMULA)
@@ -223,10 +232,10 @@ def _end_last_line(source: SourceText, error: UnexpectedToken) -> Tree[Token] | 
 
   `interactive_parser` may be `None` and its methods are untyped: guard and annotate as `_missing_after_line_end` does. The empty token keeps every span inside the text. An empty text stays refused.
 
-**Strict messages.** Only the reasons change; both are found without the non-strict parser.
+**Strict messages.** Only the reasons change; both are found without the non-strict parser, and no error of a non-strict parse carries them.
 
 - `_MISSING_END` becomes ``the netlist must end with `.end`, which is missing; strict=False reads it without``.
-- A function whose arguments start without a parenthesis: ``the arguments of `SIN` go in parentheses; strict=False also reads them without, at the end of the line``, with ``("`(`",)`` as `expected`, at the first argument. In `_map_error`, just before `_named_refusal`: the source at the error starts with a digit, `.`, `+`, `-`, `{`, `'` or `"`, `LPAR` is in `error.expected`, and the last value on the stack that is not a `SEP`, `TRAILING_COMMENT` or `BS_CONT` token is one of the dialect's function keywords (a per-dialect table: ngspice the nine of the fragment, LTspice six, xyce none). `SIN foo 1` keeps today's message.
+- A function whose arguments start without a parenthesis: ``the arguments of `SIN` go in parentheses; strict=False also reads them without, at the end of the line``, with ``("`(`",)`` as `expected`, at the first argument. In `_map_error`, only for a strict parse, just before `_named_refusal`: `LPAR` is in `error.expected`; the last value on the stack that is not a `SEP`, `TRAILING_COMMENT` or `BS_CONT` token is one of the dialect's function keywords (a per-dialect table: ngspice the nine of the fragment, LTspice six, xyce none), with at least one such token after it; and at the error stands what a number or delimited-expression terminal of the strict grammar reads. LTspice's `PWL` gets the reason without `; strict=False …`, since non-strict mode refuses it with one value. `SIN foo 1` keeps today's message. The missing-`.end` reason is left out for a non-strict parse and for an empty text.
 
 ### 4.3 Nodes
 
@@ -415,9 +424,10 @@ The last command prints nothing. The first run after a `.lark` change builds the
 - **2026-12-25, planning.** Section 3 and the tables of section 4 are the output of the solvers and of the prototype.
 - **Later forms (not M23).** Solvers also run the refused rows of 3.2 that say "runs" for their dialect. Each could join the list in a minor release.
 - **2026-12-25, implementation.** What differs from the plan, or was found while doing it:
-  - **Open: `to_strict()` and a one-value PWL on LTspice.** LTspice 26.1.1 runs `PWL 0`, `PWL 1` and `PWL 1u`, but stops on `PWL(0)`, `PWL(1)` and `PWL(1u)` ("Expected PWL exp..."). The library does not count arguments, so for such a source `to_strict()` writes a netlist that LTspice stops on. Not handled in code.
+  - **A one-value PWL on LTspice (review).** LTspice 26.1.1 runs `PWL 0`, `PWL 1` and `PWL 1u`, but stops on `PWL(0)`, `PWL(1)` and `PWL(1u)` ("Expected PWL exp..."), so the non-strict grammar takes two arguments at least (`bare_pwl bare_arg`). LTspice stops on any odd number of three or more in both forms, so those stay accepted; ngspice stops on one value in both forms.
   - A last line of only blanks without a line end is not a `BlankLine` item: the blanks end the span of the item before it, so the items are not equal to those with `.end` (T3).
   - A text of one line end (an empty title) is accepted in non-strict mode, as `\n.end\n` is in strict mode. Only the empty text is refused.
   - `SIN 1`, one argument, stops ngspice (V and I) and LTspice (I) with and without parentheses; the solver tests assert both stop.
   - `plan.end_last_line` is not conditional on the mode, since `to_strict()` applies its plan in a strict mode; it returns the plan itself whenever a strict netlist could be edited.
   - `ruff format` had not been run on the code blocks of this document; it is now.
+  - **A last line without its line end (review).** ngspice's `TEXT`, `B_PIECE` and `OPEN_FORMULA` look ahead for a line end and, at the end of the text, read what they leave to another terminal before one (a last `\\`, an unclosed `{` or `'`). The ngspice fragment overrides the three with the end of the text counted as a line end; a test holds each to the overlay's own apart from that lookahead. `OPEN_FORMULA` uses `(?![^\r\n]|\r[^\n])`, since `$` there would take it out of Lark's collision check.

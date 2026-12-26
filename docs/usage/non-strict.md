@@ -40,8 +40,11 @@ Some details:
   `TRNOISE` and `TRRANDOM`. The arguments are numbers and delimited expressions, separated by
   blanks or single commas. A bare parameter name, a comma after the function's name and a trailing
   comma are refused.
+- On LTspice a `PWL` takes two values at least: LTspice runs `PWL 0` but stops on `PWL(0)`, so
+  one value is refused.
 - Only what the line itself takes may follow the arguments: `r=` and `td=` on an ngspice `PWL`;
-  `Rser=`, `Cpar=`, `Trigger=`, `tripdv=`, `tripdt=` on an LTspice V; `load` on an LTspice I. `DC`,
+  `Rser=`, `Cpar=`, `Trigger=`, `tripdv=`, `tripdt=` on an LTspice V; `Trigger=`, `tripdv=`,
+  `tripdt=` and `load` on an LTspice I. `DC`,
   `AC`, `portnum`, `z0`, `DISTOF1`, a `PWL` scale factor and `REPEAT` after a function without
   parentheses are refused, although the solver runs them.
 - The values before the function (a value, `DC`, `AC`) are as in strict mode.

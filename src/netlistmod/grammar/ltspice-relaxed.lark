@@ -8,7 +8,9 @@
 
 // A source function without its parentheses, up to the end of the line. bare_fn holds the first
 // argument, because after the name a blank starts either the list or the argument. The parameters
-// the line itself takes may follow the arguments; DC, AC and a scale factor may not.
+// the line itself takes may follow the arguments; DC, AC and a scale factor may not. A PWL takes two
+// arguments at least (bare_pwl, then a bare_arg): LTspice runs `PWL 0` and stops on `PWL(0)`, so
+// one value has no strict form.
 // spec: LT-NST-002
 %extend _v0: _bare_v
 %extend _vq: _bare_v
@@ -29,14 +31,16 @@
 %extend _ida: _bare_i
 %extend _iam: _bare_i
 %extend _ia: _bare_i
-_bare_v: bare_fn _bare_v_args
+_bare_v: bare_fn _bare_v_args | bare_pwl bare_arg _bare_v_args
 _bare_v_args: bare_arg _bare_v_args | (v_param | trigger_param) _bare_v_params | _line_end
 _bare_v_params: (v_param | trigger_param) _bare_v_params | _line_end
-_bare_i: bare_fn _bare_i_args
+_bare_i: bare_fn _bare_i_args | bare_pwl bare_arg _bare_i_args
 _bare_i_args: bare_arg _bare_i_args | (trigger_param | load_flag) _bare_i_params | _line_end
 _bare_i_params: (trigger_param | load_flag) _bare_i_params | _line_end
-bare_fn: SEP (PULSE_KW | EXP_KW | SFFM_KW | SIN_KW | SINE_KW | PWL_KW) bare_first
+bare_fn: SEP (PULSE_KW | EXP_KW | SFFM_KW | SIN_KW | SINE_KW) bare_first
        | (SEP | TRAILING_COMMENT) bare_fn
+bare_pwl: SEP PWL_KW bare_first
+        | (SEP | TRAILING_COMMENT) bare_pwl
 bare_first: SEP (NUMBER | EMBEDDED | BRACE_FORMULA | QUOTE_FORMULA)
           | (SEP | TRAILING_COMMENT) bare_first
 bare_arg: (SEP | CSEP) (NUMBER | EMBEDDED | BRACE_FORMULA | QUOTE_FORMULA)
