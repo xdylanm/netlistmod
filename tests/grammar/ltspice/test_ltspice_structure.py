@@ -142,7 +142,8 @@ def test_a_continuation_follows_across_comment_and_blank_lines() -> None:
     element = _item("R1 a 0\n+ 1k ; c\n+ m=2")
     assert isinstance(element, Resistor) and element.params[0].name == "m"
     assert _item("R1 a 0 ; before the value\n+ 1k").value.text == "1k"
-    # As LTspice joins them (discrepancies.md; test_continuation_comments.py has the rest).
+    # As LTspice joins them (discrepancies.md; test_continuation_comments.py in the folder above
+    # has the rest).
     assert _item("R1 a 0\n* c\n+ 1k").value.text == "1k"
     assert _item("R1 a 0\n\n+ 1k").value.text == "1k"
 

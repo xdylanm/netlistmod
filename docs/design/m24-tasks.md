@@ -10,7 +10,7 @@
 - **#53:** `noiseless` on an LTspice `.model`, in non-strict mode only.
 - **#69:** LTspice refuses a comma right after the subcircuit's name on an X line, right after `.param`, and right after a `.model`'s type (added by the maintainer during implementation, 2026-12-25).
 - **#70:** `remove_model_param` takes the comma with the parameter.
-- **#72** (added by the maintainer after the review, 2026-12-25): LTspice, a `$` comment after `.param k=` is a comment, and no `$` with a blank on both sides is read as a value or name.
+- **#72** (added by the maintainer after the review, 2026-12-25): LTspice, a `$` comment after `.param k=` is a comment, and no `$` with a space on both sides is read as a value or name.
 - **Not in M24:** `core.lark`'s rules and `xyce.lark`; a brace or quote that runs over lines; the lines inside `.control` and `.if` blocks; `noiseless=1` on a `.model`; library files (M25).
 
 ## 2. Rules for the implementer
@@ -777,7 +777,7 @@ Message: ``the expression of `B1` holds the comment `* c` (line 3); the edit wou
   - `tests/architecture/test_contracts.py::test_terminals_outside_strict_collision_checking_are_known`: add `SEP` and `_JOIN` for both dialects and `OPEN_FORMULA` for ngspice, in both modes.
 
 [x] **T2 — Solver tests for #52.** `tests/solver/test_ltspice_discrepancies.py::test_a_continuation_across_other_lines_runs_but_the_library_rejects_it` and `tests/solver/test_ngspice_solver_structure.py::test_continuation_across_comment_and_blank_is_solver_leniency` now assert that the library loads the text and the solver gives the result of the clean line; rename both.
-  - New `tests/solver/test_continuation_comments.py`: the "joins" rows of 3.1 on six kinds of statement for each solver, and the rows that stop or lose the line.
+  - New `tests/solver/test_continuation_comment_results.py`: the "joins" rows of 3.1 on six kinds of statement for each solver, and the rows that stop or lose the line.
 
 [x] **T3 — Corpus and round trips for #52.** One new accept file for each dialect, `continuation_comments.cir`, in `document_basic` (ngspice) and `statements_basic` (LTspice), with a commented-out parameter in a `.model`, a `.subckt` header and an X line. Manifest entries, and the snapshot entry on ngspice.
   - The property tests in `tests/edits/test_edit_properties.py` generate comment and blank lines before `+` lines.
@@ -864,9 +864,11 @@ The solver files changed can run alone while you work. The first run after a `.l
   - **Seen, older than M24, not changed:** ngspice stops on `v (b)` in a B expression, which the library loads; on LTspice `.param k= $ c` / `+ 2` reads `$` as the value of `k`; a comma can move into an earlier line's comment on removal (`.param p=1 ; c` / `+ q=2,` / `+ r=3`, remove `q`).
 - **Verification after the review (2026-12-25).** `ruff check`, `ruff format --check` and the three `mypy` runs are clean. `tests/grammar tests/roundtrip`: 8157 passed. `tests/document tests/edits tests/architecture` with the docs and other non-solver tests: 7846 passed, 4 skipped, 6 failed on an old message text and a renamed test; fixed, and those files with the architecture and docs tests rerun: 2833 passed, 2 skipped. Solver tests: ngspice and shared files 1711 passed; LTspice and export 1845 passed; xyce 2545 passed.
 - **2026-12-25, second review.** Scope gains [#72](https://github.com/xdylanm/netlistmod/issues/72) (decision 0042 item 8).
-  - A `.param` value takes a comment after its `=`; `_refuse_dollar_field` in `model/transform.py` refuses a `$` field with a blank on both sides. A lookaround in the terminals would have taken `WORD` out of Lark's collision check, and a lone `$` at a line end is a node name that loads.
+  - A `.param` value takes a comment after its `=`; `_refuse_dollar_field` in `model/transform.py` refuses a `$` field with a space on both sides. A lookaround in the terminals would have taken `WORD` out of Lark's collision check, and a lone `$` at a line end is a node name that loads.
   - Relatives found, all silently misread before and now refused: `.options` items (`reltol= $ x`), a `.param` expression ending in an operator before the comment, and a `.param` value with a comment line before the `+` line.
   - `noiseless` is read on a level 2 SW: LTspice runs it with a negative `vh`. The other refused type and level pairs were probed with and without the flag.
   - The `RecursionError` message is neutral; the reference scan of a long expression no longer recurses.
   - **Seen, not changed:** LTspice stops on `.param k=$ c` (no blank before `$`) and on a tab beside the `$`, and the library reads `$` there as before.
+- **2026-12-26, third review.** A `$` with no space after it at a line end is a name again, as before M24 (`.param k= $` runs where an included file defines `.param $=2`); `.param k= $ ` with a space after it stays refused, as LTspice stops on it. The solver test file is renamed to `test_continuation_comment_results.py`: it shared its name with the grammar one, which stops a plain `pytest` at collection.
 - **Verification after the second review (2026-12-25).** `ruff check`, `ruff format --check` and the three `mypy` runs are clean. `tests/grammar tests/roundtrip`: 8270 passed. `tests/document tests/edits tests/architecture` with the docs and other non-solver tests: 7852 passed, 4 skipped. Solver tests: ngspice and shared files 1711 passed; LTspice and export 1857 passed; xyce 2545 passed.
+- **Verification after the third review (2026-12-26).** `ruff check`, `ruff format --check` and the three `mypy` runs are clean, and `pytest --co tests` collects. `tests/grammar tests/roundtrip`: 8280 passed. `tests/architecture` with the docs and corpus manifest tests: 2653 passed. `tests/edits`: 3169 passed, 2 skipped. LTspice solver files, export, spike and the renamed file: 1930 passed.

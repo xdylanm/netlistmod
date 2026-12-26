@@ -1,4 +1,4 @@
-"""A "$" with a blank on both sides starts a comment and is never a value or a name (#72)."""
+"""A "$" with a space on both sides starts a comment and is never a value or a name (#72)."""
 
 from __future__ import annotations
 
@@ -45,6 +45,7 @@ def test_the_value_is_read_from_the_plus_line(
         ".param k= $ c\n* x\n+ 2",
         ".param k= $\n+ 2",
         ".param k= 2 $",
+        ".param k= $ ",
         ".param k=1 + $ c\n+ 1",
         ".param i = a + $ c\n+ b",
         ".options reltol= $ x",
@@ -57,6 +58,25 @@ def test_the_value_is_read_from_the_plus_line(
 def test_elsewhere_the_line_is_refused(text: str, strict: bool) -> None:
     with pytest.raises(ParseError):
         parse(SourceText(f"t\n{text}\n.end\n"), Dialect.LTSPICE, strict=strict)
+
+
+@pytest.mark.parametrize("strict", [True, False])
+@pytest.mark.parametrize(
+    ("text", "values"),
+    [
+        (".param k= $", [("k", "$")]),
+        (".param k $", [("k", "$")]),
+        (".param k= 1 * $", [("k", "1 * $")]),
+        (".param k= 1 + $\n+ j=1", [("k", "1 + $"), ("j", "1")]),
+    ],
+)
+def test_a_dollar_that_ends_a_line_is_still_a_name(
+    text: str, values: list[tuple[str, str]], strict: bool
+) -> None:
+    # No space follows it, so it is no comment: LTspice reads it where `.param $=2` is included.
+    statement = _statement(text, strict=strict)
+    assert [(a.name, a.value.text) for a in statement.assignments] == values
+    assert not statement.trailing_comments
 
 
 @pytest.mark.parametrize(

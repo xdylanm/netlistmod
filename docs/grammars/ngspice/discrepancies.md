@@ -14,7 +14,7 @@ strict parser rejects the same input.
 | Silently ignores an element after `.end`. | Rejects content after `.end`. | `test_element_after_end_is_ignored_by_solver_rejected_by_parser` |
 | Runs a `.control` block placed after `.end`. | Rejects a block after `.end`. | `test_control_block_after_end_runs_but_parser_rejects` |
 | Joins a `+` continuation across intervening `*` comments and blank lines, which the manual does not allow. | Reads it too (`NG-CNT-001`; [decision 0042](../../decisions/0042-comments-between-continuation-lines.md)). A split inside a field (around `=`, inside parentheses) is still refused. | `test_a_continuation_across_comment_and_blank_lines_reads_as_the_solver_does` |
-| Joins a `+` line across a whole `$`, `//` or `#` line. | `ParseError`: these are not comment lines (decision 0042). | `tests/solver/test_continuation_comments.py::test_ngspice_runs_a_dollar_slash_or_hash_line` |
+| Joins a `+` line across a whole `$`, `//` or `#` line. | `ParseError`: these are not comment lines (decision 0042). | `tests/solver/test_continuation_comment_results.py::test_ngspice_runs_a_dollar_slash_or_hash_line` |
 | Ignores a `+` line after `.end`. | Rejects a continuation after `.end`. | `test_plus_after_end_is_ignored_by_solver_rejected_by_parser` |
 | Accepts a standalone `//` line. | Rejects it: `//` is an end-of-line comment after a command (§2.4.4), not a comment line. | `test_double_slash_comment_probe` |
 | Rejects an unknown dot-command after `.end`. | Rejects it as well. | `test_unknown_dot_command_after_end_fails_in_both` |

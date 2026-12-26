@@ -39,6 +39,6 @@ tests:
 - tests/grammar/ltspice/test_ltspice_commas.py::test_the_other_commas_still_load
 - tests/solver/test_ltspice_discrepancies.py::test_a_comma_right_after_a_name_stops_ltspice_and_the_library
 notes: name=value, name value (L11, observed), bare expressions (documented; Formula with an empty delimiter).
-  A `$` or `;` comment may end the line after `=`, with the value on the `+` line; a `$` with a blank on both sides is
+  A `$` or `;` comment may end the line after `=`, with the value on the `+` line; a `$` with a space on both sides is
   never a value or a name (#72).
   time, temper and hertz are ordinary names. A comma right after `.param` stops LTspice and is refused (decision 0042).

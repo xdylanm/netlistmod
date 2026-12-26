@@ -133,7 +133,7 @@ EMBEDDED.4: /[0-9]+(?:meg|mil|[tgkmunpfr]|µ|μ)[0-9]+/i
 %extend model_param_first: WORD EQ (EMBEDDED | MODEL_BARE)
                          | MODEL_TEXT_KW EQ (STRING_VALUE | WORD)
 MODEL_TEXT_KW.3: /(?:mfg|type)(?=[ \t]*=)/i
-MODEL_BARE.5: /(?!(?<= )\$(?: |\r?\n|$))(?![+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:e[+-]?[0-9]+)?(?:[^\W\d_]*|(?:meg|mil|[tgkmunpfr]|µ|μ)[0-9]+)(?:[ \t\r\n,)]|$))[^ \t\r\n=(),{}'"|;]+/i
+MODEL_BARE.5: /(?!(?<= )\$ )(?![+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:e[+-]?[0-9]+)?(?:[^\W\d_]*|(?:meg|mil|[tgkmunpfr]|µ|μ)[0-9]+)(?:[ \t\r\n,)]|$))[^ \t\r\n=(),{}'"|;]+/i
 // A comma may not stand right after the type: LTspice 26.1.1 stops on "D, is=1", and after "ako:"
 // it logs a syntax error and ignores every parameter from the comma on (decision 0042). So the first
 // field takes only blanks, "+" lines and comments before it, and the loader names the comma.
@@ -729,7 +729,7 @@ param_comma: CSEP PARAM_NAME EQ param_value
            | (SEP | TRAILING_COMMENT) param_comma
 %extend param_value: EMBEDDED
                    | BARE_FORMULA
-BARE_FORMULA.5: /(?!(?<= )\$(?: |\r?\n|$))(?![+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?[^\W\d_]*[0-9]*(?:[ \t]*(?:[\r\n,;]|$)|[ \t]+(?![-+*\/%^&|<>=!])))(?:[<>!=]=|[^ \t\r\n=,;(){}'"]|\((?:[^()\r\n;]|\((?:[^()\r\n;]|\([^()\r\n;]*\))*\))*\))+(?:[ \t]*(?:\*\*|==|!=|<=|>=|[-+*\/%^&|<>])[ \t]*(?!(?<= )\$(?: |\r?\n|$))(?:[<>!=]=|[^ \t\r\n=,;(){}'"]|\((?:[^()\r\n;]|\((?:[^()\r\n;]|\([^()\r\n;]*\))*\))*\))+)*/
+BARE_FORMULA.5: /(?!(?<= )\$ )(?![+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?[^\W\d_]*[0-9]*(?:[ \t]*(?:[\r\n,;]|$)|[ \t]+(?![-+*\/%^&|<>=!])))(?:[<>!=]=|[^ \t\r\n=,;(){}'"]|\((?:[^()\r\n;]|\((?:[^()\r\n;]|\([^()\r\n;]*\))*\))*\))+(?:[ \t]*(?:\*\*|==|!=|<=|>=|[-+*\/%^&|<>])[ \t]*(?!(?<= )\$ )(?:[<>!=]=|[^ \t\r\n=,;(){}'"]|\((?:[^()\r\n;]|\((?:[^()\r\n;]|\([^()\r\n;]*\))*\))*\))+)*/
 
 // .tran [Tstep] Tstop [Tstart [dTmax]], then modifiers (reference); Tstep may be left out.
 // spec: LT-TRN-001
