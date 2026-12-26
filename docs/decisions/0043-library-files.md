@@ -1,0 +1,24 @@
+# 0043 — Library files, and the title warning
+
+- **Status:** proposed ([#54](https://github.com/xdylanm/netlistmod/issues/54))
+- **Date:** 2026-12-26
+- **Amends:** architecture §3, §7.2, §7.8, §17 and §21 (the candidate narrows to sections); [decision 0012](0012-carried-limits.md) item 6 and [decision 0024](0024-the-1-0-public-api.md) item 10 (library files are no longer a candidate).
+- **Context:** A library file has no title and often no `.end`. Loaded as a netlist, its first statement is silently taken as the title. The file cannot tell which it is, so the caller must ([decision 0012](0012-carried-limits.md)). [Decision 0024](0024-the-1-0-public-api.md) expects an entry point and a result type of its own. The probes are in [m25-tasks.md](../design/m25-tasks.md) section 3, on ngspice 47, LTspice 26.1.1 and Xyce 7.10.
+- **Decision:**
+  1. **`Library` is a public class** with `load`, `from_text` and `from_source`, the same arguments as `Netlist` (`strict=` and `rkm=` included), and the same read and edit methods. Every edit returns a `Library`. It and `Netlist` share an internal base and are siblings: a function that takes a `Netlist` should not silently get a file without a title. `Batch` becomes generic in the document, with `Netlist` as the default, so existing annotations keep their meaning. `parse()` stays for netlists.
+  2. **The strict grammar has a second start rule, `library`:** the lines of a netlist without a title, and with an optional `.end` that only blank lines may follow. This is how a library is written, not a leniency: there is no `NON_STRICT_SYNTAX`, and `to_strict()` adds no `.end`. The last line may lack its line end, and an empty file is a library, as all three solvers accept both.
+  3. **It is a parser of its own,** built from the same files with another start, on first use, and cached under its own name ([decision 0039](0039-per-user-parser-cache.md)). One parser with two starts would share states between them, and a terminal added for libraries would change how netlists are read. There are then up to four parsers for a dialect; a program that loads netlists builds the ones it did before.
+  4. **`.title` in a library is a `TitleDirective`** on all three dialects. Xyce ignores it with a warning, so on xyce it has the diagnostic `TITLE_IGNORED`. A netlist on xyce still refuses it.
+  5. **Placements keep their names.** `AFTER_TITLE` is the start of the file. `BEFORE_END` is its end when there is no `.end`, as in non-strict mode.
+  6. **The including netlist may define what a library does not.** A name looked up through the top level of a library and not found is `info`, not a warning. One looked up only in a subcircuit's body is judged as in a netlist. A check that needs an analysis is not made in a library without one.
+  7. **`TITLE_LOOKS_LIKE_STATEMENT`** is a warning on a netlist whose line 1 starts with a dot-command of the dialect other than `.title`. The grammar recognises it (P13): the line is still an implicit `Title` with the same text and span, and the best-effort field `Title.command_span` marks the command. On LTspice and xyce the list is the closed list of the dialect. On ngspice, whose list is open (§6.5), it is the commands the manual names.
+  8. **Wrong choices are named, not guessed.** A netlist without `.end` is refused with a message that names `Library`. A refusal on line 1 of a library says that a library has no title and names `Netlist`. Nothing is detected or retried. A title that happens to read as a statement (`Demo of a thing` is a diode) loads as one.
+  9. **A `.lib name` … `.endl` section stays an `OpaqueBlock`, and in a `Library` that reading is provisional** until M26 opens it (decision 0044). The guide says so, so that opening it is a minor change even if a release comes between.
+- **Consequences:**
+  - Every netlist that loads today loads with the same result. Some have a new warning.
+  - The first `Library` load of a dialect builds a parser: about 7 s on ngspice, 3 s on the others.
+  - A top-level statement added to a file with sections makes ngspice and LTspice stop when they call a section. M25 does not refuse the edit; the guide warns of it.
+  - Refused although some solvers run them, with rows in `discrepancies.md`: text other than blank lines after `.end`, and a file that starts with a `+` line, which on ngspice joins the netlist's last statement.
+  - The including netlist is not read, so its `.GLOBAL` and `.PREPROCESS REPLACEGROUND` are not seen.
+  - M26 adds a grammar fragment for the library parsers alone. All three dialects were tried.
+- **Alternatives not taken:** `library=True` on `Netlist` (a type that cannot tell the two apart, and an argument that every caller must pass on); `Library` as a subclass of `Netlist` (the same, and each edit would return the wrong type); one parser with two starts (item 3).
