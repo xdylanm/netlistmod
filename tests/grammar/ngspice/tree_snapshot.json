@@ -589,6 +589,16 @@
    "nodes": 45
   }
  },
+ "document_basic/continuation_comments.cir": {
+  "rkm": {
+   "digest": "f8fcc9269ee41b221e6a5865498e18f46b2b244cd853bdbcf60e104f425f168a",
+   "nodes": 42
+  },
+  "standard": {
+   "digest": "f8fcc9269ee41b221e6a5865498e18f46b2b244cd853bdbcf60e104f425f168a",
+   "nodes": 42
+  }
+ },
  "document_basic/control_source.cir": {
   "rkm": {
    "digest": "672f4cfac3e250431d8c3bed442dc5da35b3a008c172055c8dd3571d670837ed",
@@ -1029,6 +1039,26 @@
   "standard": {
    "digest": "2d5c3f380e476226dcd84ac8a10502cf246d1d94fd79335866d8f3eac506f947",
    "nodes": 102
+  }
+ },
+ "edits_golden/gap_removal.cir": {
+  "rkm": {
+   "digest": "94aff8e3619d16de8316c0528dae28c47355ec67f08dae06971f9d2db7b8abcd",
+   "nodes": 54
+  },
+  "standard": {
+   "digest": "94aff8e3619d16de8316c0528dae28c47355ec67f08dae06971f9d2db7b8abcd",
+   "nodes": 54
+  }
+ },
+ "edits_golden/gap_removal.expected.cir": {
+  "rkm": {
+   "digest": "8d00f9c154eed778e294808f8ed0a37d46ca48906212ddcc141b55f9a0114c94",
+   "nodes": 50
+  },
+  "standard": {
+   "digest": "8d00f9c154eed778e294808f8ed0a37d46ca48906212ddcc141b55f9a0114c94",
+   "nodes": 50
   }
  },
  "edits_golden/include.expected.cir": {
@@ -4171,6 +4201,26 @@
    "line": 3
   }
  },
+ "structure_basic/blank_between_continuation.cir": {
+  "rkm": {
+   "digest": "5aa3d4c04fd41ecbffb31c33e1f162f3e4fb5659fbd3b2705e5d795072ee4c68",
+   "nodes": 3
+  },
+  "standard": {
+   "digest": "5aa3d4c04fd41ecbffb31c33e1f162f3e4fb5659fbd3b2705e5d795072ee4c68",
+   "nodes": 3
+  }
+ },
+ "structure_basic/comment_between_continuation.cir": {
+  "rkm": {
+   "digest": "bcb3f9f1471ad19e3487265ce2cb8a7d77227286495ab99633fce36ccc822048",
+   "nodes": 3
+  },
+  "standard": {
+   "digest": "bcb3f9f1471ad19e3487265ce2cb8a7d77227286495ab99633fce36ccc822048",
+   "nodes": 3
+  }
+ },
  "structure_basic/lib_block.cir": {
   "rkm": {
    "digest": "5491511dafa00d7e3f5ad949c1a8f3ca77e0d021dad47e4745407c7f435ab02c",
@@ -4199,84 +4249,6 @@
   "standard": {
    "digest": "ca2a1c11c8b3bd5ab9b396e2c61eed632cd0ea5441e07f0823e97fced6cf38d7",
    "nodes": 9
-  }
- },
- "structure_rejects/blank_between_continuation.cir": {
-  "rkm": {
-   "column": 1,
-   "error": "ParseError",
-   "expected": [
-    "JFET (`J`)",
-    "MESFET (`Z`)",
-    "MOSFET (`M`)",
-    "OSDI device (`N`)",
-    "TXL transmission line (`Y`)",
-    "`.ends`",
-    "`.title`",
-    "behavioral source (`B`)",
-    "bipolar transistor (`Q`)",
-    "capacitor (`C`)",
-    "code model (`A`)",
-    "comment line (`*`)",
-    "coupled transmission line (`P`)",
-    "coupling (`K`)",
-    "current source (`I`)",
-    "current-controlled current source (`F`)",
-    "current-controlled switch (`W`)",
-    "current-controlled voltage source (`H`)",
-    "diode (`D`)",
-    "dot-command",
-    "end of line",
-    "inductor (`L`)",
-    "lossless transmission line (`T`)",
-    "lossy transmission line (`O`)",
-    "resistor (`R`)",
-    "subcircuit call (`X`)",
-    "uniform RC line (`U`)",
-    "voltage source (`V`)",
-    "voltage-controlled current source (`G`)",
-    "voltage-controlled switch (`S`)",
-    "voltage-controlled voltage source (`E`)"
-   ],
-   "line": 4
-  },
-  "standard": {
-   "column": 1,
-   "error": "ParseError",
-   "expected": [
-    "JFET (`J`)",
-    "MESFET (`Z`)",
-    "MOSFET (`M`)",
-    "OSDI device (`N`)",
-    "TXL transmission line (`Y`)",
-    "`.ends`",
-    "`.title`",
-    "behavioral source (`B`)",
-    "bipolar transistor (`Q`)",
-    "capacitor (`C`)",
-    "code model (`A`)",
-    "comment line (`*`)",
-    "coupled transmission line (`P`)",
-    "coupling (`K`)",
-    "current source (`I`)",
-    "current-controlled current source (`F`)",
-    "current-controlled switch (`W`)",
-    "current-controlled voltage source (`H`)",
-    "diode (`D`)",
-    "dot-command",
-    "end of line",
-    "inductor (`L`)",
-    "lossless transmission line (`T`)",
-    "lossy transmission line (`O`)",
-    "resistor (`R`)",
-    "subcircuit call (`X`)",
-    "uniform RC line (`U`)",
-    "voltage source (`V`)",
-    "voltage-controlled current source (`G`)",
-    "voltage-controlled switch (`S`)",
-    "voltage-controlled voltage source (`E`)"
-   ],
-   "line": 4
   }
  },
  "structure_rejects/block_after_end.cir": {
@@ -4313,84 +4285,6 @@
     "end of line"
    ],
    "line": 3
-  }
- },
- "structure_rejects/comment_between_continuation.cir": {
-  "rkm": {
-   "column": 1,
-   "error": "ParseError",
-   "expected": [
-    "JFET (`J`)",
-    "MESFET (`Z`)",
-    "MOSFET (`M`)",
-    "OSDI device (`N`)",
-    "TXL transmission line (`Y`)",
-    "`.ends`",
-    "`.title`",
-    "behavioral source (`B`)",
-    "bipolar transistor (`Q`)",
-    "capacitor (`C`)",
-    "code model (`A`)",
-    "comment line (`*`)",
-    "coupled transmission line (`P`)",
-    "coupling (`K`)",
-    "current source (`I`)",
-    "current-controlled current source (`F`)",
-    "current-controlled switch (`W`)",
-    "current-controlled voltage source (`H`)",
-    "diode (`D`)",
-    "dot-command",
-    "end of line",
-    "inductor (`L`)",
-    "lossless transmission line (`T`)",
-    "lossy transmission line (`O`)",
-    "resistor (`R`)",
-    "subcircuit call (`X`)",
-    "uniform RC line (`U`)",
-    "voltage source (`V`)",
-    "voltage-controlled current source (`G`)",
-    "voltage-controlled switch (`S`)",
-    "voltage-controlled voltage source (`E`)"
-   ],
-   "line": 4
-  },
-  "standard": {
-   "column": 1,
-   "error": "ParseError",
-   "expected": [
-    "JFET (`J`)",
-    "MESFET (`Z`)",
-    "MOSFET (`M`)",
-    "OSDI device (`N`)",
-    "TXL transmission line (`Y`)",
-    "`.ends`",
-    "`.title`",
-    "behavioral source (`B`)",
-    "bipolar transistor (`Q`)",
-    "capacitor (`C`)",
-    "code model (`A`)",
-    "comment line (`*`)",
-    "coupled transmission line (`P`)",
-    "coupling (`K`)",
-    "current source (`I`)",
-    "current-controlled current source (`F`)",
-    "current-controlled switch (`W`)",
-    "current-controlled voltage source (`H`)",
-    "diode (`D`)",
-    "dot-command",
-    "end of line",
-    "inductor (`L`)",
-    "lossless transmission line (`T`)",
-    "lossy transmission line (`O`)",
-    "resistor (`R`)",
-    "subcircuit call (`X`)",
-    "uniform RC line (`U`)",
-    "voltage source (`V`)",
-    "voltage-controlled current source (`G`)",
-    "voltage-controlled switch (`S`)",
-    "voltage-controlled voltage source (`E`)"
-   ],
-   "line": 4
   }
  },
  "structure_rejects/continuation_after_blank.cir": {

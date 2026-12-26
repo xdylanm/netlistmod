@@ -94,18 +94,21 @@ def test_comma_lists_in_dc_and_ac_run_but_the_library_rejects_them(
     only_ltspice_runs(solver, tmp_path / "ac", source.format(".ac list 1,2"))
 
 
-# Forms LTspice runs and the library rejects.
+# Forms LTspice runs that the reference does not allow and the library reads too (decision 0042).
 
 
 @pytest.mark.parametrize(
     "lines", ["R2 out\n* a comment\n+ 0 1k\n", "R2 out\n\n+ 0 1k\n", "R2 out\n; c\n\n+ 0 1k\n"]
 )
-def test_a_continuation_across_other_lines_runs_but_the_library_rejects_it(
+def test_a_continuation_across_other_lines_is_read_as_ltspice_reads_it(
     solver: Solver, tmp_path: Path, lines: str
 ) -> None:
     text = divider().replace("R2 out 0 1k\n", lines)
-    only_ltspice_runs(solver, tmp_path, text)
+    netlist(text)
     assert run(solver, tmp_path, text).voltage("out") == pytest.approx(1.5, rel=LINEAR)
+
+
+# Forms LTspice runs and the library rejects.
 
 
 @pytest.mark.parametrize(
@@ -492,3 +495,47 @@ def test_every_reject_fixture_is_classified(solver: Solver, tmp_path: Path, path
     error = {"ParseError": ParseError, "UnsupportedConstruct": UnsupportedConstruct}
     with pytest.raises(error[manifest["fixtures"][path.name]["error"]]):
         parse(SourceText(data.decode("utf-8")), Dialect.LTSPICE)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "X1 out 0 s, q=1",
+        "X1 out 0 s ,q=1",
+        "X1 out 0 s,\n+ q=1",
+        "X1 out 0 s\n+ , q=1",
+        ".param, r=1",
+        ".param ,r=1",
+        ".param,\n+ r=1",
+        ".param\n+ , r=1",
+        ".model dm D, is=1e-14",
+        ".model dm D , is=1e-14",
+        ".model dm D,is=1e-14 n=2",
+        ".model dm D\n+ , is=1e-14",
+        ".model dm D,\n* c\n+ is=1e-14",
+        ".model m NMOS, vto=1",
+    ],
+)
+def test_a_comma_right_after_a_name_stops_ltspice_and_the_library(
+    solver: Solver, tmp_path: Path, line: str
+) -> None:
+    text = divider(f"{line}\n.subckt s a b q=2\nR1 a b {{q}}\n.ends\n")
+    assert run(solver, tmp_path, text).returncode != 0
+    with pytest.raises(ParseError, match="LTspice stops on it"):
+        parse(SourceText(text), Dialect.LTSPICE)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        ".model dm D is=1e-14, n=2",
+        ".model dm D(is=1e-14, n=2)",
+        ".model dm ako:d0 D, is=1e-14",
+    ],
+)
+def test_the_commas_of_a_model_that_ltspice_runs_are_read(
+    solver: Solver, tmp_path: Path, line: str
+) -> None:
+    text = divider(f".model d0 D\n{line}\n")
+    assert run(solver, tmp_path, text).returncode == 0
+    netlist(text)

@@ -69,7 +69,7 @@ where LTspice is installed. The table and its totals line are the output of
 | [LT-CAP-001](./specs/LT-CAP-001.yaml) | capacitor (C) lines | validated | 5 + 4 solver | ltspice 26.1.1 (2026-11-01, 2026-11-06) |
 | [LT-CCC-001](./specs/LT-CCC-001.yaml) | current-dependent current source (F) lines | validated | 2 + 2 solver | ltspice 26.1.1 (2026-11-06) |
 | [LT-CCV-001](./specs/LT-CCV-001.yaml) | current-dependent voltage source (H) lines | validated | 1 + 3 solver | ltspice 26.1.1 (2026-11-06) |
-| [LT-CNT-001](./specs/LT-CNT-001.yaml) | + continuation lines | validated | 8 + 5 solver | ltspice 26.1.1 (2026-11-01, 2026-11-11) |
+| [LT-CNT-001](./specs/LT-CNT-001.yaml) | + continuation lines | validated | 19 + 8 solver | ltspice 26.1.1 (2026-11-01, 2026-11-11, 2026-12-25) |
 | [LT-COM-001](./specs/LT-COM-001.yaml) | comment lines (* and ;) | validated | 2 + 2 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-COM-002](./specs/LT-COM-002.yaml) | end-of-line comments (; and space-$-space) | validated | 3 + 2 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-CTL-001](./specs/LT-CTL-001.yaml) | shared shape of the linear dependent sources and switches | validated | 3 + 1 solver | ltspice 26.1.1 (2026-11-06) |
@@ -100,13 +100,14 @@ where LTspice is installed. The table and its totals line are the output of
 | [LT-MCH-001](./specs/LT-MCH-001.yaml) | .machine blocks | validated | 1 + 2 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-MEA-001](./specs/LT-MEA-001.yaml) | .meas and .measure | validated | 2 + 3 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-MES-001](./specs/LT-MES-001.yaml) | MESFET and IGBT (Z) lines | validated | 2 + 1 solver | ltspice 26.1.1 (2026-11-05) |
-| [LT-MOD-001](./specs/LT-MOD-001.yaml) | .model statements | validated | 11 + 7 solver | ltspice 26.1.1 (2026-11-01, 2026-11-05, 2026-11-09, 2026-11-11) |
+| [LT-MOD-001](./specs/LT-MOD-001.yaml) | .model statements | validated | 13 + 9 solver | ltspice 26.1.1 (2026-11-01, 2026-11-05, 2026-11-09, 2026-11-11, 2026-12-25) |
 | [LT-MOS-001](./specs/LT-MOS-001.yaml) | MOSFET and VDMOS (M) lines | validated | 3 + 3 solver | ltspice 26.1.1 (2026-11-05) |
 | [LT-MUT-001](./specs/LT-MUT-001.yaml) | mutual inductance (K) lines | validated | 2 + 4 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-NLS-001](./specs/LT-NLS-001.yaml) | expression forms of the dependent sources (value= on E, F, G and H) | validated | 6 + 1 solver | ltspice 26.1.1 (2026-11-06) |
 | [LT-NOD-001](./specs/LT-NOD-001.yaml) | node, element and subcircuit names | validated | 3 + 5 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-NST-001](./specs/LT-NST-001.yaml) | netlist without .end (non-strict mode) | validated | 2 + 3 solver | ltspice 26.1.1 (2026-12-25) |
 | [LT-NST-002](./specs/LT-NST-002.yaml) | source function without parentheses (non-strict mode) | validated | 1 + 1 solver | ltspice 26.1.1 (2026-12-25) |
+| [LT-NST-003](./specs/LT-NST-003.yaml) | the flag noiseless on a .model (non-strict mode) | validated | 13 + 3 solver | ltspice 26.1.1 (2026-12-25) |
 | [LT-NUM-001](./specs/LT-NUM-001.yaml) | numbers | validated | 1 + 1 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-NUM-002](./specs/LT-NUM-002.yaml) | letters following a number | validated | 2 + 3 solver | ltspice 26.1.1 (2026-11-01, 2026-11-11) |
 | [LT-NUM-003](./specs/LT-NUM-003.yaml) | embedded decimal | validated | 2 + 3 solver | ltspice 26.1.1 (2026-11-01) |
@@ -115,7 +116,7 @@ where LTspice is installed. The table and its totals line are the output of
 | [LT-OPP-001](./specs/LT-OPP-001.yaml) | .op | validated | 1 + 1 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-OPT-001](./specs/LT-OPT-001.yaml) | .options, .option and .opt | validated | 2 + 2 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-PLY-001](./specs/LT-PLY-001.yaml) | POLY on E, F, G and H | validated | 6 + 4 solver | ltspice 26.1.1 (2026-11-08, 2026-11-11) |
-| [LT-PRM-001](./specs/LT-PRM-001.yaml) | .param assignments | validated | 4 + 4 solver | ltspice 26.1.1 (2026-11-01) |
+| [LT-PRM-001](./specs/LT-PRM-001.yaml) | .param assignments | validated | 6 + 5 solver | ltspice 26.1.1 (2026-11-01, 2026-12-25) |
 | [LT-RES-001](./specs/LT-RES-001.yaml) | resistor (R) lines | validated | 6 + 3 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-SAV-001](./specs/LT-SAV-001.yaml) | .save | validated | 3 + 4 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-SBD-001](./specs/LT-SBD-001.yaml) | .subckt ... .ends definitions | validated | 5 + 7 solver | ltspice 26.1.1 (2026-11-01, 2026-11-11) |
@@ -123,7 +124,7 @@ where LTspice is installed. The table and its totals line are the output of
 | [LT-SRC-001](./specs/LT-SRC-001.yaml) | independent sources (V, I) | validated | 9 + 12 solver | ltspice 26.1.1 (2026-11-01, 2026-11-10) |
 | [LT-STP-001](./specs/LT-STP-001.yaml) | .step | validated | 4 + 7 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-STR-001](./specs/LT-STR-001.yaml) | top-level source structure | validated | 3 + 3 solver | ltspice 26.1.1 (2026-11-01) |
-| [LT-SUB-001](./specs/LT-SUB-001.yaml) | subcircuit calls (X) | validated | 4 + 3 solver | ltspice 26.1.1 (2026-11-01, 2026-11-11) |
+| [LT-SUB-001](./specs/LT-SUB-001.yaml) | subcircuit calls (X) | validated | 6 + 4 solver | ltspice 26.1.1 (2026-11-01, 2026-11-11, 2026-12-25) |
 | [LT-SWC-001](./specs/LT-SWC-001.yaml) | current-controlled switch (W) lines | validated | 3 + 3 solver | ltspice 26.1.1 (2026-11-06, 2026-11-14) |
 | [LT-SWV-001](./specs/LT-SWV-001.yaml) | voltage-controlled switch (S) lines | validated | 4 + 4 solver | ltspice 26.1.1 (2026-11-06, 2026-11-14) |
 | [LT-TBL-001](./specs/LT-TBL-001.yaml) | table= on E and G | validated | 4 + 3 solver | ltspice 26.1.1 (2026-11-08) |
@@ -139,7 +140,7 @@ where LTspice is installed. The table and its totals line are the output of
 | [LT-VCV-001](./specs/LT-VCV-001.yaml) | voltage-dependent voltage source (E) lines | validated | 2 + 3 solver | ltspice 26.1.1 (2026-11-06) |
 | [LT-XTR-001](./specs/LT-XTR-001.yaml) | shared transistor line shape (Q, M, J, Z) | validated | 4 + 3 solver | ltspice 26.1.1 (2026-11-05, 2026-11-11) |
 
-75 entries: 75 validated, 0 observed, 0 disputed, 0 documented.
+76 entries: 76 validated, 0 observed, 0 disputed, 0 documented.
 
 ## Lookaround terminals
 
@@ -158,7 +159,9 @@ skips these terminals in its collision check, `UNCHECKED_TERMINALS` in
 | `COMMENT_LINE.3` | `*` or `;` to the end of the line | 595 states: line starts | the letter names, the dot keywords, `TOP_DOT_NAME`, `LIB_BLOCK_KW`, `TITLE_KW` | No competitor at its priority; nothing else starts with `*` or `;`. |
 | `LIB_BLOCK_KW.5` | as in ngspice | 595 states: line starts | `LIB_KW.4`, `INC_KW` and the other dot keywords | As in ngspice. |
 | `MODEL_BARE.5` | a bare word as a `.model` parameter value (refused with a hint); refuses a number or embedded decimal ended by a blank, `,`, `)` or the line end | 3 states: a `.model` parameter value | above: `DOTTED_VALUE.6`; below: `NUMBER`, `EMBEDDED`, `BRACE_FORMULA`, `QUOTE_FORMULA` | No competitor at its priority: `is=1e-14)`, `is=1meg)` and `is=1e-14 ; c` give `NUMBER`, `is=2k2` gives `EMBEDDED`, and `is=abc` gives `MODEL_BARE`. |
+| `SEP.10` | blanks, a `+` continuation, or a line end before comment or blank lines that a `+` line follows | 1366 states: every field of a continuable statement | above: `TRAILING_COMMENT.12`, `IC_COMMA`, `CSEP`, `EQ`; below: every field terminal and `NL` | No competitor at its priority. The line-end form matches only where a whole gap and its `+` follow, so `NL` keeps every other line end. |
+| `_JOIN.6` | a line end before comment or blank lines that a `+` line follows | 77 states: free text, and after a comma in a list | above: `TRAILING_COMMENT.12`; below: `NL`, `LINE_END` and the field terminals | No competitor at its priority. Its lookahead is that of `SEP`'s line-end form. |
 | `TEXT.2` | statement text up to `;` or a quote; a `$` is text unless it has a blank on both sides | 66 states: the text of untyped statements | `QUOTED`, `TRAILING_COMMENT`, `SEP`, `NL`, `LINE_END`, `CONT` | No competitor at its priority. A `$` with a blank on both sides ends `TEXT`, and `TRAILING_COMMENT` starts there. |
 | `TITLE_ARG.3` | as in ngspice | 2 states | `WS`, `LINE_END`, `CONT` | As in ngspice. |
 | `TITLE_TEXT.2` | as in ngspice | 1 state | `TITLE_KW.6`, `WS`, `LINE_END`, `CONT` | As in ngspice. |
-| `TRAILING_COMMENT.3` | `;`, or `$` after a blank, to the end of the line | 1326 states: after any field | 30 at its priority (`NUMBER`, `QUOTED`, `BRACE_FORMULA`, `AKO_REF`, `SF_FUNCTION_KW`, the `*_PARAM_KW` lookahead keywords …) | Disjoint by first character (`;` or `$`). A tab beside the `$` makes it text ([discrepancies](./discrepancies.md)). |
+| `TRAILING_COMMENT.12` | `;`, or `$` after a blank, to the end of the line; also a `*` or indented `;` line, with its blanks, between a statement and its `+` line | 1449 states: after any field | at 12: `IC_COMMA` | Disjoint: `IC_COMMA` ends in `,` and holds no `;`, `$` or `*`. The `*` form needs a line end before it. A tab beside the `$` makes it text ([discrepancies](./discrepancies.md)). |

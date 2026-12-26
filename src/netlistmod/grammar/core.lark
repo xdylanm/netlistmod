@@ -14,7 +14,8 @@
 //    continued (.include, .lib). It outranks CONT (7), so a "+" line after any of those lines is
 //    never swallowed as a continuation: it is a syntax error.
 //  * NL (5) ends only continuable statements. CONT (7) outranks it, so a "+" line that
-//    immediately follows such a statement is ignored (it continues the statement).
+//    immediately follows such a statement is ignored (it continues the statement). The ngspice and
+//    LTspice overlays also join a "+" line across comment and blank lines (decision 0042).
 //  * WS (9) is ignored everywhere; text terminals never start with whitespace.
 //  * Keywords are string terminals at the SAME priority (4) as the generic DOT_NAME regex, so
 //    Lark re-types an exact, case-insensitive match to the keyword.

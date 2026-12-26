@@ -392,7 +392,11 @@ def _last_field_end(node: object, before: int | None = None) -> int:
 
 
 def _removal_edit(
-    netlist: Netlist, owner: Component | ModelStatement | ParamStatement, removed: Span, reason: str
+    netlist: Netlist,
+    owner: Component | ModelStatement | ParamStatement,
+    removed: Span,
+    reason: str,
+    comma: Span | None = None,
 ) -> Edit:
     """The edit that removes ``removed`` from ``owner``'s statement. On LTspice, when no field
     follows it and what stays after the statement's last field is comments over ``+`` lines,
@@ -416,19 +420,35 @@ def _removal_edit(
     comments = [span for span in owner.trailing_comments if span.start >= kept]
     end = max((span.end for span in comments), default=removed.end)
     text = netlist.source.text
-    rest = text[kept : removed.start] + text[removed.end : end]
+    if comma is not None and kept <= comma.start and comma.end <= removed.start:
+        rest = text[kept : comma.start] + text[comma.end : removed.start]
+    else:
+        rest = text[kept : removed.start]
+    rest += text[removed.end : end]
     if not comments or "\n" not in rest:
         return plain
     first, *later = rest.split("\n")
-    joined = [first.rstrip(" \t\r")]
-    for line in later:
+    if not any(line.lstrip(" \t").startswith("+") for line in later):
+        return plain
+    lines = [first.rstrip("\r")]
+    breaks: list[str] = []
+    before = first
+    for raw in later:
+        ending = "\r\n" if before.endswith("\r") else "\n"
+        before, line = raw, raw.rstrip("\r")
         content = line.lstrip(" \t")
         if not content.startswith("+"):
-            return plain  # a line that is not a `+` line: left to verification
-        content = content[1:].strip(" \t\r")
+            breaks.append(ending)
+            lines.append(line)  # a comment line or a blank one stays where it is
+            continue
+        content = content[1:].strip(" \t")
         if content:
-            joined.append(content)
-    return Edit(Span(kept, max(end, removed.end)), " ".join(joined), reason)
+            last = max((i for i, kept_line in enumerate(lines) if kept_line.strip()), default=0)
+            lines[last] = f"{lines[last].rstrip()} {content}"
+    joined = lines[0].rstrip(" \t") + "".join(
+        ending + line for ending, line in zip(breaks, lines[1:], strict=True)
+    )
+    return Edit(Span(kept, max(end, removed.end)), joined, reason)
 
 
 def _spans(value: object) -> Iterator[Span]:
@@ -443,8 +463,8 @@ def _spans(value: object) -> Iterator[Span]:
 
 
 def _comment_inside(owner: object, span: Span) -> Span | None:
-    """The first end-of-line comment of ``owner`` that lies inside ``span``: only a CPL list
-    over ``+`` lines can hold one (review R3)."""
+    """The first comment of ``owner`` that lies inside ``span``: a CPL list or a bare expression
+    over ``+`` lines can hold one (review R3; decision 0042)."""
     comments: tuple[Span, ...] = getattr(owner, "trailing_comments", ())
     return next((c for c in comments if span.start <= c.start < span.end), None)
 

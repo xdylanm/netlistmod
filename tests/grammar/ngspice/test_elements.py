@@ -856,8 +856,6 @@ def test_continued_elements_are_one_item_with_exact_spans(lines: str) -> None:
 @pytest.mark.parametrize(
     ("lines", "line", "column"),
     [
-        ("R1 a b\n\n+ 1k", 2, 7),
-        ("R1 a b\n* c\n+ 1k", 2, 7),
         ("R1 a b \\\\\n\n", 2, 8),
         ("R1 a b \\\\\n* c\n", 2, 8),
         ("R1 a b ; c \\\\\n1k", 2, 14),

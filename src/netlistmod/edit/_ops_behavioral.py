@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from netlistmod.document import ScopePath
 from netlistmod.document.document import Netlist
-from netlistmod.edit._ops_common import _BARE_ENDS_AT_BLANK, _TWO_TERMINAL, _a_kind, _element
+from netlistmod.edit._ops_common import (
+    _BARE_ENDS_AT_BLANK,
+    _TWO_TERMINAL,
+    _a_kind,
+    _comment_inside,
+    _element,
+    _refuse_over_comment,
+)
 from netlistmod.edit._ops_nonlinear import use_instead
 from netlistmod.edit.plan import Edit, SlotCheck
 from netlistmod.errors import EditError
@@ -42,6 +49,9 @@ def set_expression(
     """
     element = _element(netlist, designator, scope, in_definition)
     formula = _expression_of(element, designator)
+    comment = _comment_inside(element, formula.span)
+    if comment is not None:
+        raise _refuse_over_comment(netlist, comment, f"the expression of `{designator}`")
     if (
         _BARE_ENDS_AT_BLANK[netlist.dialect]
         and not formula.delimiter
