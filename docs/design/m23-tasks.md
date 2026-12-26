@@ -1,6 +1,6 @@
 # M23 task list — non-strict mode
 
-> **Status:** ACTIVE (implemented 2026-12-25; in review)
+> **Status:** READY FOR REVIEW (implemented and reviewed 2026-12-25; awaiting the maintainer)
 > **Follows:** [v1.3-plan.md](./v1.3-plan.md) section 5. **Decision:** [0041](../decisions/0041-non-strict-mode.md) (proposed).
 > **Governed by:** [architecture.md](../architecture.md) §2, §6, §7, §10, §11, §17, §18; decisions [0002](../decisions/0002-grammar-structure-policy.md), [0003](../decisions/0003-grammar-composition-and-opaque-regions.md), [0007](../decisions/0007-edit-lifecycle-and-edit-semantics.md), [0013](../decisions/0013-stimulus-specs.md), [0024](../decisions/0024-the-1-0-public-api.md), [0039](../decisions/0039-per-user-parser-cache.md).
 

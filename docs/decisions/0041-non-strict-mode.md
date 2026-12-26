@@ -29,7 +29,7 @@
 - **Consequences:**
   - P5 reads: strict by default. A form a solver tolerates is refused, unless the caller asks for non-strict mode and the form is on its list.
   - `discrepancies.md` keeps its rows, since the library still differs from the solver in strict mode. Each row of a listed form names its spec entry.
-  - Two strict error messages now mention `strict=False`: the missing `.end`, and a function whose arguments start without a parenthesis. The strict parser finds both by itself.
+  - Two strict error messages now mention `strict=False`: the missing `.end`, and a function whose arguments start without a parenthesis (for LTspice's `PWL` it only asks for the parentheses, since one value stays refused). The strict parser finds both by itself.
   - The first non-strict parse of a dialect builds a second parser (3 to 7 s, once for each user). Later loads take as long as strict ones.
   - `to_strict()` cures one LTspice trap: LTspice stops on a `.tran` that is the unterminated last line of the file. The library reads it, and any line added after it, `.end` included, ends it.
   - Forms that solvers run and that are not on the list stay refused: DC or AC after the function, a comma after its name, a trailing comma, names as arguments, LTspice's PWL scale factors and `REPEAT` without parentheses. A later minor release may add them.
