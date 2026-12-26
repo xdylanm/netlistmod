@@ -220,6 +220,10 @@ True
 
 **What to do:** use characters the file's encoding has. For a file that fails to decode, pass `fallback_encodings` to `Netlist.load`, or to `SourceText.read(path, *, fallback_encodings)`.
 
+A statement that nests too deeply to read is a `ParseError` at that statement: a few hundred `+`,
+comment or blank lines in one statement, or nested `.if` blocks in ngspice (the exact number
+depends on the Python stack).
+
 ### Outside `SpiceNetlistError`
 
 A wrong call, as opposed to a problem with the netlist, gets a standard Python exception:
@@ -231,7 +235,6 @@ A wrong call, as opposed to a problem with the netlist, gets a standard Python e
 | `KeyError` | `element`, `scope`, `net`, `connections`, `expression_reads` or `ports` of a name that does not exist (a read, where an edit would give `EditError`) |
 | `AttributeError` | Assigning an attribute of a `Scope` or of another read-only object (a frozen dataclass raises `dataclasses.FrozenInstanceError`, a subclass) |
 | `FileNotFoundError`, `OSError` | `Netlist.load` or `save` on a path that cannot be read or written |
-| `RecursionError` | `.if` blocks nested about 240 levels deep in ngspice (a known limit; the exact depth depends on the Python stack) |
 
 ## Diagnostics
 

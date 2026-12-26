@@ -133,7 +133,7 @@ EMBEDDED.4: /[0-9]+(?:meg|mil|[tgkmunpfr]|µ|μ)[0-9]+/i
 %extend model_param_first: WORD EQ (EMBEDDED | MODEL_BARE)
                          | MODEL_TEXT_KW EQ (STRING_VALUE | WORD)
 MODEL_TEXT_KW.3: /(?:mfg|type)(?=[ \t]*=)/i
-MODEL_BARE.5: /(?![+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:e[+-]?[0-9]+)?(?:[^\W\d_]*|(?:meg|mil|[tgkmunpfr]|µ|μ)[0-9]+)(?:[ \t\r\n,)]|$))[^ \t\r\n=(),{}'"|;]+/i
+MODEL_BARE.5: /(?!(?<= )\$(?: |\r?\n|$))(?![+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:e[+-]?[0-9]+)?(?:[^\W\d_]*|(?:meg|mil|[tgkmunpfr]|µ|μ)[0-9]+)(?:[ \t\r\n,)]|$))[^ \t\r\n=(),{}'"|;]+/i
 // A comma may not stand right after the type: LTspice 26.1.1 stops on "D, is=1", and after "ako:"
 // it logs a syntax error and ignores every parameter from the comma on (decision 0042). So the first
 // field takes only blanks, "+" lines and comments before it, and the loader names the comma.
@@ -720,13 +720,16 @@ BLOCK_TEXT.2: /[^ \t\r\n](?:[^\r\n]|\r(?!\n))*/
 // Without "=" a comment line may stand before the value too: a "*" there would else be read as a
 // bare expression.
 %extend param_def: SEP PARAM_NAME _param_value_gap param_value
+// A comment may end the line after "=", with the value on the "+" line, as LTspice reads it (#72).
+                 | SEP PARAM_NAME EQ TRAILING_COMMENT param_value
 _param_value_gap: SEP | (SEP | TRAILING_COMMENT) _param_value_gap
 param_comma: CSEP PARAM_NAME EQ param_value
+           | CSEP PARAM_NAME EQ TRAILING_COMMENT param_value
            | CSEP _param_comma_gap
            | (SEP | TRAILING_COMMENT) param_comma
 %extend param_value: EMBEDDED
                    | BARE_FORMULA
-BARE_FORMULA.5: /(?![+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?[^\W\d_]*[0-9]*(?:[ \t]*(?:[\r\n,;]|$)|[ \t]+(?![-+*\/%^&|<>=!])))(?:[<>!=]=|[^ \t\r\n=,;(){}'"]|\((?:[^()\r\n;]|\((?:[^()\r\n;]|\([^()\r\n;]*\))*\))*\))+(?:[ \t]*(?:\*\*|==|!=|<=|>=|[-+*\/%^&|<>])[ \t]*(?:[<>!=]=|[^ \t\r\n=,;(){}'"]|\((?:[^()\r\n;]|\((?:[^()\r\n;]|\([^()\r\n;]*\))*\))*\))+)*/
+BARE_FORMULA.5: /(?!(?<= )\$(?: |\r?\n|$))(?![+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?[^\W\d_]*[0-9]*(?:[ \t]*(?:[\r\n,;]|$)|[ \t]+(?![-+*\/%^&|<>=!])))(?:[<>!=]=|[^ \t\r\n=,;(){}'"]|\((?:[^()\r\n;]|\((?:[^()\r\n;]|\([^()\r\n;]*\))*\))*\))+(?:[ \t]*(?:\*\*|==|!=|<=|>=|[-+*\/%^&|<>])[ \t]*(?!(?<= )\$(?: |\r?\n|$))(?:[<>!=]=|[^ \t\r\n=,;(){}'"]|\((?:[^()\r\n;]|\((?:[^()\r\n;]|\([^()\r\n;]*\))*\))*\))+)*/
 
 // .tran [Tstep] Tstop [Tstart [dTmax]], then modifiers (reference); Tstep may be left out.
 // spec: LT-TRN-001
@@ -840,6 +843,7 @@ _fn_arg_gap: (_JOIN | TRAILING_COMMENT) (NUMBER | EMBEDDED | BRACE_FORMULA | QUO
 _x_param_gap: (_JOIN | TRAILING_COMMENT) WORD EQ (NUMBER | EMBEDDED | BRACE_FORMULA | QUOTE_FORMULA | STRING_VALUE)
     | (_JOIN | TRAILING_COMMENT) _x_param_gap
 _param_comma_gap: (_JOIN | TRAILING_COMMENT) PARAM_NAME EQ param_value
+    | (_JOIN | TRAILING_COMMENT) PARAM_NAME EQ TRAILING_COMMENT param_value
     | (_JOIN | TRAILING_COMMENT) _param_comma_gap
 %extend option_item: CSEP _option_item_gap
 _option_item_gap: (_JOIN | TRAILING_COMMENT) WORD (EQ (NUMBER | EMBEDDED | BRACE_FORMULA | QUOTE_FORMULA | WORD))?

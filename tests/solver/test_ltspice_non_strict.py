@@ -270,6 +270,18 @@ def test_noiseless_and_the_level(
             _netlist(text)
 
 
+@pytest.mark.parametrize("level", ["2", "2.5"])
+def test_noiseless_runs_on_a_level_2_switch(solver: Solver, tmp_path: Path, level: str) -> None:
+    # Level 2 needs a negative `vh`, with the flag or without it.
+    devices, _ = _NOISELESS_CIRCUITS["SW"]
+    text = f"t\n{devices}\n.model m SW(level={level} {{}}ron=500 vt=0.2 vh=-0.1)\n.op\n.end\n"
+    flagged = run(solver, tmp_path / "flagged", text.format("noiseless "))
+    plain = run(solver, tmp_path / "plain", text.format(""))
+    assert flagged.ok and plain.ok, flagged.log
+    assert flagged.voltage("c") == pytest.approx(plain.voltage("c"), rel=1e-6)
+    _netlist(text.format("noiseless "))
+
+
 def test_noiseless_with_a_value_stops_ltspice(solver: Solver, tmp_path: Path) -> None:
     text = "t\nV1 a 0 1\nR1 a 0 1k\n.model m D(noiseless=1)\n.op\n.end\n"
     assert run(solver, tmp_path, text).returncode != 0

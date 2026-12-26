@@ -22,8 +22,9 @@ def _parse(statement: str, *, strict: bool = True) -> None:
 
 
 _AFTER_TYPE = (
-    "a comma right after the type of a `.model`: LTspice stops on it; write the first parameter "
-    "after a blank, `.model dm D is=1`"
+    "a comma right after the type of a `.model`: LTspice stops on it, or after `ako:` logs an "
+    "error and ignores the parameters; write the first parameter after a blank, "
+    "`.model dm D is=1`"
 )
 
 # (statement, line and column of the comma)

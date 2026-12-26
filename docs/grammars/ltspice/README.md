@@ -107,7 +107,7 @@ where LTspice is installed. The table and its totals line are the output of
 | [LT-NOD-001](./specs/LT-NOD-001.yaml) | node, element and subcircuit names | validated | 3 + 5 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-NST-001](./specs/LT-NST-001.yaml) | netlist without .end (non-strict mode) | validated | 2 + 3 solver | ltspice 26.1.1 (2026-12-25) |
 | [LT-NST-002](./specs/LT-NST-002.yaml) | source function without parentheses (non-strict mode) | validated | 1 + 1 solver | ltspice 26.1.1 (2026-12-25) |
-| [LT-NST-003](./specs/LT-NST-003.yaml) | the flag noiseless on a .model (non-strict mode) | validated | 13 + 4 solver | ltspice 26.1.1 (2026-12-25) |
+| [LT-NST-003](./specs/LT-NST-003.yaml) | the flag noiseless on a .model (non-strict mode) | validated | 13 + 5 solver | ltspice 26.1.1 (2026-12-25) |
 | [LT-NUM-001](./specs/LT-NUM-001.yaml) | numbers | validated | 1 + 1 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-NUM-002](./specs/LT-NUM-002.yaml) | letters following a number | validated | 2 + 3 solver | ltspice 26.1.1 (2026-11-01, 2026-11-11) |
 | [LT-NUM-003](./specs/LT-NUM-003.yaml) | embedded decimal | validated | 2 + 3 solver | ltspice 26.1.1 (2026-11-01) |
@@ -116,7 +116,7 @@ where LTspice is installed. The table and its totals line are the output of
 | [LT-OPP-001](./specs/LT-OPP-001.yaml) | .op | validated | 1 + 1 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-OPT-001](./specs/LT-OPT-001.yaml) | .options, .option and .opt | validated | 2 + 2 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-PLY-001](./specs/LT-PLY-001.yaml) | POLY on E, F, G and H | validated | 6 + 4 solver | ltspice 26.1.1 (2026-11-08, 2026-11-11) |
-| [LT-PRM-001](./specs/LT-PRM-001.yaml) | .param assignments | validated | 6 + 5 solver | ltspice 26.1.1 (2026-11-01, 2026-12-25) |
+| [LT-PRM-001](./specs/LT-PRM-001.yaml) | .param assignments | validated | 8 + 7 solver | ltspice 26.1.1 (2026-11-01, 2026-12-25) |
 | [LT-RES-001](./specs/LT-RES-001.yaml) | resistor (R) lines | validated | 6 + 3 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-SAV-001](./specs/LT-SAV-001.yaml) | .save | validated | 3 + 4 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-SBD-001](./specs/LT-SBD-001.yaml) | .subckt ... .ends definitions | validated | 5 + 7 solver | ltspice 26.1.1 (2026-11-01, 2026-11-11) |

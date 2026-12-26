@@ -121,11 +121,16 @@ def parse_formula(text: str, dialect: Dialect) -> tuple[FormulaToken, ...] | Non
 
 
 def _collect(tree: Tree[Token], tokens: list[FormulaToken], reserved: frozenset[str]) -> None:
-    for child in tree.children:
-        if isinstance(child, Tree):
-            _collect(child, tokens, reserved)
-        else:
-            tokens.extend(_leaf(child, tree.data, reserved))
+    """Add the names under ``tree``, in no order. A long expression nests once per operator, so
+    the walk keeps its own stack."""
+    stack = [tree]
+    while stack:
+        node = stack.pop()
+        for child in node.children:
+            if isinstance(child, Tree):
+                stack.append(child)
+            else:
+                tokens.extend(_leaf(child, node.data, reserved))
 
 
 def _leaf(token: Token, rule: str | None, reserved: frozenset[str]) -> tuple[FormulaToken, ...]:

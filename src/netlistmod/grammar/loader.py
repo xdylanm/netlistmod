@@ -568,8 +568,9 @@ _COMMA_AFTER_SUBCKT = (
     "blank instead"
 )
 _COMMA_AFTER_MODEL_TYPE = (
-    "a comma right after the type of a `.model`: LTspice stops on it; write the first "
-    "parameter after a blank, `.model dm D is=1`"
+    "a comma right after the type of a `.model`: LTspice stops on it, or after `ako:` logs an "
+    "error and ignores the parameters; write the first parameter after a blank, "
+    "`.model dm D is=1`"
 )
 _NOISELESS = (
     "`noiseless` without a value is not in the LTspice reference's `.model` syntax; "

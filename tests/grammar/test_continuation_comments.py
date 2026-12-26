@@ -326,3 +326,25 @@ def test_a_gap_too_long_to_read_is_a_parse_error_at_its_statement(dialect: Diale
     with pytest.raises(ParseError, match="nests too deeply") as caught:
         parse(SourceText(text), dialect)
     assert (caught.value.line, caught.value.column) == (3, 1)
+
+
+@pytest.mark.parametrize(
+    ("dialect", "body", "line"),
+    [
+        (Dialect.NGSPICE, ".if (1)\n" * 250 + "R1 a 0 1\n" + ".endif\n" * 250, 2),
+        (Dialect.NGSPICE, "R2 c 0 1\nX1\n" + "+ a\n" * 1500 + "+ s\n", 3),
+        (Dialect.LTSPICE, "R2 c 0 1\nR1 a b\n" + "+ ; c\n" * 600 + "+ 1k\n", 3),
+    ],
+    ids=["if blocks", "plus lines", "plus comment lines"],
+)
+def test_other_deep_nesting_is_a_parse_error_too(dialect: Dialect, body: str, line: int) -> None:
+    with pytest.raises(ParseError, match=r"nests too deeply to read \(hundreds of `\+`") as caught:
+        parse(SourceText(f"t\n{body}.end\n"), dialect)
+    assert caught.value.line == line
+
+
+@pytest.mark.parametrize("dialect", [Dialect.NGSPICE, Dialect.LTSPICE])
+def test_an_expression_over_many_lines_is_read(dialect: Dialect) -> None:
+    text = "t\nB1 a 0 V=v(b)" + "\n+ +1" * 1500 + "\n+ +v(c)\n.end\n"
+    netlist = Netlist.from_text(text, dialect=dialect)
+    assert [r.name for r in netlist.references] == ["b", "c"]

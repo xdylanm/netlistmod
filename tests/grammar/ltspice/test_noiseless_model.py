@@ -126,6 +126,7 @@ def test_the_flag_is_refused_on_the_types_ltspice_stops_on(model_type: str) -> N
         ("D", "100m"),
         ("VDMOS", "0"),
         ("SW", "0"),
+        ("SW", "3"),
     ],
 )
 def test_the_flag_is_refused_at_a_level_ltspice_stops_on(model_type: str, level: str) -> None:
@@ -160,6 +161,8 @@ def test_the_flag_is_refused_at_a_level_ltspice_stops_on(model_type: str, level:
         ("PNP", "0.5"),
         ("NIGBT", "2"),
         ("PIGBT", "504"),
+        ("SW", "2"),
+        ("SW", "2.5"),
     ],
 )
 def test_the_flag_is_read_at_a_level_ltspice_runs(model_type: str, level: str) -> None:
