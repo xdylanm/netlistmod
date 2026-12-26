@@ -27,8 +27,14 @@
 // spec: NG-STR-001
 start: first_line line* end_stmt
 
+// A library file: no title, so line 1 is a line like any other, and `.end` may be missing. It is a
+// start rule of its own, built as a parser of its own.
+// spec: NG-LBF-001
+library: line* end_stmt?
+
 // spec: NG-TTL-001
 first_line: TITLE_KW TITLE_ARG? LINE_END    -> explicit_title
+          | TITLE_COMMAND TITLE_TEXT? LINE_END -> command_title
           | TITLE_TEXT LINE_END             -> implicit_title
           | LINE_END                        -> empty_title
 
@@ -101,6 +107,11 @@ NL.5: /\r?\n/
 TITLE_KW.6: /\.title(?![A-Za-z0-9_-])/i
 TITLE_ARG.3: /[^ \t\r\n](?:[^\r\n]|\r(?!\n))*/
 TITLE_TEXT.2: /(?:[^\r\n]|\r(?!\n))+/
+
+// A title that starts with a dot-command, which the document layer reports: the file may be a
+// library. Each overlay lists its dialect's commands.
+// spec: NG-TTL-002
+TITLE_COMMAND.4: /\.(?:model|subckt|param|include|lib)(?![A-Za-z0-9_-])/i
 
 // spec: NG-COM-001
 COMMENT_LINE.3: /\*(?:[^\r\n]|\r(?!\n))*/

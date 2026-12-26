@@ -1,0 +1,13 @@
+* Parts of a library file: a parameter, a model and two subcircuits.
+.param rload=1k
+.param extra=5
+
+.model dsmall D(is=1e-14 n=2)
+.subckt load a b
+R1 a b {rload}
+.ends load
+.subckt pair a b
+R1 a m 1k
+R2 m b 4k
+.ends pair
+.op

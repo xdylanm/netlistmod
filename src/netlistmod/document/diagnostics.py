@@ -66,6 +66,8 @@ from netlistmod.model.nodes import (
     StepDirective,
     SubcktDefinition,
     SubcktInstance,
+    Title,
+    TitleDirective,
     TopLevelItem,
     TranDirective,
     Transistor,
@@ -128,6 +130,8 @@ class DiagnosticCode(StrEnum):
     MODEL_IGNORED = "MODEL_IGNORED"
     MISSING_INSTANCE_PARAM = "MISSING_INSTANCE_PARAM"
     NON_STRICT_SYNTAX = "NON_STRICT_SYNTAX"
+    TITLE_LOOKS_LIKE_STATEMENT = "TITLE_LOOKS_LIKE_STATEMENT"
+    TITLE_IGNORED = "TITLE_IGNORED"
 
 
 @dataclass(frozen=True, slots=True)
@@ -261,6 +265,14 @@ _PARAM_REPEATS: dict[Dialect, tuple[Severity, str]] = {
 }
 
 
+# Whether the solver reads a `.title` line after line 1.
+_READS_TITLE: dict[Dialect, bool] = {
+    Dialect.NGSPICE: True,
+    Dialect.LTSPICE: True,
+    _XYCE: False,
+}
+
+
 def collect_diagnostics(
     index: Index, source: SourceText, *, indented: tuple[Span, ...] = ()
 ) -> tuple[Diagnostic, ...]:
@@ -300,6 +312,28 @@ def collect_diagnostics(
                         item.ends.name_span,
                     )
                 )
+        if isinstance(item, Title) and item.command_span is not None:
+            name = source.text[item.command_span.start : item.command_span.end]
+            found.append(
+                (
+                    DiagnosticCode.TITLE_LOOKS_LIKE_STATEMENT,
+                    "warning",
+                    f"line 1 is the title, so its `{name}` is not read as a statement; if this "
+                    "file is a library, load it with Library, and otherwise put a title line "
+                    "before it",
+                    item.command_span,
+                )
+            )
+        if isinstance(item, TitleDirective) and not _READS_TITLE[index.dialect]:
+            found.append(
+                (
+                    DiagnosticCode.TITLE_IGNORED,
+                    "warning",
+                    f"{_SOLVER[index.dialect]} does not know `.title`: it ignores this line, with "
+                    "a warning",
+                    Span(item.span.start, item.span.start + len(".title")),
+                )
+            )
         if isinstance(item, LibCall) and len(item.entries) > 1:
             found.append(
                 (
@@ -452,10 +486,7 @@ def _reference_findings(
             )
         elif any(candidate.may_define_elsewhere for candidate in searched):
             severity = "info"
-            message += (
-                "; it may be defined in an `.include` or `.lib` file or an opaque block, which "
-                "is not read"
-            )
+            message += _elsewhere(index, "defined")
         message += _model_place_note(index, scope, reference)
         control = (
             _CONTROL_SOURCE_STOPS[index.dialect]
@@ -603,13 +634,22 @@ def _missing_param_finding(index: Index, entry: MissingParam) -> Finding:
     )
     if any(candidate.may_define_elsewhere for candidate in searched):
         severity = "info"
-        message += (
-            "; it may be defined in an `.include` or `.lib` file or an opaque block, which is "
-            "not read"
-        )
+        message += _elsewhere(index, "defined")
     else:
         message += f"; {_MISSING_PARAM[index.dialect]}"
     return (DiagnosticCode.MISSING_INSTANCE_PARAM, severity, message, entry.instance.subckt.span)
+
+
+def _elsewhere(index: Index, done: str) -> str:
+    """The end of a finding on a name that text the library does not read may define."""
+    if index.library:
+        return (
+            f"; it may be {done} in the netlist that includes this library, or in another file or "
+            "an opaque block, which is not read"
+        )
+    return (
+        f"; it may be {done} in an `.include` or `.lib` file or an opaque block, which is not read"
+    )
 
 
 def _model_place_note(index: Index, scope: Scope, reference: Reference) -> str:
@@ -1439,6 +1479,8 @@ def _measure_findings(index: Index, runs: tuple[Line, str] | None, solver: str) 
     statement in netlist" (the X-M2.1 R1 probes). No mode is `.HB`'s, so when `.HB` runs every
     mode disagrees and Xyce stops (the X-M2.1 probes)."""
     root = index.root
+    if index.library and runs is None:
+        return []  # the netlist that includes the library has the analysis
     fft = any(
         isinstance(line.item, UnknownDirective) and root.fold(line.item.name) == ".fft"
         for line in root.lines
@@ -1611,10 +1653,7 @@ def _condition_findings(index: Index, scope: Scope, reference: Reference) -> lis
         )
         if scope.may_define_elsewhere:
             severity = "info"
-            message += (
-                "; it may be connected in an `.include` or `.lib` file or an opaque block, "
-                "which is not read"
-            )
+            message += _elsewhere(index, "connected")
         return [(DiagnosticCode.UNRESOLVED_NODE, severity, message, reference.span)]
     grounded = is_ground(name, index.dialect, replace_ground=index.replace_ground)
     if scope.definition is not None and not grounded and _is_global(index, name):

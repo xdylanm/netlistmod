@@ -43,6 +43,14 @@ every `scope=` argument is keyword-only and accepts any case.
 | `diagnostics` | `tuple[Diagnostic, ...]` | computed once at load |
 | `expression_reads(designator, *, scope=())` | `-> tuple[ExpressionRead, ...]` | delegates to `topology`; section 8 |
 
+### `Library`
+
+A file that a netlist includes ([decision 0043](../decisions/0043-library-files.md)). The class is a sibling of `Netlist` over an internal base,
+with the same members and signatures; each edit, `apply()`, `to_strict()` and `batch().result`
+gives a `Library`. It is read by the grammar's `library` start rule (`ReadMode.library`): no title,
+and an optional `.end`. A section stays an opaque block, which is provisional. A netlist loads with
+`Netlist` as before.
+
 ### `Line`, `Lines`
 
 `Line(item, span, first_line, last_line, scope, body=None)`; compares by identity. `body` is a
@@ -185,6 +193,15 @@ it (decision 0042).
 | `MODEL_IGNORED` | warning | the model name | a model beside an ngspice C's charge `q=`: ngspice runs the charge and never looks the model up, so no `UNRESOLVED_MODEL` or `MODEL_TYPE_MISMATCH` is reported for it (decision 0038 item 1) |
 
 `NON_STRICT_SYNTAX` (warning, non-strict netlists only; [decision 0041](../decisions/0041-non-strict-mode.md)), last in the enum: one for each source function written without parentheses, on its `SourceSpec.span`, and one for a missing `.end`, empty, at the end of the text. `document/non_strict.py` finds both, for the diagnostics and for `to_strict()`, from typed nodes only.
+
+`TITLE_LOOKS_LIKE_STATEMENT` (warning; on the dot-command of line 1, from `Title.command_span`)
+is a netlist's, and `TITLE_IGNORED` (warning; on the `.title` keyword) an xyce library's ([decision 0043](../decisions/0043-library-files.md)).
+
+**The top level of a library.** The netlist that includes a library may define what it does not,
+so its top level counts as a scope with an unread source: `UNRESOLVED_*` and
+`MISSING_INSTANCE_PARAM` for a name looked up through it are info, with a message that says so.
+An element or node looked up only in a subcircuit's body is judged as in a netlist. A library
+without an analysis gets no `MEASURE_MODE_MISMATCH` for that.
 
 Order: by span start, then span end, then code order. `MODEL_TYPE_MISMATCH` (warning, at
 the model name) is specified with the edit layer ([edit-layer.md](./edit-layer.md) §6), because

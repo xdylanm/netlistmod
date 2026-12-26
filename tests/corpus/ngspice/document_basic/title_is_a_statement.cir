@@ -1,0 +1,7 @@
+.param rload=2k
+* c
+.param rload=1k
+V1 in 0 1
+R1 in 0 {rload}
+.op
+.end

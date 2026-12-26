@@ -1112,6 +1112,47 @@
         ]
       ],
       "diagnostics": []
+    },
+    "title_is_a_statement.cir": {
+      "sha256": "94c52c46fe7055cc731782b96c6ec846f9f378ec8a000561f110864d9879cf31",
+      "nets": {
+        "": [
+          [
+            "in",
+            ""
+          ],
+          [
+            "0",
+            ""
+          ]
+        ]
+      },
+      "connections": {
+        "V1": [
+          "in",
+          "0"
+        ],
+        "R1": [
+          "in",
+          "0"
+        ]
+      },
+      "references": [
+        [
+          "param",
+          "rload",
+          "",
+          true
+        ]
+      ],
+      "diagnostics": [
+        [
+          "TITLE_LOOKS_LIKE_STATEMENT",
+          "warning",
+          1,
+          1
+        ]
+      ]
     }
   }
 }

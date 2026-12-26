@@ -448,6 +448,7 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-IND-001](./specs/XY-IND-001.yaml) | indented lines (a comment to Xyce, decision X-D1) | validated | 6 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-IPN-001](./specs/XY-IPN-001.yaml) | closed instance-parameter lists of R, C, L and D | validated | 9 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-JFT-001](./specs/XY-JFT-001.yaml) | J JFET lines (3 nodes, area and the closed parameter list) | validated | 8 + 11 solver | xyce XyceNF Release 7.10.0 (2026-11-23) |
+| [XY-LBF-001](./specs/XY-LBF-001.yaml) | library file (no title, optional .end) | validated | 2 + 2 solver | xyce XyceNF Release 7.10.0 (2026-12-26) |
 | [XY-LIB-001](./specs/XY-LIB-001.yaml) | .LIB calls and .LIB/.ENDL definitions | validated | 8 + 4 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-LTR-001](./specs/XY-LTR-001.yaml) | O lossy transmission line lines (four nodes and a required LTRA model) | validated | 11 + 13 solver | xyce XyceNF Release 7.10.0 (2026-12-01) |
 | [XY-MEA-001](./specs/XY-MEA-001.yaml) | .MEASURE and .MEAS (a required mode of the closed list; the body kept as text) | observed | 5 + 11 solver | xyce XyceNF Release 7.10.0 (2026-11-16, 2026-11-22) |
@@ -491,6 +492,7 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-TLL-001](./specs/XY-TLL-001.yaml) | T lossless transmission line lines (four nodes and the closed list Z0, ZO, TD, F, NL) | validated | 9 + 10 solver | xyce XyceNF Release 7.10.0 (2026-12-01) |
 | [XY-TRN-001](./specs/XY-TRN-001.yaml) | .TRAN transient analysis (NOOP, UIC and a schedule) | validated | 10 + 9 solver | xyce XyceNF Release 7.10.0 (2026-11-16) |
 | [XY-TTL-001](./specs/XY-TTL-001.yaml) | first-line title | validated | 1 + 3 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
+| [XY-TTL-002](./specs/XY-TTL-002.yaml) | dot-command on line 1 of a netlist | validated | 1 + 1 solver | xyce XyceNF Release 7.10.0 (2026-12-26) |
 | [XY-UNS-001](./specs/XY-UNS-001.yaml) | lines the dialect does not read (element lines of an excluded Y type or a planned letter, `+` lines after a refused line) | validated | 13 + 19 solver | xyce XyceNF Release 7.10.0 (2026-12-02) |
 | [XY-VAL-001](./specs/XY-VAL-001.yaml) | expression values (braces, single quotes, bare expressions without blanks) | validated | 9 + 6 solver | xyce XyceNF Release 7.10.0 (2026-11-15) |
 | [XY-VCC-001](./specs/XY-VCC-001.yaml) | G voltage-controlled current source lines (gain, VALUE=, CUR=, TABLE, POLY; M) | validated | 7 + 7 solver | xyce XyceNF Release 7.10.0 (2026-11-28) |
@@ -503,7 +505,7 @@ are the output of `python -m tests.support.spec_coverage xyce`.
 | [XY-YMR-001](./specs/XY-YMR-001.yaml) | YMEMRISTOR memristor lines (two nodes, a MEMRISTOR model, IVRELATION= and XO=) | validated | 14 + 12 solver | xyce XyceNF Release 7.10.0 (2026-12-01) |
 | [XY-YTL-001](./specs/XY-YTL-001.yaml) | YTRANSLINE lumped transmission line lines (two nodes, a TRANSLINE model, LEN= and LUMPS=) | validated | 12 + 10 solver | xyce XyceNF Release 7.10.0 (2026-12-01) |
 
-81 entries: 75 validated, 6 observed, 0 disputed, 0 documented.
+83 entries: 77 validated, 6 observed, 0 disputed, 0 documented.
 
 ## Lookaround terminals
 

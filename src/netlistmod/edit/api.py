@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from types import TracebackType
-from typing import Generic, Literal, Self, TypeVar
+from typing import Any, Generic, Literal, Self, TypeVar
 
 from netlistmod.dialects import Dialect
 from netlistmod.document import Line, ScopePath, TopologySignature
@@ -24,12 +25,13 @@ from netlistmod.edit.placement import Placement
 from netlistmod.edit.plan import Edit, EditPlan
 from netlistmod.edit.verify import apply_plan
 from netlistmod.errors import EditError
-from netlistmod.grammar.mode import ReadMode
 from netlistmod.model.nodes import ParseResult
 from netlistmod.model.values import ParamAssignment
 from netlistmod.source import DEFAULT_FALLBACKS, SourceText
 
 _R = TypeVar("_R")
+# The document an edit returns.
+_D = TypeVar("_D", bound="_Editable[Any]")
 
 
 class _Operations(Generic[_R]):
@@ -43,7 +45,7 @@ class _Operations(Generic[_R]):
 
     __slots__ = ()
 
-    def _target(self) -> Netlist:
+    def _target(self) -> ReadOnlyNetlist:
         raise NotImplementedError
 
     def _submit(self, edits: Sequence[Edit], target: UpsertTarget | None = None) -> _R:
@@ -741,14 +743,9 @@ class DirectiveEditor(Generic[_R]):
         )
 
 
-class Netlist(ReadOnlyNetlist, _Operations["Netlist"]):
-    """A parsed netlist that can be edited; build it with ``load``, ``from_text`` or
-    ``from_source``.
-
-    Every edit method returns a **new** netlist, re-parsed and verified against the topology
-    signature taken when the original file was loaded (decision 0007). Lines and nodes belong
-    to the netlist they came from: look them up again in the netlist being edited.
-    """
+class _Editable(ReadOnlyNetlist, _Operations[_D], Generic[_D]):
+    """What :class:`Netlist` and :class:`Library` share: loading, editing and saving. ``_D`` is
+    the class itself, which every edit returns."""
 
     __slots__ = ("_baseline", "_path")
 
@@ -796,25 +793,25 @@ class Netlist(ReadOnlyNetlist, _Operations["Netlist"]):
         return self._baseline
 
     @property
-    def params(self) -> ParamTable[Netlist]:
+    def params(self) -> ParamTable[_D]:
         """Top-level parameters by folded name; ``params.set`` upserts one."""
         return ParamTable(super().params, self)
 
     @property
-    def directives(self) -> DirectiveEditor[Netlist]:
+    def directives(self) -> DirectiveEditor[_D]:
         """Add, replace, remove and upsert directives."""
         return DirectiveEditor(self)
 
-    def batch(self) -> Batch:
+    def batch(self) -> Batch[_D]:
         """Collect several operations into one plan, applied with one verification.
 
         Use it as a context manager; on a clean exit the plan is applied and the new netlist
         is :attr:`Batch.result`. It is all or nothing: if an operation or the verification
         fails, nothing is applied and this netlist is unchanged.
         """
-        return Batch(self)
+        return Batch(self._target())
 
-    def apply(self, plan: EditPlan | Iterable[Edit]) -> Netlist:
+    def apply(self, plan: EditPlan | Iterable[Edit]) -> _D:
         """Apply a plan with the full verification (decision 0007 item 8); a new netlist.
 
         This is the only way a hand-built plan reaches a netlist, so it cannot bypass the
@@ -822,7 +819,7 @@ class Netlist(ReadOnlyNetlist, _Operations["Netlist"]):
         """
         plan = plan if isinstance(plan, EditPlan) else EditPlan(plan)
         if not plan.edits:
-            return self
+            return self._target()
         return apply_plan(
             self.source,
             self.parse_result,
@@ -832,7 +829,7 @@ class Netlist(ReadOnlyNetlist, _Operations["Netlist"]):
             build=self._derive,
         )
 
-    def to_strict(self) -> Netlist:
+    def to_strict(self) -> _D:
         """The netlist in strict form, a new netlist; itself if it was read in strict mode.
 
         Each non-strict form (``NON_STRICT_SYNTAX``) is rewritten: parentheses go around a
@@ -843,12 +840,12 @@ class Netlist(ReadOnlyNetlist, _Operations["Netlist"]):
         listing every such line, if a form has no strict form.
         """
         if self.strict:
-            return self
+            return self._target()
         return apply_plan(
             self.source,
             self.parse_result,
             operations.strict_plan(self),
-            mode=ReadMode(self.dialect, self.rkm),
+            mode=replace(self._mode, strict=True),
             baseline=self._baseline,
             build=lambda source, result: self._derive(source, result, strict=True),
         )
@@ -876,14 +873,14 @@ class Netlist(ReadOnlyNetlist, _Operations["Netlist"]):
         """
         target = path if path is not None else self._path
         if target is None:
-            raise EditError("save() needs a path: this netlist was not loaded from a file")
+            raise EditError(
+                f"save() needs a path: this {self._mode.noun} was not loaded from a file"
+            )
         self.verify()
         self.source.write(target)
 
-    def _derive(
-        self, source: SourceText, result: ParseResult, strict: bool | None = None
-    ) -> Netlist:
-        return Netlist(
+    def _derive(self, source: SourceText, result: ParseResult, strict: bool | None = None) -> _D:
+        return self._document()(
             source,
             result,
             dialect=self.dialect,
@@ -893,14 +890,65 @@ class Netlist(ReadOnlyNetlist, _Operations["Netlist"]):
             path=self._path,
         )
 
-    def _target(self) -> Netlist:
-        return self
+    def _document(self) -> type[_D]:
+        raise NotImplementedError
 
-    def _submit(self, edits: Sequence[Edit], target: UpsertTarget | None = None) -> Netlist:
+    def _target(self) -> _D:
+        raise NotImplementedError
+
+    def _submit(self, edits: Sequence[Edit], target: UpsertTarget | None = None) -> _D:
         return self.apply(EditPlan(edits))
 
 
-class Batch(_Operations[None]):
+class Netlist(_Editable["Netlist"]):
+    """A parsed netlist that can be edited; build it with ``load``, ``from_text`` or
+    ``from_source``.
+
+    Every edit method returns a **new** netlist, re-parsed and verified against the topology
+    signature taken when the original file was loaded (decision 0007). Lines and nodes belong
+    to the netlist they came from: look them up again in the netlist being edited.
+    """
+
+    __slots__ = ()
+
+    def _document(self) -> type[Netlist]:
+        return Netlist
+
+    def _target(self) -> Netlist:
+        return self
+
+
+class Library(_Editable["Library"]):
+    """A library file that can be edited: models, subcircuits and parameters that netlists
+    include. Build it with ``load``, ``from_text`` or ``from_source``.
+
+    It is read and edited as a :class:`Netlist` is, with these differences. The file has no title:
+    line 1 is a line like any other. ``.end`` may be missing, and is never added. A name that the
+    file does not define may be defined by the netlist that includes it, so an ``UNRESOLVED_*``
+    diagnostic for one is information, not a warning. ``Placement.AFTER_TITLE`` is the start of
+    the file, and ``Placement.BEFORE_END`` its end when there is no ``.end``.
+
+    A ``Library`` is not a ``Netlist``: ``isinstance`` tells them apart. A ``.lib name`` ...
+    ``.endl`` section is read as one ``OpaqueBlock``, a provisional reading: a later minor release
+    may read its lines.
+    """
+
+    __slots__ = ()
+    _library = True
+
+    def _document(self) -> type[Library]:
+        return Library
+
+    def _target(self) -> Library:
+        return self
+
+
+# The document a batch edits. Its default, so that ``Batch`` alone means a netlist's, needs the
+# class itself: mypy 1.18, the pre-commit hook's, does not resolve a default named ahead.
+_B = TypeVar("_B", bound="_Editable[Any]", default=Netlist)
+
+
+class Batch(_Operations[None], Generic[_B]):
     """Operations collected into one plan (decision 0007 item 1).
 
     Each operation is computed against the netlist the batch was opened on and adds its edits;
@@ -911,12 +959,12 @@ class Batch(_Operations[None]):
 
     __slots__ = ("_closed", "_edits", "_netlist", "_result", "_targets")
 
-    def __init__(self, netlist: Netlist) -> None:
+    def __init__(self, netlist: _B) -> None:
         """Open a batch on ``netlist``; prefer :meth:`Netlist.batch`."""
         self._netlist = netlist
         self._edits: list[Edit] = []
         self._targets: set[UpsertTarget] = set()
-        self._result: Netlist | None = None
+        self._result: _B | None = None
         self._closed = False
 
     def __enter__(self) -> Self:
@@ -950,13 +998,13 @@ class Batch(_Operations[None]):
         return EditPlan(self._edits)
 
     @property
-    def result(self) -> Netlist:
+    def result(self) -> _B:
         """The edited netlist; ``EditError`` until the batch has been applied."""
         if self._result is None:
             raise EditError("the batch has not been applied (use it in a `with` block)")
         return self._result
 
-    def _target(self) -> Netlist:
+    def _target(self) -> ReadOnlyNetlist:
         return self._netlist
 
     def _submit(self, edits: Sequence[Edit], target: UpsertTarget | None = None) -> None:

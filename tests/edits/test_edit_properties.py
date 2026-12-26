@@ -2,7 +2,8 @@
 
 The circuits and formatting styles are the M5 generators of ``tests/document/test_topology.py``
 (blanks, tabs, comments, ``+`` and ``\\\\`` continuations, directives, a subcircuit). The checks
-take the dialect, so ``test_xyce_edit_properties.py`` runs them on xyce with its renderer (X-M8 B4).
+take the dialect, so ``test_xyce_edit_properties.py`` runs them on xyce with its renderer (X-M8 B4),
+and the class, so that each also runs on the circuit's body as a ``Library`` (M25).
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from netlistmod import Dialect, EditError, EditPlan, Netlist, Placement
+from netlistmod import Dialect, EditError, EditPlan, Library, Netlist, Placement
 from netlistmod.edit import operations
 from netlistmod.edit.plan import apply_edits, end_last_line
 from netlistmod.edit.verify import check_outside
@@ -30,8 +31,17 @@ _VALUES = ["2k", "{rx*2}", "'rx+1'", "4.7e3", "1"]
 Case = tuple[_Circuit, _Style, list[tuple[str, Operation]]]
 
 
-def _load(circuit: _Circuit, style: _Style, dialect: Dialect) -> Netlist:
-    return Netlist.from_text(_render(circuit, style, dialect), dialect=dialect)
+# The class a check loads with: `Netlist`, or `Library` for the body without title and `.end`.
+Kind = type[Netlist] | type[Library]
+
+
+def _text(circuit: _Circuit, style: _Style, dialect: Dialect, kind: Kind) -> str:
+    text = _render(circuit, style, dialect)
+    return text if kind is Netlist else text.split("\n", 1)[1].removesuffix(".end\n")
+
+
+def _load(circuit: _Circuit, style: _Style, dialect: Dialect, kind: Kind = Netlist) -> Netlist:
+    return kind.from_text(_text(circuit, style, dialect, kind), dialect=dialect)  # type: ignore[return-value]
 
 
 def _probe(dialect: Dialect) -> str:
@@ -124,14 +134,14 @@ def _cases(draw: st.DrawFn, dialect: Dialect | None = None) -> Case:
     return circuit, style, steps
 
 
-def check_edits_preserve_the_signature(dialect: Dialect, case: Case) -> None:
+def check_edits_preserve_the_signature(dialect: Dialect, case: Case, kind: Kind = Netlist) -> None:
     circuit, style, steps = case
-    netlist = _load(circuit, style, dialect)
+    netlist = _load(circuit, style, dialect, kind)
     for _, operation in steps:
         netlist = operation(netlist)
         assert netlist.signature() == netlist.baseline
-    fresh = Netlist.from_text(netlist.text, dialect=dialect)
-    assert fresh.signature() == _load(circuit, style, dialect).signature()
+    fresh = kind.from_text(netlist.text, dialect=dialect)
+    assert fresh.signature() == _load(circuit, style, dialect, kind).signature()
 
 
 @settings(max_examples=120, deadline=None)
@@ -140,9 +150,9 @@ def test_any_sequence_of_allowed_edits_preserves_the_signature(case: Case) -> No
     check_edits_preserve_the_signature(current_dialect(), case)
 
 
-def check_each_operation_is_idempotent(dialect: Dialect, case: Case) -> None:
+def check_each_operation_is_idempotent(dialect: Dialect, case: Case, kind: Kind = Netlist) -> None:
     circuit, style, steps = case
-    netlist = _load(circuit, style, dialect)
+    netlist = _load(circuit, style, dialect, kind)
     for description, operation in steps:
         once = operation(netlist)
         assert operation(once).text == once.text, description
@@ -156,9 +166,9 @@ def test_each_operation_is_idempotent(case: Case) -> None:
 
 
 def check_an_empty_plan_returns_identical_bytes(
-    dialect: Dialect, circuit: _Circuit, style: _Style
+    dialect: Dialect, circuit: _Circuit, style: _Style, kind: Kind = Netlist
 ) -> None:
-    netlist = _load(circuit, style, dialect)
+    netlist = _load(circuit, style, dialect, kind)
     assert netlist.apply(EditPlan()).to_bytes() == netlist.to_bytes()
     with netlist.batch():
         pass
@@ -171,9 +181,9 @@ def test_an_empty_plan_returns_identical_bytes(circuit: _Circuit, style: _Style)
 
 
 def check_text_outside_the_edited_spans_is_unchanged(
-    dialect: Dialect, circuit: _Circuit, style: _Style, value: str
+    dialect: Dialect, circuit: _Circuit, style: _Style, value: str, kind: Kind = Netlist
 ) -> None:
-    netlist = _load(circuit, style, dialect)
+    netlist = _load(circuit, style, dialect, kind)
     element = next(e for e in circuit.top)
     edits = (
         operations.set_dc(netlist, element.designator, "5")
@@ -200,15 +210,17 @@ def test_text_outside_the_edited_spans_is_unchanged(
     check_text_outside_the_edited_spans_is_unchanged(current_dialect(), circuit, style, value)
 
 
-def check_save_then_load_gives_the_same_items(dialect: Dialect, case: Case) -> None:
+def check_save_then_load_gives_the_same_items(
+    dialect: Dialect, case: Case, kind: Kind = Netlist
+) -> None:
     circuit, style, steps = case
-    netlist = _load(circuit, style, dialect)
+    netlist = _load(circuit, style, dialect, kind)
     for _, operation in steps:
         netlist = operation(netlist)
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "edited.cir"
         netlist.save(path)
-        loaded = Netlist.load(path, dialect=dialect)
+        loaded = kind.load(path, dialect=dialect)
     assert loaded.parse_result == netlist.parse_result
     assert loaded.to_bytes() == netlist.to_bytes()
     assert loaded.signature() == netlist.baseline
@@ -221,9 +233,9 @@ def test_save_then_load_gives_the_same_items(case: Case) -> None:
 
 
 def check_an_addition_and_its_removal_give_the_original(
-    dialect: Dialect, circuit: _Circuit, style: _Style, value: str
+    dialect: Dialect, circuit: _Circuit, style: _Style, value: str, kind: Kind = Netlist
 ) -> None:
-    netlist = _load(circuit, style, dialect)
+    netlist = _load(circuit, style, dialect, kind)
     added = netlist.add_model_statement("dnew", "D", {"is": "1e-14"})
     removed = added.remove_model_statement("dnew")
     assert removed.text == netlist.text
@@ -270,20 +282,22 @@ def _non_strict_cases(draw: st.DrawFn, dialect: Dialect | None = None) -> NonStr
     return circuit, style, steps, bare, draw(st.booleans())
 
 
-def check_an_edit_then_to_strict_gives_the_text_back(dialect: Dialect, case: NonStrictCase) -> None:
+def check_an_edit_then_to_strict_gives_the_text_back(
+    dialect: Dialect, case: NonStrictCase, kind: Kind = Netlist
+) -> None:
     circuit, style, steps, bare, terminated = case
-    text = _render(circuit, style, dialect).removesuffix(".end\n")
+    text = _text(circuit, style, dialect, kind).removesuffix(".end\n")
     if bare:
         text = text.replace("DC 1", "DC 1 SIN 0 1 1k")
     if not terminated:
         text = text.removesuffix("\n")
-    netlist = Netlist.from_text(text, dialect=dialect, strict=False)
+    netlist = kind.from_text(text, dialect=dialect, strict=False)
     for _, operation in steps:
         netlist = operation(netlist)
         assert not netlist.strict
     strict = netlist.to_strict()
     assert strict.strict and strict.signature() == netlist.baseline
-    Netlist.from_text(strict.text, dialect=dialect)
+    kind.from_text(strict.text, dialect=dialect)
 
     # Putting back what each inserted text stands for gives the text back.
     plan = end_last_line(netlist.source, operations.strict_plan(netlist))
@@ -308,3 +322,55 @@ def check_an_edit_then_to_strict_gives_the_text_back(dialect: Dialect, case: Non
 @given(_non_strict_cases())
 def test_an_edit_then_to_strict_gives_the_text_back(case: NonStrictCase) -> None:
     check_an_edit_then_to_strict_gives_the_text_back(current_dialect(), case)
+
+
+@settings(max_examples=60, deadline=None)
+@given(_cases())
+def test_any_sequence_of_edits_of_a_library_preserves_the_signature(case: Case) -> None:
+    check_edits_preserve_the_signature(current_dialect(), case, Library)
+
+
+@settings(max_examples=60, deadline=None)
+@given(_cases())
+def test_each_operation_on_a_library_is_idempotent(case: Case) -> None:
+    check_each_operation_is_idempotent(current_dialect(), case, Library)
+
+
+@settings(max_examples=30, deadline=None)
+@given(_circuits(), _STYLES)
+def test_an_empty_plan_on_a_library_returns_identical_bytes(
+    circuit: _Circuit, style: _Style
+) -> None:
+    check_an_empty_plan_returns_identical_bytes(current_dialect(), circuit, style, Library)
+
+
+@settings(max_examples=60, deadline=None)
+@given(_circuits(), _STYLES, st.sampled_from(_VALUES))
+def test_text_outside_the_edited_spans_of_a_library_is_unchanged(
+    circuit: _Circuit, style: _Style, value: str
+) -> None:
+    check_text_outside_the_edited_spans_is_unchanged(
+        current_dialect(), circuit, style, value, Library
+    )
+
+
+@settings(max_examples=30, deadline=None)
+@given(_cases())
+def test_save_then_load_of_a_library_gives_the_same_items(case: Case) -> None:
+    check_save_then_load_gives_the_same_items(current_dialect(), case, Library)
+
+
+@settings(max_examples=30, deadline=None)
+@given(_circuits(), _STYLES, st.sampled_from(_VALUES))
+def test_an_addition_and_its_removal_give_the_original_library(
+    circuit: _Circuit, style: _Style, value: str
+) -> None:
+    check_an_addition_and_its_removal_give_the_original(
+        current_dialect(), circuit, style, value, Library
+    )
+
+
+@settings(max_examples=60, deadline=None)
+@given(_non_strict_cases())
+def test_an_edit_of_a_library_then_to_strict_gives_the_text_back(case: NonStrictCase) -> None:
+    check_an_edit_then_to_strict_gives_the_text_back(current_dialect(), case, Library)

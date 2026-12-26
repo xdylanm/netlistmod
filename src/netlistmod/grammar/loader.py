@@ -16,6 +16,7 @@ from lark.parsers.lalr_interactive_parser import InteractiveParser
 from netlistmod.dialects import _XYCE, Dialect
 from netlistmod.errors import ParseError, UnsupportedConstruct
 from netlistmod.grammar._parser_cache import load_parser
+from netlistmod.grammar.mode import ReadMode
 from netlistmod.source import SourceText
 
 GRAMMARS: Final[dict[Dialect, tuple[str, ...]]] = {
@@ -79,6 +80,7 @@ _TERMINAL_NAMES: Final[dict[str, str]] = {
     "TITLE_KW": "`.title`",
     "TITLE_TEXT": "title text",
     "TITLE_ARG": "title text",
+    "TITLE_COMMAND": "title text",
     "COMMENT_LINE": "comment line (`*`)",
     "DOT_NAME": "dot-command",
     "BLOCK_DOT_NAME": "dot-command",
@@ -538,9 +540,17 @@ _COMMA_REASONS: Final[dict[Dialect, str | None]] = {
         "on a comma in `PARAMS:` and in a `.MODEL` line)"
     ),
 }
-_MISSING_END = "the netlist must end with `.end`, which is missing; strict=False reads it without"
+_MISSING_END = (
+    "the netlist must end with `.end`, which is missing; strict=False reads it without, and "
+    "Library loads a library file"
+)
 _INCOMPLETE_LINE = "this line ends too early"
-_AFTER_END = "the netlist ends at `.end`: only blank lines may follow it"
+_AFTER_END = "the {noun} ends at `.end`: only blank lines may follow it"
+# What is added to the refusal of line 1 of a library file.
+_NO_TITLE = "a library file has no title line: load a netlist with Netlist"
+# A comment marker that the dialect does not read at a line's start is not a title someone wrote.
+_COMMENT_STARTS: Final = (";", "$", "//")
+_STAR_COMMENT = "a whole-line comment starts with `*`"
 # May stand after any field, so they do not tell a reader what a line that ended early is missing.
 _FIELD_PUNCTUATION: Final[frozenset[str]] = frozenset(
     {"SEP", "CSEP", "_JOIN", "BS_CONT", "TRAILING_COMMENT", "INDENTED_TRAILING"}
@@ -647,10 +657,11 @@ _NOT_PROMISED: Final[dict[Dialect, frozenset[str]]] = {
 
 
 @lru_cache(maxsize=None)
-def build_parser(dialect: Dialect, strict: bool = True) -> Lark:
+def build_parser(dialect: Dialect, strict: bool = True, library: bool = False) -> Lark:
     """Build or retrieve the LALR parser for ``dialect`` (saved per user: decision 0039): the
     strict grammar's, or with ``strict=False`` that grammar with the dialect's non-strict forms.
-    Both are built under Lark's ``strict=True``."""
+    ``library=True`` gives the parser of a library file, of the same grammar with another start
+    rule. All are built under Lark's ``strict=True``."""
     if not isinstance(dialect, Dialect):
         raise ValueError(f"Unknown dialect {dialect!r}")
     try:
@@ -658,36 +669,43 @@ def build_parser(dialect: Dialect, strict: bool = True) -> Lark:
     except KeyError as error:
         raise ValueError(f"No grammar registered for dialect {dialect.value}") from error
     if strict:
-        return load_parser(grammar_files[-1])
-    return load_parser(grammar_files[-1], RELAXED_GRAMMARS[dialect])
+        return load_parser(grammar_files[-1], library=library)
+    return load_parser(grammar_files[-1], RELAXED_GRAMMARS[dialect], library=library)
 
 
-def parse_tree(source: SourceText, dialect: Dialect, *, strict: bool = True) -> Tree[Token]:
+def parse_tree(
+    source: SourceText, dialect: Dialect, *, strict: bool = True, library: bool = False
+) -> Tree[Token]:
     """Parse source into a positioned Lark tree using an explicit dialect.
 
-    With ``strict=False`` the dialect's non-strict forms are read too, and the last line may
-    lack its line end.
+    ``library=True`` reads a library file: no title, and ``.end`` may be missing. With
+    ``strict=False`` the dialect's non-strict forms are read too. There, and in a library file,
+    the last line may lack its line end.
 
     Raises ``ParseError`` (or ``UnsupportedConstruct`` for a known but unsupported element
     letter: a ``planned`` letter of the matrix, of which no dialect has one, or on xyce an
     ``excluded`` type). Positions come only from ``SourceText``.
     """
-    parser = build_parser(dialect) if strict else build_parser(dialect, strict=False)
+    # `build_parser` checks this too, but its cache takes a `str` for the dialect it equals.
+    if not isinstance(dialect, Dialect):
+        raise ValueError(f"Unknown dialect {dialect!r}")
+    mode = ReadMode(dialect, strict=strict, library=library)
+    parser = build_parser(dialect, strict, library)
     try:
         return parser.parse(source.text)
     except UnexpectedToken as error:
         at_end = error.token.type == _END_OF_INPUT
-        if at_end and not strict:
+        if at_end and (library or not strict):
             tree = _end_last_line(source, error)
             if tree is not None:
                 return tree
         offset = len(source.text) if at_end else int(error.token.start_pos or 0)
-        refused = _map_error(source, dialect, offset, error.expected, error, strict)
-        raise with_dialect_hint(source, dialect, refused) from error
+        refused = _map_error(source, dialect, offset, error.expected, error, mode)
+        raise with_hints(source, mode, refused) from error
     except UnexpectedCharacters as error:
         offset = int(error.pos_in_stream or 0)
-        refused = _map_error(source, dialect, offset, error.allowed or (), error, strict)
-        raise with_dialect_hint(source, dialect, refused) from error
+        refused = _map_error(source, dialect, offset, error.allowed or (), error, mode)
+        raise with_hints(source, mode, refused) from error
 
 
 def _end_last_line(source: SourceText, error: UnexpectedToken) -> Tree[Token] | None:
@@ -713,6 +731,32 @@ def _end_last_line(source: SourceText, error: UnexpectedToken) -> Tree[Token] | 
             tree: Tree[Token] = attempt.feed_eof(token)
             return tree
     return None
+
+
+def with_hints(
+    source: SourceText, mode: ReadMode, error: ParseError | UnsupportedConstruct
+) -> ParseError | UnsupportedConstruct:
+    """``error`` with the dialect's hint and, on line 1 of a library file, the note that it has
+    no title. A line that starts with a `.` or `+` is no title that someone wrote, and one that
+    starts with a comment marker of another dialect is told how a comment is written."""
+    hinted = with_dialect_hint(source, mode.dialect, error)
+    if (
+        not mode.library
+        or not isinstance(hinted, ParseError)
+        or hinted.line != 1
+        or source.text.lstrip(" \t").startswith((".", "+"))
+    ):
+        return hinted
+    if source.text.lstrip(" \t").startswith(_COMMENT_STARTS):
+        if hinted.reason:  # xyce's own hint already says what to write
+            return hinted
+        return ParseError(
+            hinted.line, hinted.column, hinted.excerpt, hinted.expected, _STAR_COMMENT
+        )
+    reason = (
+        f"{hinted.reason}. {_NO_TITLE[0].upper()}{_NO_TITLE[1:]}" if hinted.reason else _NO_TITLE
+    )
+    return ParseError(hinted.line, hinted.column, hinted.excerpt, hinted.expected, reason)
 
 
 def with_dialect_hint(
@@ -906,9 +950,10 @@ def _map_error(
     offset: int,
     expected_terminals: Iterable[object],
     error: UnexpectedToken | UnexpectedCharacters,
-    strict: bool,
+    mode: ReadMode,
 ) -> ParseError | UnsupportedConstruct:
     """The refusal to raise. Only a strict one may say what ``strict=False`` would read."""
+    strict = mode.strict
     expected = _expected_names(expected_terminals, dialect)
     if isinstance(error, UnexpectedToken) and error.token.type == _END_OF_INPUT:
         block = _unterminated_block(dialect, error)
@@ -984,7 +1029,9 @@ def _map_error(
         # supported letter fails inside its line, a syntax error; only a planned letter is an
         # unsupported construct.
         if _after_end(error, expected_terminals):
-            return ParseError(line, column, source.excerpt(offset), expected, _AFTER_END)
+            return ParseError(
+                line, column, source.excerpt(offset), expected, _AFTER_END.format(noun=mode.noun)
+            )
         if letter in _TYPED_LETTERS[dialect]:
             return _typed_device_error(source, dialect, offset)
         entry = device_matrix(dialect).get(letter, {})

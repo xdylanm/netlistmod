@@ -1,0 +1,9 @@
+.title parts with a title and an end
+.param rload=3k
+.model dsmall D(is=1e-14)
+.subckt load a b
+R1 a b {rload}
+.ends load
+.end
+
+

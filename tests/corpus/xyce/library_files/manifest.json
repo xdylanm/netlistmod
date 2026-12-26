@@ -1,0 +1,26 @@
+{
+  "family": "library_files",
+  "origin": "Authored in this repository for M25 (decision 0043)",
+  "license": "MIT",
+  "author": "xdylanm",
+  "date": "2026-12-26",
+  "notes": "Library files, read with Library. The .lib suffix keeps them out of the netlist sweeps. edited_parts.lib is the golden result of a batch on parts.lib, written by hand (tests/edits/test_library_edits.py).",
+  "fixtures": {
+    "parts.lib": {
+      "sha256": "8273266545a94ba04e1251dbfb51de0b8057e14f9b94d60a769f0bdecd5f3cf0",
+      "role": "a library without a last line end"
+    },
+    "titled.lib": {
+      "sha256": "92a452c94b0215e90fbf4970e507e107df1b432cf1e7248c0eaf81acecf032d3",
+      "role": "a CRLF library with .title and .end"
+    },
+    "corners.lib": {
+      "sha256": "4767b66bcea071e6412aa66093ba10a4cbe071cea3d620d2227de606de59b236",
+      "role": "a library of two sections"
+    },
+    "edited_parts.lib": {
+      "sha256": "5333ae5635768ed8532bdcfb55e224446753d675cc8828514266deb12d15a303",
+      "role": "parts.lib after a batch of edits"
+    }
+  }
+}

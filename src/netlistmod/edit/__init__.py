@@ -3,7 +3,7 @@
 Internal: ``__all__`` lists only what :mod:`netlistmod` exports from here.
 """
 
-from netlistmod.edit.api import Batch, DirectiveEditor, Netlist, ParamTable
+from netlistmod.edit.api import Batch, DirectiveEditor, Library, Netlist, ParamTable
 from netlistmod.edit.placement import Placement
 from netlistmod.edit.plan import Edit, EditPlan, SlotCheck
 
@@ -12,6 +12,7 @@ __all__ = [
     "DirectiveEditor",
     "Edit",
     "EditPlan",
+    "Library",
     "Netlist",
     "ParamTable",
     "Placement",

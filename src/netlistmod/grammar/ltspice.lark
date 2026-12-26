@@ -7,9 +7,9 @@
 // no "\\" continuation and almost no comma separators; ";" and " $ " comments; the embedded decimal
 // in every value slot; a closed list of dot-commands; closed instance parameter lists per letter.
 
-%import .core (start, first_line, line, body_line, statement, top_statement, title_stmt)
+%import .core (start, library, first_line, line, body_line, statement, top_statement, title_stmt)
 %import .core (unknown_stmt, rest, line_rest, end_stmt, trailer)
-%import .core (WS, LINE_END, CONT, NL, TITLE_KW, TITLE_ARG, TITLE_TEXT, COMMENT_LINE)
+%import .core (WS, LINE_END, CONT, NL, TITLE_KW, TITLE_ARG, TITLE_TEXT, TITLE_COMMAND, COMMENT_LINE)
 %import .core (TRAILING_COMMENT, TEXT, QUOTED, END_KW, DOT_NAME)
 %import .core (resistor, capacitor, inductor, mutual_coupling, voltage_source, current_source)
 %import .core (diode, subckt_instance, x_node, x_last, x_name, x_param, eol, node, value, param)
@@ -41,6 +41,10 @@
 
 %ignore WS
 %ignore CONT
+
+// The dot-commands that TITLE_LOOKS_LIKE_STATEMENT reports on line 1.
+// spec: LT-TTL-002
+%override TITLE_COMMAND.4: /\.(?:endmachine|loadstate|savestate|backanno|savebias|include|machine|measure|nodeset|options|global|option|subckt|model|noise|param|endl|ends|four|func|meas|save|step|temp|tran|wave|end|fra|inc|lib|net|opt|ac|dc|ic|op|tf)(?![A-Za-z0-9_-])/i
 
 // Element lines of the phase 1 letters; each later letter extends `body_line` beside its own
 // rules, and a letter outside the grammar is an error (devices.md).

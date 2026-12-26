@@ -13,6 +13,9 @@
   inheritance, not a protocol); `netlistmod.Netlist` is the editable class, and the only one
   exported (the subpackages are internal). The base class's constructors return `Self`, so
   `Netlist.load(...)` builds the editable class.
+- `Library` ([decision 0043](../decisions/0043-library-files.md)) is a sibling of `Netlist`: both extend an internal base (`_Editable` in
+  `api.py`, over the document class) that holds every operation, so neither is a subclass of the
+  other. `Batch` is generic in the document it edits, with `Netlist` as the default.
 - Package layout (architecture §4): `plan.py` (`Edit`, `EditPlan`, `SlotCheck`, and the internal splice `apply_edits`),
   `conventions.py` (decision 0007 item 4), `placement.py` (`Placement`, `insertion_point`),
   `verify.py` (`apply_plan` and the checks), `operations.py` (one plan builder per operation, kept by family in `_ops_*.py` since M13 and imported from `operations.py`)
@@ -124,7 +127,7 @@ goes right after it, so a trailing comment or a continuation stays after the new
 **Text.** `text` is one physical line (a `str`) or a sequence of physical lines (a continued
 statement or a block, `[".tran 1u 10m", "+ 0 1u"]`); written, the lines are joined with the
 terminator of the insertion point (or of the replaced line). It is parsed as the body of a probe
-netlist (`probe` / lines / `.end`) with the netlist's dialect and `rkm`, and must be exactly one
+netlist (`* probe` / lines / `.end`, the first line a comment so that a library reads it too) with the netlist's mode, and must be exactly one
 item on exactly those lines: a `Directive`, an `UnknownDirective`, a whole `.control` or `.if`
 block (`OpaqueBlock`) or a `.lib` statement. An element, `.subckt` or `.global` is a
 `TopologyError`; an `.include` is an `EditError` pointing to `add_include`; a `.param`,
@@ -144,12 +147,15 @@ the solver's view; that is not verified (§7.8).
 |---|---|---|
 | `AFTER_TITLE` | after the title line | `EditError` |
 | `AFTER_LAST_PARAM` | after the last top-level `.param`, else after the title | after the body's last `.param`, else after the header |
-| `BEFORE_END` | before the `.end` line; without one (non-strict mode), at the end of the text | `EditError` |
+| `BEFORE_END` | before the `.end` line; without one (non-strict mode, or a library), at the end of the text | `EditError` |
 | `before(line)` | before `line` (not the title) | before a line of that body |
 | `after(line)` | after `line` (not `.end`) | after a line of that body |
 
 An anchor that is not a line of the target sequence (another netlist, another scope) is an
 `EditError`. All points are physical-line boundaries; nothing is inserted after `.end`.
+
+A library has no title: `AFTER_TITLE`, the default of `add_include`, is the start of the file, before any
+comment, and so is `AFTER_LAST_PARAM` without a `.param`.
 
 Callers use the three constants and `Placement.before(line)` / `Placement.after(line)`, not the
 constructor. Constructing a `Placement` directly is checked at once: an unknown kind, `"before"`
@@ -184,7 +190,7 @@ verifies (it is not exported).
 
 ### Non-strict netlists
 
-Every re-parse is in the netlist's mode (`ReadMode`: dialect, `rkm`, `strict`), and an edit keeps the mode ([decision 0041](../decisions/0041-non-strict-mode.md)). A netlist without `.end` may also end without a line end. `plan.end_last_line`, the first step of `apply_plan`, then ends that line when lines are added after it, with the line end of the line before it, else `\n`. Editing a value adds none, and no edit adds `.end`. A function written without parentheses is edited on its spans like any other, and keeps its form; `set_stimulus` writes the text given.
+Every re-parse is in the netlist's mode (`ReadMode`: dialect, `rkm`, `strict`, `library`), and an edit keeps the mode ([decision 0041](../decisions/0041-non-strict-mode.md)). A netlist without `.end`, and a library in either mode, may also end without a line end. `plan.end_last_line`, the first step of `apply_plan`, then ends that line when lines are added after it, with the line end of the line before it, else `\n`. Editing a value adds none, and no edit adds `.end`. A function written without parentheses is edited on its spans like any other, and keeps its form; `set_stimulus` writes the text given.
 
 `to_strict()` (on `Netlist` only) returns a strict netlist, itself if it is one. `_ops_strict.strict_plan` puts `(` before the first argument of each such function, in place of the blanks there, or right before the argument when a comment or a `+` line lies between, and `)` after the last; it adds `.end` and a line end. The plan goes through `apply_plan` in strict mode with the same baseline and path. A form with no strict form gives a reason, and the reasons are raised together as one `EditError`; none of today's forms does.
 

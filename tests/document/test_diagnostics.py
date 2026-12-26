@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from netlistmod import Diagnostic, DiagnosticCode, Dialect, Netlist
+from tests.support.corpus import accept_files
 from tests.support.dialects import current_dialect
+
+CORPUS = Path(__file__).parents[1] / "corpus"
 
 C = DiagnosticCode
 
@@ -229,3 +234,35 @@ def test_messages_name_the_construct_and_the_scopes_searched() -> None:
     assert "element `R1` repeats a designator in top level" in duplicate.message
     mismatch = _netlist("X1 a b c s\n.subckt s p q\n.ends").diagnostics[0]
     assert mismatch.message == "`X1` connects 3 nodes, but subcircuit `s` has 2 ports"
+
+
+@pytest.mark.parametrize(
+    ("line", "name"),
+    [(".model dm D", ".model"), (".subckt s a", ".subckt"), ("  .PARAM a=1", ".PARAM")],
+)
+def test_a_command_on_line_1_is_reported(line: str, name: str) -> None:
+    netlist = Netlist.from_text(f"{line}\n.end\n", dialect=current_dialect())
+    (finding,) = netlist.diagnostics
+    assert (finding.code, finding.severity) == (C.TITLE_LOOKS_LIKE_STATEMENT, "warning")
+    assert netlist.slice(finding.span) == name
+    assert (finding.line, finding.column) == (1, line.index(".") + 1)
+    assert finding.message == (
+        f"line 1 is the title, so its `{name}` is not read as a statement; if this file is a "
+        "library, load it with Library, and otherwise put a title line before it"
+    )
+
+
+@pytest.mark.parametrize("line", ["a title", ".title x", ".foo", "* .model"])
+def test_another_line_1_is_not_reported(line: str) -> None:
+    netlist = Netlist.from_text(f"{line}\n.end\n", dialect=current_dialect())
+    assert netlist.diagnostics == ()
+
+
+def test_no_other_corpus_netlist_has_a_command_on_line_1() -> None:
+    dialect = current_dialect()
+    found = []
+    for path in accept_files(CORPUS / dialect.value):
+        netlist = Netlist.load(path, dialect=dialect, rkm=dialect is Dialect.NGSPICE)
+        if any(d.code is C.TITLE_LOOKS_LIKE_STATEMENT for d in netlist.diagnostics):
+            found.append(path.name)
+    assert found == (["title_is_a_statement.cir"] if dialect is Dialect.NGSPICE else [])

@@ -215,7 +215,7 @@ def test_backslash_continuation_joins_the_next_line(statement: str, raw: str) ->
         ("title\n.foo a \\\\\n+ b\n.end\n", 2, 8),
         ("title\n.foo a \\\\\n; c\n.end\n", 2, 8),
         ("title\n.foo a \\\\\n// c\n.end\n", 2, 8),
-        ("title\n.foo a \\\\", 2, 10),
+        ("title\n.foo a \\\\", 2, 8),
         ("title\n.foo a\n\\\\\n.bar\n.end\n", 3, 1),
         ("title\n.foo a\n  \\\\\n.bar\n.end\n", 3, 3),
         ("title\n.end \\\\\n", 2, 6),
@@ -492,7 +492,8 @@ def test_missing_end_reports_reason_at_source_end() -> None:
     with pytest.raises(ParseError, match="netlist must end.*missing") as captured:
         _parse("title\n")
     assert captured.value.reason == (
-        "the netlist must end with `.end`, which is missing; strict=False reads it without"
+        "the netlist must end with `.end`, which is missing; strict=False reads it without, and "
+        "Library loads a library file"
     )
     assert (captured.value.line, captured.value.column) == (1, 7)
     assert captured.value.excerpt == "title\n     ^"
