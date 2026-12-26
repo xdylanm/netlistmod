@@ -55,7 +55,7 @@ executables; on Windows with Smart App Control the unsigned shims can be blocked
 The named test command, which runs locally too:
 
 ```powershell
-uv run --env-file .env python -m mypy --strict tests/support tests/solver tests/conftest.py tests/test_ngspice_raw_reader.py tests/test_ltspice_raw_reader.py tests/test_xyce_raw_reader.py tests/test_corpus_manifests.py tests/test_usage_docs.py tests/test_docs.py
+uv run --env-file .env python -m mypy --strict tests/support tests/solver tests/conftest.py tests/test_ngspice_raw_reader.py tests/test_ltspice_raw_reader.py tests/test_xyce_raw_reader.py tests/test_corpus_manifests.py tests/test_usage_docs.py tests/test_docs.py tests/test_library_typing.py
 uv run --env-file .env python -m mypy --strict docs/usage/examples
 ```
 

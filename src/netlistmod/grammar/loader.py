@@ -548,6 +548,9 @@ _INCOMPLETE_LINE = "this line ends too early"
 _AFTER_END = "the {noun} ends at `.end`: only blank lines may follow it"
 # What is added to the refusal of line 1 of a library file.
 _NO_TITLE = "a library file has no title line: load a netlist with Netlist"
+# A comment marker that the dialect does not read at a line's start is not a title someone wrote.
+_COMMENT_STARTS: Final = (";", "$", "//")
+_STAR_COMMENT = "a whole-line comment starts with `*`"
 # May stand after any field, so they do not tell a reader what a line that ended early is missing.
 _FIELD_PUNCTUATION: Final[frozenset[str]] = frozenset(
     {"SEP", "CSEP", "_JOIN", "BS_CONT", "TRAILING_COMMENT", "INDENTED_TRAILING"}
@@ -734,7 +737,8 @@ def with_hints(
     source: SourceText, mode: ReadMode, error: ParseError | UnsupportedConstruct
 ) -> ParseError | UnsupportedConstruct:
     """``error`` with the dialect's hint and, on line 1 of a library file, the note that it has
-    no title. A line that starts with a `.` is no title that someone wrote."""
+    no title. A line that starts with a `.` or `+` is no title that someone wrote, and one that
+    starts with a comment marker of another dialect is told how a comment is written."""
     hinted = with_dialect_hint(source, mode.dialect, error)
     if (
         not mode.library
@@ -743,6 +747,12 @@ def with_hints(
         or source.text.lstrip(" \t").startswith((".", "+"))
     ):
         return hinted
+    if source.text.lstrip(" \t").startswith(_COMMENT_STARTS):
+        if hinted.reason:  # xyce's own hint already says what to write
+            return hinted
+        return ParseError(
+            hinted.line, hinted.column, hinted.excerpt, hinted.expected, _STAR_COMMENT
+        )
     reason = (
         f"{hinted.reason}. {_NO_TITLE[0].upper()}{_NO_TITLE[1:]}" if hinted.reason else _NO_TITLE
     )

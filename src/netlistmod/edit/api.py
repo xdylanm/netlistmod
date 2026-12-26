@@ -929,7 +929,8 @@ class Library(_Editable["Library"]):
     the file, and ``Placement.BEFORE_END`` its end when there is no ``.end``.
 
     A ``Library`` is not a ``Netlist``: ``isinstance`` tells them apart. A ``.lib name`` ...
-    ``.endl`` section is read as one ``OpaqueBlock``.
+    ``.endl`` section is read as one ``OpaqueBlock``, a provisional reading: a later minor release
+    may read its lines.
     """
 
     __slots__ = ()
