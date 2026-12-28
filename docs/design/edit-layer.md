@@ -16,6 +16,10 @@
 - `Library` ([decision 0043](../decisions/0043-library-files.md)) is a sibling of `Netlist`: both extend an internal base (`_Editable` in
   `api.py`, over the document class) that holds every operation, so neither is a subclass of the
   other. `Batch` is generic in the document it edits, with `Netlist` as the default.
+- A `Section` ([decision 0044](../decisions/0044-library-sections.md)) has the same operations (`_Operations`), computed against the section and
+  applied to the library, so each returns a new `Library`. `Library.batch()` gives a
+  `LibraryBatch`, whose own operations are about the lines outside the sections and whose
+  `section(name)` gives a `SectionBatch` with those of one section; all go into one plan.
 - Package layout (architecture §4): `plan.py` (`Edit`, `EditPlan`, `SlotCheck`, and the internal splice `apply_edits`),
   `conventions.py` (decision 0007 item 4), `placement.py` (`Placement`, `insertion_point`),
   `verify.py` (`apply_plan` and the checks), `operations.py` (one plan builder per operation, kept by family in `_ops_*.py` since M13 and imported from `operations.py`)
@@ -162,6 +166,17 @@ constructor. Constructing a `Placement` directly is checked at once: an unknown 
 or `"after"` without a `Line` as anchor, and a constant's kind with an anchor are each a
 `ValueError`.
 
+### Sections of a library
+
+- An edit in a section whose name another section has is an `EditError`.
+- `Placement.AFTER_TITLE` is the start of the section, `Placement.BEFORE_END` its end, right
+  before the `.endl` line; a section cannot stand in a section.
+- A library operation reaches only the lines outside the sections. A name or a line that only a
+  section holds is refused, and the message names `library.section()`; `params.set` of a name
+  defined only in sections is refused rather than added outside them.
+- A section is added, replaced or removed whole, with `library.directives`, and may then hold any
+  topology, as an opaque item may.
+
 ### Netlist-only members
 
 | Member | Notes |
@@ -214,6 +229,11 @@ Every re-parse is in the netlist's mode (`ReadMode`: dialect, `rkm`, `strict`, `
    original (`TopologyViolation` otherwise); always on;
 5. the slot checks: a node of the expected kind with exactly the slot's span must exist in the
    new parse, otherwise `EditError` ("does not re-parse as a value").
+
+For a library with sections two more checks run. The `.lib` and `.endl` lines of a section are
+never changed alone: an edit leaves them or covers the section whole (`TopologyViolation`,
+with step 1). And each section that no edit covers whole must still be there, with its name and
+its signature, and no section may appear that no edit wrote whole (after step 3).
 
 A comma that a batch of removals would leave first on an X line, a `.param` or a `.model` is
 refused by step 2, since the grammar refuses it (decision 0042).

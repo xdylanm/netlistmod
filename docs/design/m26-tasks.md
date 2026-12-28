@@ -1,6 +1,6 @@
 # M26 task list — library sections
 
-> **Status:** ACTIVE (planned 2026-12-26)
+> **Status:** ACTIVE (implemented 2026-12-26; in review)
 > **Follows:** [v1.3-plan.md](./v1.3-plan.md) section 8, and M25 ([m25-tasks.md](./m25-tasks.md)). **Decision:** [0044](../decisions/0044-library-sections.md) (proposed).
 > **Governed by:** [architecture.md](../architecture.md) §2, §6, §7, §8, §10, §17, §21; decisions [0007](../decisions/0007-edit-lifecycle-and-edit-semantics.md), [0024](../decisions/0024-the-1-0-public-api.md), [0039](../decisions/0039-per-user-parser-cache.md), [0041](../decisions/0041-non-strict-mode.md), [0043](../decisions/0043-library-files.md).
 
@@ -1286,7 +1286,7 @@ In `edit/_ops_*.py` and `edit/placement.py` every parameter `netlist: Netlist` b
 
 ## 5. Tasks
 
-[ ] **T1 — The grammar, the parsers and the tree** (4.6, 4.7).
+[x] **T1 — The grammar, the parsers and the tree** (4.6, 4.7).
   - New `tests/grammar/test_library_sections.py`, on every dialect, strict and not: each "Library" cell of 3.1, 3.2 and 3.3, with the item types of the body, or the line, column and reason of the refusal; `name`, `name_span`, `end_name`, `header_span` and `end_span`; the body tiles the text between the two lines; LF, CRLF and no last line end; the messages never show `UNCLOSED_LIB_KW` or `LIB_BLOCK_KW`.
   - In the same file: every corpus netlist less its title and `.end`, wrapped as section `tt` between two others, has the items of the unwrapped library, with spans shifted. Skip a file that has a section itself; on LTspice skip one with an unquoted one-field `.lib`, and assert its refusal.
   - `tests/grammar/test_lib_blocks.py` must pass unchanged: the netlist parsers keep the block.
@@ -1294,11 +1294,11 @@ In `edit/_ops_*.py` and `edit/placement.py` every parameter `netlist: Netlist` b
   - `tests/architecture/test_contracts.py`: import `_build_with`. `test_every_package_grammar_builds_in_strict_mode` learns the `-library` fragments: each is built with its overlay and `library=True` only, alone and after the non-strict fragment, and one without an overlay fails the test. `test_terminals_outside_strict_collision_checking_are_known`: in a library parser `UNCLOSED_LIB_KW` is added on ngspice and LTspice, and `BLOCK_TEXT` is not reached on xyce.
   - Changed: `tests/grammar/test_library_files.py::test_a_netlist_less_its_title_is_a_library_with_the_same_items`: a `lib` block of the netlist is a `LibSection` with the same span in the library (four corpus files).
 
-[ ] **T2 — The document** (4.2, 4.4, 4.8).
+[x] **T2 — The document** (4.2, 4.4, 4.8).
   - New `tests/document/test_library_sections_document.py`, on every dialect: the table of 4.2; each query of a section against the same lines as a library of their own (items, references, signature, diagnostics, over the corpus as in T1); **a name unresolved in a section is reported once, and a reference of a section is not in `library.references`** (`walk_nodes` must not enter a section's body); two sections may define the same names without a finding; the messages of 4.4 with severity, line and column; on xyce, `.PREPROCESS REPLACEGROUND TRUE` in a library or a section does not make `gnd` ground, and in a netlist it does; `NON_STRICT_SYNTAX` in a section; `repr`.
   - Changed: `tests/document/test_document_corpus.py::test_every_diagnostic_code_occurs_in_the_corpus`: `ENDL_NAME_MISMATCH` joins the excluded codes, with its reason.
 
-[ ] **T3 — `Section`, `LibraryBatch` and edits** (4.1, 4.5, 4.9).
+[x] **T3 — `Section`, `LibraryBatch` and edits** (4.1, 4.5, 4.9).
   - `tests/test_package.py::test_public_exports_and_version`: `LibSection`, `LibraryBatch`, `Section`, `SectionBatch`.
   - New `tests/edits/test_library_section_edits.py`, on every dialect, LF and CRLF:
     - every edit operation in the middle one of three sections: the golden text, a `Library` as the result, and the text before and after the section byte-identical. A test takes the list of operations from `Section` itself, so that a new operation cannot be forgotten;
@@ -1311,19 +1311,19 @@ In `edit/_ops_*.py` and `edit/placement.py` every parameter `netlist: Netlist` b
   - Changed: `tests/edits/test_library_edits.py::test_a_section_is_replaced_or_removed_whole`: `LibSection` for `OpaqueBlock`, and the edit that cuts into a section now edits its `.lib` line.
   - `tests/test_library_typing.py`: `Section`'s edits and `params.set` give `Library`; `library.batch()` is a `LibraryBatch`, also after `with … as`; a `SectionBatch` operation gives `None`; `Batch` still means a batch on a `Netlist`.
 
-[ ] **T4 — Fixtures and round trips.** Authored, in `tests/corpus/<dialect>/library_files/`, with hashes in the manifest, whose origin also names M26:
+[x] **T4 — Fixtures and round trips.** Authored, in `tests/corpus/<dialect>/library_files/`, with hashes in the manifest, whose origin also names M26:
   - `sections.lib`: a head comment; `ss`, `tt` and `ff`, each with a comment, `.param rload` (4k, 3k, 2k), a `.model` and a `.subckt load`, and a call `.lib "sections.lib" common`; then `common` with a parameter that the subcircuits use, and no line end after its `.endl common`. xyce names each `.endl`; ngspice and LTspice leave one bare;
   - `edited_sections.lib`: the golden result, written by hand, of a batch that sets `rload` in `tt` and a model parameter in all three corners;
   - `tests/roundtrip/test_library_roundtrip.py` takes both up by its glob: check that it does. `docs/provenance.md`: the row of the family.
 
-[ ] **T5 — Solver tests.** New `tests/solver/test_library_section_runs.py`, on each solver, with the netlist of section 3:
+[x] **T5 — Solver tests.** New `tests/solver/test_library_section_runs.py`, on each solver, with the netlist of section 3:
   - each row of 3.1, 3.2 and 3.3 that a discrepancy row or a spec entry cites, the stops too, with the cause in the log;
   - an unreadable line in a section that is not called;
   - `sections.lib` and `edited_sections.lib`: every corner called; and the 13 cases of 3.5, for the edited section and an unedited one.
   - xyce rows of `discrepancies.md` need `test_xyce_*` tests: add them to `tests/solver/test_xyce_library_probes.py`.
   - `tests/solver/test_library_runs.py`: the M25 row "`.end` inside the section" keeps its solver result and now says that the library refuses it.
 
-[ ] **T6 — Spec entries.** `NG-LBS-001`, `LT-LBS-001`, `XY-LBS-001` (`status: validated`): a section of a library file; the grammar rules of 4.6; references as in `NG-LBF-001`, `LT-LBF-001` and `XY-LIB-001`. Correct the notes of the three `LBF` entries, which say that a section is text. Regenerate each "Validation status" table.
+[x] **T6 — Spec entries.** `NG-LBS-001`, `LT-LBS-001`, `XY-LBS-001` (`status: validated`): a section of a library file; the grammar rules of 4.6; references as in `NG-LBF-001`, `LT-LBF-001` and `XY-LIB-001`. Correct the notes of the three `LBF` entries, which say that a section is text. Regenerate each "Validation status" table.
   - "Lookaround terminals" of the ngspice and LTspice READMEs: rows for `UNCLOSED_LIB_KW` and for the changed `LIB_BLOCK_KW` (and `DOT_NAME` on ngspice) of the library parsers.
   - `discrepancies.md`, rows for what a solver runs and the library refuses, or the reverse:
     - all: `.end` in a section; `.endl tt foo` (ngspice, Xyce run it);
@@ -1332,7 +1332,7 @@ In `edit/_ops_*.py` and `edit/placement.py` every parameter `netlist: Netlist` b
     - ngspice, LTspice: a comment and then a lone `+` line after the opening line;
     - xyce: nested sections, a section without `.endl`, and a `.subckt` that ends outside its section, which it runs; names of the lines outside the sections, which it finds and the library does not; `.PREPROCESS REPLACEGROUND` in an included file, which it ignores (with its solver test, a control in the netlist included).
 
-[ ] **T7 — Documentation.**
+[x] **T7 — Documentation.**
   - `docs/usage/library-files.md`: rewrite "Sections", executed by the tests: read and edit one, several in a batch, the same model in every corner; how to add, copy, replace and remove one as text; what `Library` itself covers; what is refused and why; names are looked up in the section alone; a line outside the sections is read by Xyce alone; LTspice ignores elements in a section. The table "What differs from a `Netlist`" and "Limits" follow.
   - `docs/usage/errors.md`: `### \`ENDL_NAME_MISMATCH\``, and `DUPLICATE_DEFINITION` for sections. `editing.md` and `document.md`: one line each with a link. `docs/usage/README.md` if it describes the guide.
   - `docs/design/`: `document-layer.md` (`Document`, `Section`, an index for each section, the code), `edit-layer.md` (the section checks, placements, `LibraryBatch`, `SectionBatch`), `statements.md` (`LibSection` and its fields). `tests/architecture/test_design_notes.py` says what is missing.
@@ -1341,7 +1341,7 @@ In `edit/_ops_*.py` and `edit/placement.py` every parameter `netlist: Netlist` b
   - `docs/grammars/xyce/names.md` N2 and its text on `.PREPROCESS`: the directive acts from the netlist, not from an included file.
   - `CHANGELOG.md`, 1.3.0. Added: sections (`Library.section`, `Library.sections`, `Section`, `LibraryBatch`, `SectionBatch`, `LibSection`), `ENDL_NAME_MISMATCH`. Changed: the line on `Library` no longer says that a section is kept as text.
 
-[ ] **T8 — Verification** (section 7), and this list's log.
+[x] **T8 — Verification** (section 7), and this list's log.
 
 ## 6. Exit criteria
 
@@ -1376,3 +1376,9 @@ The first run after a `.lark` change builds up to 12 parsers (about 55 s). LTspi
 - **2026-12-26, a name used twice.** The first probe said that LTspice and Xyce stop on it. With controls, both read every section of that name, and stop only when two of them define the same thing (3.2).
 - **2026-12-26, `.PREPROCESS`.** The probe for sections showed that Xyce ignores REPLACEGROUND in any included file, so M25's reading of it in a `Library` was wrong. It is corrected here because M25 is not released.
 - **Known limit.** On xyce a name that the lines outside the sections define is reported in a section as unresolved (`info`), although Xyce finds it.
+- **2026-12-27, T1: the four corpus `lib` blocks.** Two of them are refused in a library, by 4.5: `structure_basic/lib_block.cir` (ngspice) holds a section in a `.subckt`, and `statements_basic/lib_block.cir` (LTspice) an unclosed `.lib models.lib`. The M25 test names them with the reason.
+- **2026-12-27, T1: `.temp` in 3.3.** The xyce grammar refuses `.temp` in a section, as in a netlist, so the test expects a `TempDirective` on ngspice and LTspice only.
+- **2026-12-27, T3.** `test_document_corpus`, `test_library_edits` and `test_parser_cache` changed as section 5 says. `tests/architecture/test_spec_coverage.py`, which section 5 does not name, lists the three `-library.lark` files among the grammar files of each dialect, so that the `LBS` entries are checked against them.
+- **2026-12-27, T5: how ngspice stops.** A comment after the opening name, or the name on a `+` line, gives "section definition tt not found"; an unclosed or nested section ".endl not found" or "unimplemented dot command '.lib'". The tests assert the cause that each solver writes, not an unresolved parameter.
+- **2026-12-27, T6: rows beyond the list.** LTspice reads `.lib` with the name on a `+` line, which the library refuses; it has a row.
+- **2026-12-27, the parent commit.** 13972 netlist loads of the corpus and of mutated texts (items, references, signature, diagnostics, errors up to the list of expected terminals) equal those of 2fbfde0. Of the library loads without sections none that loads on both differs, and none loads now that did not. 82 that loaded are refused: each mutated to hold an `.endl` or a `.lib` with one field (4.5). Error messages of libraries differ where they name what closes no section.

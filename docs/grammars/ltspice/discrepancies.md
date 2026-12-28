@@ -160,3 +160,17 @@ Syntax the library cannot judge from the netlist's form, or chooses not to.
   "Missing value, assuming 0V" as a `file(line):` line. The fixture that holds it names the message in
   its manifest's `solver` field. `.loadstate` with no file does the same: it runs, with "no default
   loadstate file found".
+
+## Library sections (LTspice 26.1.1, 2026-12-27)
+
+A section of a library file is read with `Library.section` ([decision 0044](../../decisions/0044-library-sections.md)).
+
+| Solver behavior | Library behavior | Evidence |
+|---|---|---|
+| Runs a last section that no `.endl` closes. | Reads its `.lib` line as a statement that names a file, and the lines after it as lines outside every section: `section()` does not find it. | `tests/solver/test_library_section_runs.py::test_the_structure_of_a_file` (`last-unclosed`); `tests/grammar/test_library_sections.py::test_a_section_is_read` |
+| Stops on a comment after the opening name (`.lib tt ; c`, `.lib tt $ c`). | Read: the comment is a `Trivia` of the line, and the section is `tt`. | `tests/solver/test_library_section_runs.py::test_the_lines_of_a_section` (`semicolon-after-open`); `tests/solver/test_library_section_runs.py::test_the_lines_of_a_section` (`dollar-after-open`); `tests/grammar/test_library_sections.py::test_a_section_is_read` |
+| Ignores an element line in a section. | Read, as any statement: the library does not say which statements a solver takes from a section. | `tests/solver/test_library_section_runs.py::test_what_a_section_holds` (`element`); `tests/grammar/test_library_sections.py::test_a_section_is_read` |
+| Runs a section that holds `.end`. | `ParseError`: only blank lines may follow `.end`. | `tests/solver/test_library_section_runs.py::test_what_a_section_holds` (`end-last`); `tests/grammar/test_library_sections.py::test_what_a_section_refuses` |
+| Runs a section with a `#` line. | `ParseError`, as in a netlist. | `tests/solver/test_library_section_runs.py::test_what_a_section_holds` (`hash-line`); `tests/grammar/test_library_sections.py::test_what_a_section_refuses` |
+| Runs a comment line and then a lone `+` line after the opening line. | `ParseError` at the `+`, as after any line that cannot continue. | `tests/solver/test_library_section_runs.py::test_the_lines_of_a_section` (`comment-then-plus`); `tests/grammar/test_library_sections.py::test_what_a_section_refuses` |
+| Runs a section whose name is on a `+` line after `.lib`. | `ParseError`: the opening line holds its name. | `tests/solver/test_library_section_runs.py::test_the_lines_of_a_section` (`name-on-plus`); `tests/grammar/test_library_sections.py::test_what_a_section_refuses` |

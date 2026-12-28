@@ -192,6 +192,7 @@ An inserted line takes the line ending of the line before it, so a CRLF file get
 passed as the keyword `placement=`, as for `add_include` and `params.set`. A placement can also
 be `Placement.AFTER_TITLE`, `Placement.AFTER_LAST_PARAM` or relative to a line: `Placement.before(line)` / `Placement.after(line)`, where `line` comes from the netlist
 being edited. In a [library file](./library-files.md) `AFTER_TITLE` is the start of the file.
+The [sections of a library](./library-files.md#sections) are edited through `library.section(name)`.
 
 ## Sweep a parameter across runs
 

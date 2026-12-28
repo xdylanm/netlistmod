@@ -333,7 +333,7 @@ On xyce an F, H or W controlling source that is not defined, or an `I()` of a so
 
 ### `DUPLICATE_DEFINITION`
 
-A name defined twice in one scope. For `.param` it is `info` in ngspice, which uses the last one, and a warning in LTspice, which stops. For `.model` and `.subckt` it is a warning in both. On xyce a repeated `.param` is a warning, since Xyce uses the first definition; it also reports a repeated `.OPTIONS` item (Xyce uses the first value; not the OUTPUT package, whose lines all apply), a repeated node in `.IC` and `.DCVOLT` or in `.NODESET`, a repeated `.MEAS` result and a repeated `.DATA` name (Xyce uses the last), and two `.STEP` lines of one quantity (`R2` and `R2:R`), which Xyce nests.
+A name defined twice in one scope. For `.param` it is `info` in ngspice, which uses the last one, and a warning in LTspice, which stops. For `.model` and `.subckt` it is a warning in both. On xyce a repeated `.param` is a warning, since Xyce uses the first definition; it also reports a repeated `.OPTIONS` item (Xyce uses the first value; not the OUTPUT package, whose lines all apply), a repeated node in `.IC` and `.DCVOLT` or in `.NODESET`, a repeated `.MEAS` result and a repeated `.DATA` name (Xyce uses the last), and two `.STEP` lines of one quantity (`R2` and `R2:R`), which Xyce nests. In a library, two sections of one name are a warning on every dialect: ngspice reads the first and the others read both.
 
 ```python
 >>> report("t\n.param x=1\n.param x=2\n.end\n")
@@ -416,6 +416,21 @@ The name on `.ends` differs from the `.subckt` name.
 ```
 
 **What to do:** correct it. The library pairs them by nesting, not by name.
+
+### `ENDL_NAME_MISMATCH`
+
+The name on the `.endl` line of a [library section](./library-files.md#sections) differs from the
+name that opened it. ngspice and LTspice do not check it. Info.
+
+```python
+>>> from netlistmod import Library
+>>> library = Library.from_text(".lib tt\n.endl ff\n", dialect=Dialect.NGSPICE)
+>>> [(d.code.value, d.severity) for d in library.diagnostics]
+[('ENDL_NAME_MISMATCH', 'info')]
+
+```
+
+**What to do:** correct the name, unless the file is meant to stay as it is.
 
 ### `DIALECT_GATED_SYNTAX`
 

@@ -48,8 +48,22 @@ every `scope=` argument is keyword-only and accepts any case.
 A file that a netlist includes ([decision 0043](../decisions/0043-library-files.md)). The class is a sibling of `Netlist` over an internal base,
 with the same members and signatures; each edit, `apply()`, `to_strict()` and `batch().result`
 gives a `Library`. It is read by the grammar's `library` start rule (`ReadMode.library`): no title,
-and an optional `.end`. A section stays an opaque block, which is provisional. A netlist loads with
-`Netlist` as before.
+and an optional `.end`. A netlist loads with `Netlist` as before.
+
+`Netlist` and `Library` share the base class `Document`, which is internal and holds every read
+member above but `load`, `from_text`, `save` and the like.
+
+A library's parsers read a section, `.lib name` … `.endl`, into a `LibSection` ([decision 0044](../decisions/0044-library-sections.md);
+[statements.md](./statements.md)); a netlist's keep an opaque block. `Library.sections` maps each
+folded name to the `Section` views of that name, in source order, and `Library.section(name)` gives
+the first (`KeyError` if there is none). A `Section` is a `Document` over one section: `scope=()` is
+the section, its `diagnostics` are those of the library within its span, and `item`, `name` and
+`text` are its node, its name and its lines. Spans refer to the text of the whole library.
+
+Each section has an index of its own (`Index(..., section=item)`; the library's index lists them
+in `sections`). Names are looked up in the section alone, and those of the lines outside the
+sections among those lines. A name not found in either is `info`. Messages say `section `tt``
+where a netlist's say `top level`.
 
 ### `Line`, `Lines`
 
@@ -163,11 +177,12 @@ it (decision 0042).
 |---|---|---|---|
 | `UNRESOLVED_MODEL`, `UNRESOLVED_SUBCKT`, `UNRESOLVED_PARAM`, `UNRESOLVED_ELEMENT` | warning; info if a searched scope has `.include`/`.lib`, or for an LTspice controlling source inside an instance (`X1:Vq`) | the name | reference not found; the message lists the scopes searched. An element reference (K's inductors, a controlling source of F, H or W) is searched in its own scope only |
 | `MISSING_INSTANCE_PARAM` | warning; info if a scope of the definition's chain has `.include`/`.lib` or an opaque block | the X line's subcircuit name | LTspice and xyce: the line leaves out a parameter that its definition reads without a default; one for each line and name (decision 0040 item 1; see below) |
-| `DUPLICATE_DEFINITION` | info (`.param`), warning (`.model`, `.subckt`) | the repeated name | a name defined again in one scope (defaults count as parameters) |
+| `DUPLICATE_DEFINITION` | info (`.param`), warning (`.model`, `.subckt`) | the repeated name | a name defined again in one scope (defaults count as parameters); or two sections of a library with one name (a warning) |
 | `DUPLICATE_ELEMENT` | warning | the repeated designator | case-insensitive |
 | `SUBCKT_PORT_MISMATCH` | warning | the X line's subcircuit name | node count ≠ port count |
 | `PARAM_USED_BEFORE_DEFINITION` | warning | the name in the formula | the definition is in the reference's own scope and that scope's first definition starts after it (an enclosing scope's parameter is never "late": review R1) |
 | `ENDS_NAME_MISMATCH` | info | the `.ends` name | names differ (case-insensitive) |
+| `ENDL_NAME_MISMATCH` | info | the `.endl` name | the name on the `.endl` line of a library section differs, folded, from the opening name (ngspice and LTspice, which do not check it; [decision 0044](../decisions/0044-library-sections.md)) |
 | `DIALECT_GATED_SYNTAX` | info | the value | `notation == "rkm"` |
 | `RKM_SOLVER_MISMATCH` | warning | the value | `solver_mismatch` |
 | `UNTYPED_DIRECTIVE_PRESERVED` | info | the dot-command name | each `UnknownDirective` |

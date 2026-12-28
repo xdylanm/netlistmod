@@ -39,6 +39,7 @@ tiles the source) and `trailing_comments` (every end-of-line comment, in source 
 | `OpaqueBlock` | `kind: "control" \| "if" \| "lib" \| "data"` (a `.lib name` … `.endl` block; `data`, an xyce `DataTable`), `span` |
 | `OpaqueStatement` | `kind: "include" \| "lib"`, `raw`, `span`, `trailing_comments` |
 | `End` | `span` |
+| `LibSection` (library parsers only) | `name` (without the quotes that ngspice drops), `name_span`, `end_name: Identifier \| None` (the name on the `.endl` line), `body: tuple[TopLevelItem, ...]`, `header_span` (the `.lib` line), `end_span` (the `.endl` line), `span`; a member of `TopLevelItem`, never in a body ([decision 0044](../decisions/0044-library-sections.md)) |
 
 Values are `Value` (`NumericValue | Formula`, M3); `Identifier(name, span)` is new, for an
 option value such as `gear`. `ParamAssignment` (M3) serves `.param`, `.model` parameters and

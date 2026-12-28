@@ -10,7 +10,7 @@ LTspice and Xyce is said where it does. They are executed by the test suite.
 ```python
 >>> from pathlib import Path
 >>> from tempfile import TemporaryDirectory
->>> from netlistmod import Dialect, Library, Netlist, ParseError, Placement
+>>> from netlistmod import Dialect, EditError, Library, Netlist, ParseError, Placement
 >>> folder = TemporaryDirectory()
 >>> path = Path(folder.name) / "parts.lib"
 >>> _ = path.write_text(
@@ -66,6 +66,7 @@ A library is otherwise what a netlist holds, with these rules:
 | `Placement.BEFORE_END` without `.end` | the end of the file; a last line without a line end gets one |
 | `to_strict()` | rewrites the forms of the lines; adds no `.end` |
 | `directives` | kept: an analysis in an included file runs on all three solvers |
+| `section()`, `sections`, `batch().section()` | only a `Library` has [sections](#sections) |
 | `set_model` to a model that is not defined | `EditError` as on a netlist; `allow_external=True` sets it |
 
 ```python
@@ -144,15 +145,104 @@ of [non-strict mode](./non-strict.md), such as a source function without parenth
 
 ## Sections
 
-A file may hold sections, `.lib name` … `.endl`, which a netlist reads with
-`.lib "file" name`. A `Library` keeps each section as text: its lines are not parsed, have no
-elements or references, and cannot be edited one by one. `directives.replace` or
-`directives.remove` changes a section as a whole. **A later minor release may read the lines of a
-section**, so do not depend on a section being one opaque item.
+A file may hold sections, `.lib name` … `.endl [name]`, often one for each process corner. A
+netlist reads one with `.lib "file" name`. A `Library` reads the lines of each section as it reads
+the lines outside them ([decision 0044](../decisions/0044-library-sections.md)). A `Netlist` still
+keeps such a block as text.
+
+`library.section(name)` returns a `Section`: a view with the reading and editing members of a
+netlist, limited to that section. Names fold case. `library.sections` maps each folded name to its
+sections.
+
+```python
+>>> corners = Library.from_text(
+...     "* corners\n"
+...     ".lib ss\n"
+...     ".param rload=4k\n"
+...     ".model dm D(is=1e-14)\n"
+...     ".endl ss\n"
+...     ".lib tt\n"
+...     ".param rload=3k\n"
+...     ".model dm D(is=1e-14)\n"
+...     ".endl tt\n",
+...     dialect=Dialect.NGSPICE,
+... )
+>>> list(corners.sections)
+['ss', 'tt']
+>>> corners.section("SS").params["rload"][0].value.text
+'4k'
+>>> edited = corners.section("ss").params.set("rload", "5k")
+>>> type(edited).__name__
+'Library'
+>>> print(edited.section("ss").text, end="")
+.lib ss
+.param rload=5k
+.model dm D(is=1e-14)
+.endl ss
+>>> edited.section("tt").text == corners.section("tt").text
+True
+
+```
+
+An edit of a section returns a new `Library`, and changes no byte of the other sections. Ask the
+new library for the section again to edit it again. `scope=` is relative to the section: `()` is
+the section itself, `("load",)` a subcircuit in it.
+
+A batch edits several sections in one step. This gives every corner the same model parameter:
+
+```python
+>>> with corners.batch() as batch:
+...     for name in ("ss", "tt"):
+...         batch.section(name).set_model_param("dm", "n", "1.1")
+>>> models = [batch.result.section(name).models["dm"][0] for name in ("ss", "tt")]
+>>> [p.value.text for model in models for p in model.params if p.name == "n"]
+['1.1', '1.1']
+
+```
+
+A section is added, replaced or removed whole, as text, with `library.directives`. There is no
+operation to rename or copy one.
+
+```python
+>>> lines = corners.section("tt").text.replace(".lib tt", ".lib ff").replace(".endl tt", ".endl ff")
+>>> added = corners.directives.add(lines.splitlines())
+>>> list(added.sections)
+['ss', 'tt', 'ff']
+>>> replaced = added.directives.replace(added.section("ff").item, [".lib ff", ".endl ff"])
+>>> list(replaced.directives.remove(replaced.section("ff").item).sections)
+['ss', 'tt']
+
+```
+
+Every other member of `Library` is about the lines outside the sections, except those of the file:
+`text`, `lines`, `diagnostics`, `save`, `apply` and `to_strict`. So `library.params` does not list
+a section's parameters, and `library.params.set` of a name that only sections define is refused:
+
+```python
+>>> try:
+...     corners.params.set("rload", "1k")
+... except EditError as error:
+...     print(str(error).split("; ")[0])
+params.set: `rload` is not defined at the top level (outside the sections), but in section `ss`, section `tt`
+
+```
 
 Do not add statements at the top level of a file that has sections. When a netlist calls a
-section, ngspice and LTspice do not read the lines outside the sections, so a new `.param` or
-`.model` there is not seen; Xyce reads them. The library does not refuse the edit.
+section, ngspice and LTspice do not read the lines outside the sections; Xyce reads them.
+
+What to know about sections:
+
+- Names are looked up in the section alone. A name that it does not define is `info`, since the
+  netlist, or another section that is called, may define it. On Xyce this holds too for a name of
+  the lines outside the sections, which Xyce finds.
+- A name used twice is a `DUPLICATE_DEFINITION` warning. `section(name)` gives the first, and an
+  edit in either is refused.
+- LTspice ignores an element line in a section. The library reads it.
+- Refused: a section in a section or in a subcircuit, a `.subckt` that a section does not close,
+  an `.endl` that closes nothing, a section without `.endl`, and `.end` in a section. A statement
+  that the grammar does not read refuses the whole file, in a section as outside it. On LTspice a
+  `.lib` with one unquoted field and no `.endl` after it names a file, as in a netlist.
+- `.lib "file" name` in a section is not opened.
 
 ## Limits
 

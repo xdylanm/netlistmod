@@ -34,10 +34,12 @@ _CALL = 'title\nV1 a 0 1\nR0 a b 1k\n.lib "m.lib" tt\nR1 b 0 {p}\n.op\n.end\n'
 _SECTION = ".lib tt\n.param p=3k\n.endl tt\n"
 _PREPROCESS = ".PREPROCESS REPLACEGROUND TRUE\n"
 
-# Files that xyce runs and the library refuses (decision 0044 item 9).
+# Files that xyce runs and the library refuses (decision 0044).
 _REFUSED = {
     "nested": ".lib tt\n.param p=3k\n.lib ss\n.param p=1k\n.endl ss\n.endl tt\n",
     "no-endl": ".lib tt\n.param p=3k\n",
+    "end-inside": ".lib tt\n.param p=3k\n.end\n.endl tt\n",
+    "endl-two-names": ".lib tt\n.param p=3k\n.endl tt foo\n",
     "subckt-across": ".lib tt\n.param p=3k\n.subckt s x y\nR1 x y 1\n.endl tt\n.ends\n",
 }
 

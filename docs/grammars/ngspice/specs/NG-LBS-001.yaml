@@ -1,0 +1,31 @@
+id: NG-LBS-001
+dialect: ngspice
+construct: section of a library file
+manual_ref:
+- '[ngspice-manual] §2.10 ".LIB"'
+status: validated
+validated_on:
+- solver: ngspice
+  version: '47'
+  date: '2026-12-27'
+grammar:
+- lib_block
+- section_open
+- section_close
+- section_name
+- SECTION_NAME
+- QUOTED_SECTION
+- LIB_BLOCK_KW
+- library
+- statement
+- unclosed_section
+- stray_endl
+- UNCLOSED_LIB_KW
+- DOT_NAME
+tests:
+- tests/grammar/test_library_sections.py::test_a_section_is_read
+- tests/grammar/test_library_sections.py::test_what_a_section_refuses
+- tests/document/test_library_sections_document.py::test_the_names_of_a_section_are_looked_up_in_it_alone
+- tests/edits/test_library_section_edits.py::test_every_operation_edits_the_middle_section_alone
+- tests/solver/test_library_section_runs.py::test_ngspice_reads_the_section_that_is_called
+notes: 'A section of a library file, `.lib name` ... `.endl [name]`, read by the library parsers alone (decision 0044): its lines are statements, as outside it. ngspice drops the quotes of a quoted name and does not check the name on `.endl` (`ENDL_NAME_MISMATCH`). Refused by name: a `.lib` with one field that no `.endl` closes, an `.endl` that closes nothing, a section in a section or a subcircuit, and `.end` in a section (discrepancies.md). References are looked up in the section alone, as in NG-LBF-001.'

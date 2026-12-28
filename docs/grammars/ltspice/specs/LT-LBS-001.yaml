@@ -1,0 +1,29 @@
+id: LT-LBS-001
+dialect: ltspice
+construct: section of a library file
+manual_ref:
+- '[ltspice-ref] SPICE-SYNTAX-REFERENCE.md "Netlist Structure"'
+status: validated
+validated_on:
+- solver: ltspice
+  version: '26.1.1'
+  date: '2026-12-27'
+grammar:
+- lib_block
+- section_open
+- section_close
+- section_name
+- SECTION_NAME
+- LIB_BLOCK_KW
+- library
+- statement
+- unclosed_section
+- stray_endl
+- UNCLOSED_LIB_KW
+tests:
+- tests/grammar/test_library_sections.py::test_a_section_is_read
+- tests/grammar/test_library_sections.py::test_what_a_section_refuses
+- tests/document/test_library_sections_document.py::test_the_names_of_a_section_are_looked_up_in_it_alone
+- tests/edits/test_library_section_edits.py::test_every_operation_edits_the_middle_section_alone
+- tests/solver/test_library_section_runs.py::test_ltspice_reads_the_section_that_is_called
+notes: 'A section of a library file, `.lib name` ... `.endl [name]`, read by the library parsers alone (decision 0044): its lines are statements, as outside it. A quoted field of `.lib` is a file, so it opens no section. A `.lib` with one unquoted field and no `.endl` after it stays a statement that names a file. LTspice does not check the name on `.endl` (`ENDL_NAME_MISMATCH`), and ignores element lines in a section (discrepancies.md). References are looked up in the section alone, as in LT-LBF-001.'

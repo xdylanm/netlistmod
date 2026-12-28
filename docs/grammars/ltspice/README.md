@@ -97,6 +97,7 @@ where LTspice is installed. The table and its totals line are the output of
 | [LT-JFT-001](./specs/LT-JFT-001.yaml) | junction FET (J) lines | validated | 2 + 2 solver | ltspice 26.1.1 (2026-11-05) |
 | [LT-LAP-001](./specs/LT-LAP-001.yaml) | Laplace= on E and G, and laplace= on B | validated | 7 + 3 solver | ltspice 26.1.1 (2026-11-08) |
 | [LT-LBF-001](./specs/LT-LBF-001.yaml) | library file (no title, optional .end) | validated | 2 + 1 solver | ltspice 26.1.1 (2026-12-26) |
+| [LT-LBS-001](./specs/LT-LBS-001.yaml) | section of a library file | validated | 4 + 1 solver | ltspice 26.1.1 (2026-12-27) |
 | [LT-LTR-001](./specs/LT-LTR-001.yaml) | lossy transmission line (O) lines | validated | 3 + 3 solver | ltspice 26.1.1 (2026-11-09) |
 | [LT-MCH-001](./specs/LT-MCH-001.yaml) | .machine blocks | validated | 1 + 2 solver | ltspice 26.1.1 (2026-11-01) |
 | [LT-MEA-001](./specs/LT-MEA-001.yaml) | .meas and .measure | validated | 2 + 3 solver | ltspice 26.1.1 (2026-11-01) |
@@ -142,7 +143,7 @@ where LTspice is installed. The table and its totals line are the output of
 | [LT-VCV-001](./specs/LT-VCV-001.yaml) | voltage-dependent voltage source (E) lines | validated | 2 + 3 solver | ltspice 26.1.1 (2026-11-06) |
 | [LT-XTR-001](./specs/LT-XTR-001.yaml) | shared transistor line shape (Q, M, J, Z) | validated | 4 + 3 solver | ltspice 26.1.1 (2026-11-05, 2026-11-11) |
 
-78 entries: 78 validated, 0 observed, 0 disputed, 0 documented.
+79 entries: 79 validated, 0 observed, 0 disputed, 0 documented.
 
 ## Lookaround terminals
 

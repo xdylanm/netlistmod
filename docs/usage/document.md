@@ -153,7 +153,8 @@ True
 ## Limits
 
 Elements, models and parameters inside `.if` and `.lib` blocks and `.include`/`.lib` files are not
-seen ([architecture §7.8](../architecture.md#78-known-limits-documented-not-solved)). An unresolved reference in a scope with any of these is reported as `info`. A
+seen ([architecture §7.8](../architecture.md#78-known-limits-documented-not-solved)). A
+[library file](./library-files.md#sections) reads its sections, each through its own view. An unresolved reference in a scope with any of these is reported as `info`. A
 name defined only inside an `.if` block is reported as a warning, although the solver may see it.
 `references_to_param` does not see `.meas` bodies, unknown dot-commands such as `.func`, or opaque
 items, so an empty answer does not prove that a parameter is unused.
