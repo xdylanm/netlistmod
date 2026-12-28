@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Literal
 
 from netlistmod.document import ScopePath
-from netlistmod.document.document import Netlist
+from netlistmod.document.document import Document
 from netlistmod.edit import conventions
 from netlistmod.edit._ops_common import _a_kind, _element, _insert, _removal_edit
 from netlistmod.edit.plan import Edit, SlotCheck
@@ -19,7 +19,7 @@ _STATE = SlotCheck((Flag,), "a switch state")
 
 
 def set_switch_state(
-    netlist: Netlist,
+    netlist: Document,
     designator: str,
     state: Literal["on", "off"] | None,
     *,
@@ -48,7 +48,7 @@ def set_switch_state(
     return [_insert(element.model.span.end, conventions.field(state), reason, _STATE, 1)]
 
 
-def _with_gap(netlist: Netlist, element: Switch, flag: Flag) -> Span:
+def _with_gap(netlist: Document, element: Switch, flag: Flag) -> Span:
     """The state's span and the gap before it, back to the model. If a comment stands between
     them, the gap stays (the next text would join the comment) and the blanks after go."""
     text = netlist.source.text

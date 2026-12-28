@@ -17,7 +17,7 @@ from lark.exceptions import LexError
 from lark.parsers.lalr_analysis import Shift
 
 from netlistmod.dialects import _XYCE, Dialect
-from netlistmod.grammar._parser_cache import _build_relaxed
+from netlistmod.grammar._parser_cache import _build_with
 from netlistmod.grammar.loader import (
     GRAMMARS,
     RELAXED_GRAMMARS,
@@ -381,15 +381,26 @@ def test_import_linter_rejects_deliberate_layer_violation(tmp_path: Path) -> Non
 
 def test_every_package_grammar_builds_in_strict_mode() -> None:
     fragments = {name: GRAMMARS[dialect][-1] for dialect, name in RELAXED_GRAMMARS.items()}
+    libraries_by_overlay = {GRAMMARS[dialect][-1]: dialect for dialect in registered_dialects()}
+    libraries = set(libraries_by_overlay)
     for grammar in SOURCE.rglob("*.lark"):
         if grammar.name.endswith("-relaxed.lark"):
             # A fragment is appended to its overlay; one the loader does not list is never read.
             overlay = fragments.pop(grammar.name)
-            _build_relaxed(overlay, grammar.name)
-            _build_relaxed(overlay, grammar.name, library=True)
+            _build_with(overlay, grammar.name)
+            _build_with(overlay, grammar.name, library=True)
+        elif grammar.name.endswith("-library.lark"):
+            # Read by the library parsers alone, so it must have an overlay of the same stem.
+            overlay = f"{grammar.name.removesuffix('-library.lark')}.lark"
+            assert overlay in libraries, grammar.name
+            libraries.remove(overlay)
+            relaxed = RELAXED_GRAMMARS[libraries_by_overlay[overlay]]
+            _build_with(overlay, grammar.name, library=True)
+            _build_with(overlay, relaxed, grammar.name, library=True)
         else:
             Lark.open(grammar, parser="lalr", strict=True)
     assert not fragments
+    assert not libraries
     # Each dialect's overlay is also built with the start rule of a library file.
     for dialect in registered_dialects():
         overlay = SOURCE / "grammar" / GRAMMARS[dialect][-1]
@@ -498,6 +509,12 @@ def test_terminals_outside_strict_collision_checking_are_known(
     unchecked = {item.name for item in terminals if _collision_unchecked(item.pattern.to_regexp())}
     expected = set(UNCHECKED_TERMINALS[dialect])
     if library:
+        # The terminals of a section (decision 0044): `.lib` with no `.endl`. xyce reads the lines
+        # of one as statements, so the text of an opaque block is not reached there.
+        if dialect is _XYCE:
+            expected.discard("BLOCK_TEXT")
+        else:
+            expected.add("UNCLOSED_LIB_KW")
         # A library has no title: TITLE_TEXT is not reached, and on xyce `.title`, which only a
         # library reads there, brings in TITLE_ARG.
         expected.discard("TITLE_TEXT")

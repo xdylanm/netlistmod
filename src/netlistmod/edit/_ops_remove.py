@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import fields, is_dataclass
 
 from netlistmod.document import ScopePath
-from netlistmod.document.document import Netlist
+from netlistmod.document.document import Document
 from netlistmod.edit._ops_common import (
     _LTSPICE_FORMS,
     _RCL_FORMS,
@@ -69,7 +69,7 @@ _IMPEDANCE = ("z0", "zo")
 
 
 def remove_param(
-    netlist: Netlist,
+    netlist: Document,
     designator: str,
     name: str,
     *,
@@ -205,7 +205,7 @@ _GEOMETRY: dict[type, frozenset[str]] = {
 
 
 def remove_model_param(
-    netlist: Netlist,
+    netlist: Document,
     model: str,
     name: str,
     *,
@@ -237,7 +237,7 @@ def remove_model_param(
 
 
 def _removal_edits(
-    netlist: Netlist,
+    netlist: Document,
     owner: Component | ModelStatement | ParamStatement,
     param: ParamAssignment | Flag,
     reason: str,
@@ -270,7 +270,7 @@ def _removal_edits(
 
 
 def _left_comma(
-    netlist: Netlist,
+    netlist: Document,
     owner: Component | ModelStatement | ParamStatement,
     param: ParamAssignment | Flag,
     removed: Span,
@@ -297,7 +297,7 @@ def _left_comma(
 
 
 def _own_line_after_gap(
-    netlist: Netlist, before: int, param: ParamAssignment | Flag, removed: Span
+    netlist: Document, before: int, param: ParamAssignment | Flag, removed: Span
 ) -> bool:
     """Whether ``param`` is alone on its ``+`` line and a comment line or a blank one stands
     between that line and the field before it: a comma that stays would land there."""
@@ -307,7 +307,7 @@ def _own_line_after_gap(
     )
 
 
-def _comma(netlist: Netlist, owner: object, start: int, end: int) -> int | None:
+def _comma(netlist: Document, owner: object, start: int, end: int) -> int | None:
     """The first comma between two fields of a line that is not part of a comment."""
     text = netlist.source.text
     comments: tuple[Span, ...] = getattr(owner, "trailing_comments", ())
@@ -323,7 +323,7 @@ def _holds_comment(owner: object, start: int, end: int) -> bool:
 
 
 def _removal(
-    netlist: Netlist,
+    netlist: Document,
     owner: Component | ModelStatement | ParamStatement,
     param: ParamAssignment | Flag,
 ) -> Span:

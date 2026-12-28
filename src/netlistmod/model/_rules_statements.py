@@ -10,6 +10,7 @@ from lark.tree import Meta
 
 from netlistmod.dialects import _XYCE, Dialect, fold_name
 from netlistmod.model._numbers import reads_as_number, scaled_value
+from netlistmod.model._rules_base import _SECTION_IN_SUBCKT
 from netlistmod.model._rules_elements import ElementsRules
 from netlistmod.model._tree import (
     _BARE_EXPRESSION,
@@ -48,6 +49,7 @@ from netlistmod.model.nodes import (
     EndsLine,
     GlobalDirective,
     IcDirective,
+    LibSection,
     MeasureDirective,
     ModelStatement,
     Node,
@@ -503,6 +505,8 @@ class StatementsRules(ElementsRules):
             cursor = element.end
             for item in items:
                 built = item.build(Span(cursor, item.end))
+                if isinstance(built, LibSection):
+                    raise self._error_at(built.name_span.start, _SECTION_IN_SUBCKT)
                 assert not isinstance(built, Title | TitleDirective | End)
                 body.append(built)  # type: ignore[arg-type]
                 cursor = item.end

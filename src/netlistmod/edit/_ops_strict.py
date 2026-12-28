@@ -6,6 +6,8 @@ The forms come from :func:`~netlistmod.document.non_strict.non_strict_forms`, wh
 
 from __future__ import annotations
 
+from itertools import chain
+
 from netlistmod.document.document import Netlist
 from netlistmod.document.non_strict import NonStrictForm, non_strict_forms
 from netlistmod.edit import conventions
@@ -22,7 +24,8 @@ def strict_plan(netlist: Netlist) -> EditPlan:
     line whose form has no strict form, and then nothing is changed."""
     edits: list[Edit] = []
     refused: list[str] = []
-    for form in non_strict_forms(netlist._index, netlist.source):
+    parts = (netlist._index, *netlist._index.sections)
+    for form in chain.from_iterable(non_strict_forms(part, netlist.source) for part in parts):
         written = _strict_edits(netlist, form)
         if isinstance(written, str):
             line, _ = netlist.source.position(form.span.start)

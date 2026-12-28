@@ -11,7 +11,7 @@ from lark import Lark
 from netlistmod import Dialect
 from netlistmod.grammar import _parser_cache
 from netlistmod.grammar._parser_cache import CACHE_ENV, cache_dir, cache_key, load_parser
-from netlistmod.grammar.loader import build_parser
+from netlistmod.grammar.loader import GRAMMARS, RELAXED_GRAMMARS, build_parser
 
 # The formula grammar builds in well under a second, so the mechanics are tested on it.
 GRAMMAR = "formula.lark"
@@ -21,7 +21,7 @@ def _saved(folder: Path) -> list[Path]:
     return sorted(folder.glob("*.lark-parser"))
 
 
-def _no_build(grammar: str, *, library: bool = False) -> Lark:
+def _no_build(grammar: str) -> Lark:
     raise AssertionError(f"{grammar} was built instead of loaded")
 
 
@@ -95,9 +95,9 @@ def test_the_non_strict_parser_has_its_own_key_and_file(
     small = load_parser(GRAMMAR)
     for saved in _saved(folder):
         saved.unlink()
-    monkeypatch.setattr(_parser_cache, "_build", lambda grammar, *, library=False: small)
+    monkeypatch.setattr(_parser_cache, "_build", lambda grammar: small)
     monkeypatch.setattr(
-        _parser_cache, "_build_relaxed", lambda grammar, fragment, *, library=False: small
+        _parser_cache, "_build_with", lambda grammar, *fragments, library=False: small
     )
     load_parser("ngspice.lark")
     load_parser("ngspice.lark", "ngspice-relaxed.lark")
@@ -114,12 +114,12 @@ def test_a_strict_parser_builds_and_saves_nothing_non_strict(
     folder: Path, monkeypatch: pytest.MonkeyPatch, dialect: Dialect
 ) -> None:
     small = load_parser(GRAMMAR)
-    monkeypatch.setattr(_parser_cache, "_build", lambda grammar, *, library=False: small)
+    monkeypatch.setattr(_parser_cache, "_build", lambda grammar: small)
 
-    def refuse(grammar: str, fragment: str, *, library: bool = False) -> Lark:
-        raise AssertionError(f"{fragment} was built for a strict parse")
+    def refuse(grammar: str, *fragments: str, library: bool = False) -> Lark:
+        raise AssertionError(f"{fragments} were built for a strict parse")
 
-    monkeypatch.setattr(_parser_cache, "_build_relaxed", refuse)
+    monkeypatch.setattr(_parser_cache, "_build_with", refuse)
     # Past the in-process cache, as the first strict parse of a process is.
     assert build_parser.__wrapped__(dialect) is not None
     assert not [path for path in _saved(folder) if "-relaxed-" in path.name]
@@ -136,9 +136,9 @@ def test_a_library_parser_has_its_own_key_and_file(
     small = load_parser(GRAMMAR)
     for saved in _saved(folder):
         saved.unlink()
-    monkeypatch.setattr(_parser_cache, "_build", lambda grammar, *, library=False: small)
+    monkeypatch.setattr(_parser_cache, "_build", lambda grammar: small)
     monkeypatch.setattr(
-        _parser_cache, "_build_relaxed", lambda grammar, fragment, *, library=False: small
+        _parser_cache, "_build_with", lambda grammar, *fragments, library=False: small
     )
     load_parser("ngspice.lark", relaxed)
     load_parser("ngspice.lark", relaxed, library=True)
@@ -158,18 +158,42 @@ def test_a_netlist_parse_builds_no_library_parser(
     folder: Path, monkeypatch: pytest.MonkeyPatch, dialect: Dialect
 ) -> None:
     small = load_parser(GRAMMAR)
-    built: list[bool] = []
+    built: list[tuple[tuple[str, ...], bool]] = []
 
-    def record(*args: str, library: bool = False) -> Lark:
-        built.append(library)
+    def record(grammar: str, *fragments: str, library: bool = False) -> Lark:
+        built.append((fragments, library))
         return small
 
     monkeypatch.setattr(_parser_cache, "_build", record)
-    monkeypatch.setattr(_parser_cache, "_build_relaxed", record)
+    monkeypatch.setattr(_parser_cache, "_build_with", record)
     for strict in (True, False):
         build_parser.__wrapped__(dialect, strict)
-    assert built == [False, False]
+    assert [library for _, library in built] == [False, False]
+    assert not [name for fragments, _ in built for name in fragments if "-library" in name]
     assert not [path for path in _saved(folder) if "-library-" in path.name]
+
+
+@pytest.mark.parametrize("dialect", list(Dialect), ids=lambda dialect: dialect.value)
+def test_a_library_parser_gets_the_library_fragment_after_the_non_strict_one(
+    folder: Path, monkeypatch: pytest.MonkeyPatch, dialect: Dialect
+) -> None:
+    small = load_parser(GRAMMAR)
+    built: list[tuple[str, ...]] = []
+
+    def record(grammar: str, *fragments: str, library: bool = False) -> Lark:
+        assert library
+        built.append(fragments)
+        return small
+
+    monkeypatch.setattr(_parser_cache, "_build_with", record)
+    for strict in (True, False):
+        build_parser.__wrapped__(dialect, strict, True)
+    stem = GRAMMARS[dialect][-1].removesuffix(".lark")
+    relaxed = RELAXED_GRAMMARS.get(dialect)
+    assert built == [
+        (f"{stem}-library.lark",),
+        (*(() if relaxed is None else (relaxed,)), f"{stem}-library.lark"),
+    ]
 
 
 def test_an_edited_grammar_file_changes_every_key(

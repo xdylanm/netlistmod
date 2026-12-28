@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import string
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from lark import Token
@@ -22,8 +23,10 @@ from netlistmod.model._tree import (
     _Element,
     _Field,
     _field_token,
+    _Item,
     _span,
 )
+from netlistmod.model.nodes import LibSection, TopLevelItem
 from netlistmod.model.values import (
     Formula,
     Identifier,
@@ -47,6 +50,18 @@ def _first_reference(text: str) -> int | None:
         if text[after : after + 1] == "(":
             return index
     return None
+
+
+_SECTION_IN_SECTION = "a section cannot stand in another section; close the first one before it"
+_SECTION_IN_SUBCKT = "a section cannot stand in a subcircuit definition (`.subckt` ... `.ends`)"
+
+
+@dataclass(frozen=True, slots=True)
+class _SectionLine:
+    """The opening or closing line of a section: its name, if any, and where the line ends."""
+
+    name: Identifier | None
+    end: int
 
 
 class _Rules:
@@ -177,3 +192,27 @@ class _Rules:
         name, rest = children[0], children[1]
         raw = self._source.text[name.start_pos : rest.text_end or name.end_pos]
         return str(name), raw, rest.comments
+
+    def _section_item(
+        self, name: Identifier, header_end: int, items: list[_Item], closed: _SectionLine
+    ) -> _Item:
+        def build(span: Span) -> LibSection:
+            body: list[TopLevelItem] = []
+            cursor = header_end
+            for item in items:
+                built = item.build(Span(cursor, item.end))
+                if isinstance(built, LibSection):
+                    raise self._error_at(built.name_span.start, _SECTION_IN_SECTION)
+                body.append(built)
+                cursor = item.end
+            return LibSection(
+                name=name.name,
+                name_span=name.span,
+                end_name=closed.name,
+                body=tuple(body),
+                header_span=Span(span.start, header_end),
+                end_span=Span(cursor, closed.end),
+                span=span,
+            )
+
+        return _Item(closed.end, build)

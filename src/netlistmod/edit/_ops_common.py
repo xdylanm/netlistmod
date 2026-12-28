@@ -8,7 +8,7 @@ from dataclasses import field as dataclass_field
 
 from netlistmod.dialects import _XYCE, Dialect
 from netlistmod.document import Line, Scope, ScopePath
-from netlistmod.document.document import Netlist
+from netlistmod.document.document import Document
 from netlistmod.edit.plan import Edit, SlotCheck
 from netlistmod.errors import EditError
 from netlistmod.model.nodes import (
@@ -31,6 +31,7 @@ from netlistmod.model.nodes import (
     IndentedLine,
     Inductor,
     Jfet,
+    LibSection,
     LinearDevice,
     LossyLine,
     Mesfet,
@@ -268,10 +269,10 @@ _TOPOLOGY_ITEMS = (Component, SubcktDefinition, GlobalDirective, PreprocessDirec
 
 # What directive operations write and remove: directives, and whole opaque items, whose
 # contents are never edited (review round 1). `.include` is added with add_include.
-_DIRECTIVE_LINES = (Directive, UnknownDirective, OpaqueBlock, OpaqueStatement)
+_DIRECTIVE_LINES = (Directive, UnknownDirective, OpaqueBlock, OpaqueStatement, LibSection)
 
 
-def resolve_scope(netlist: Netlist, scope: ScopePath, in_definition: bool) -> Scope:
+def resolve_scope(netlist: Document, scope: ScopePath, in_definition: bool) -> Scope:
     """The scope an edit addresses; a non-empty ``scope`` needs ``in_definition=True``, and
     ``in_definition=True`` needs a non-empty ``scope`` (P11). A ``str`` or a ``Scope`` given as
     ``scope`` is the ``TypeError`` of ``Netlist.scope``."""
@@ -293,7 +294,9 @@ def resolve_scope(netlist: Netlist, scope: ScopePath, in_definition: bool) -> Sc
     return found
 
 
-def _element(netlist: Netlist, designator: str, scope: ScopePath, in_definition: bool) -> Component:
+def _element(
+    netlist: Document, designator: str, scope: ScopePath, in_definition: bool
+) -> Component:
     found = resolve_scope(netlist, scope, in_definition)
     elements = found.elements.get(found.fold(designator), ())
     if not elements:
@@ -334,14 +337,24 @@ def _a_kind(element: Component) -> str:
     return element_phrase(element)
 
 
-def resolve_line(netlist: Netlist, target: Line | object) -> Line:
+def section_hint(netlist: Document, target: object) -> str:
+    """What an error adds for a line that stands in a section of the library being edited."""
+    for part in netlist._index.sections:
+        for line in part.lines.walk():
+            if line is target or line.item is target:
+                assert part.section is not None
+                return f"; it is in section `{part.section.name}`, which library.section() edits"
+    return ""
+
+
+def resolve_line(netlist: Document, target: Line | object) -> Line:
     """The line of ``netlist`` that is ``target`` or holds it; ``EditError`` for a stale one."""
     for line in netlist.lines.walk():
         if line is target or line.item is target:
             return line
     raise EditError(
         "the line or node does not belong to this netlist (each edit returns a new netlist; "
-        "look the line up again in the netlist being edited)"
+        "look the line up again in the netlist being edited)" + section_hint(netlist, target)
     )
 
 
@@ -354,7 +367,7 @@ class UpsertTarget:
     label: str = dataclass_field(compare=False)
 
 
-def upsert_target(netlist: Netlist, family: str, scope: ScopePath, *names: str) -> UpsertTarget:
+def upsert_target(netlist: Document, family: str, scope: ScopePath, *names: str) -> UpsertTarget:
     """The target of an operation that has already resolved ``scope``."""
     found = netlist.scope(scope)
     key = (family, found.path, *(found.fold(name) for name in names))
@@ -392,7 +405,7 @@ def _last_field_end(node: object, before: int | None = None) -> int:
 
 
 def _removal_edit(
-    netlist: Netlist,
+    netlist: Document,
     owner: Component | ModelStatement | ParamStatement,
     removed: Span,
     reason: str,
@@ -469,7 +482,7 @@ def _comment_inside(owner: object, span: Span) -> Span | None:
     return next((c for c in comments if span.start <= c.start < span.end), None)
 
 
-def _refuse_over_comment(netlist: Netlist, comment: Span, what: str) -> EditError:
+def _refuse_over_comment(netlist: Document, comment: Span, what: str) -> EditError:
     """The refusal of an edit that would replace ``what`` across ``comment`` (decision 0017
     item 6, review R3)."""
     text = netlist.source.text[comment.start : comment.end]

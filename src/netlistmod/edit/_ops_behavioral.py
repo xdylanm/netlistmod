@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from netlistmod.document import ScopePath
-from netlistmod.document.document import Netlist
+from netlistmod.document.document import Document
 from netlistmod.edit._ops_common import (
     _BARE_ENDS_AT_BLANK,
     _TWO_TERMINAL,
@@ -29,7 +29,7 @@ _CLOSING = {"{": "}", "'": "'", "": ""}
 
 
 def set_expression(
-    netlist: Netlist,
+    netlist: Document,
     designator: str,
     text: str,
     *,

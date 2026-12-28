@@ -1,0 +1,24 @@
+// What only a library file has besides the LTspice overlay (decision 0044). The text is appended to
+// ltspice.lark for the library parsers alone, so it extends and overrides that grammar's own rules;
+// it is not a grammar by itself, and the netlist parsers never read it.
+
+// A section, `.lib name` ... `.endl [name]`: its lines are statements. It stands at the top level of
+// the file only: the transformer refuses one in a subcircuit body. LTspice takes a quoted field as a
+// file, so such a `.lib` neither opens a section nor ends the search for the `.endl` of one.
+// spec: LT-LBS-001
+%override lib_block: section_open line* section_close -> section
+section_open: LIB_BLOCK_KW section_name TRAILING_COMMENT? NL
+section_close: ENDL_KW section_name? TRAILING_COMMENT? NL
+section_name: SECTION_NAME
+SECTION_NAME.2: /[^ \t\r\n;$]+/
+%override LIB_BLOCK_KW.6: /\.lib(?=[ \t]+(?!["'])[^ \t\r\n;$]+[ \t]*(?:(?:[;$]|\/\/)[^\r\n]*)?\r?\n(?:(?![ \t]*\.(?:end(?![a-z0-9_-])|lib[ \t]+(?!["'])[^ \t\r\n;$]+[ \t]*(?:(?:[;$]|\/\/)[^\r\n]*)?\r?\n))(?:[^\r\n]|\r(?!\n))*\r?\n)*?[ \t]*\.endl(?![a-z0-9_-]))/i
+
+// Forms recognised only so that the transformer refuses them by name: a `.lib` with one unquoted
+// field that no `.endl` closes before the next section, and an `.endl` that closes nothing. With no
+// `.endl` after it at all, such a `.lib` names a file (lib_stmt).
+// spec: LT-LBS-001
+%override library: (line | stray_endl)* end_stmt?
+%extend statement: unclosed_section
+unclosed_section: UNCLOSED_LIB_KW rest NL
+stray_endl: ENDL_KW rest NL
+UNCLOSED_LIB_KW.5: /\.lib(?=[ \t]+(?!["'])[^ \t\r\n;$]+[ \t]*(?:(?:[;$]|\/\/)[^\r\n]*)?\r?\n(?:(?:[^\r\n]|\r(?!\n))*\r?\n)*?[ \t]*\.endl(?![a-z0-9_-]))/i

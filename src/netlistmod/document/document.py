@@ -36,84 +36,24 @@ from netlistmod.model.values import ParamAssignment
 from netlistmod.source import DEFAULT_FALLBACKS, SourceText, Span
 
 
-class Netlist:
-    """A parsed netlist with read-only queries; build it with ``load``, ``from_text`` or
-    ``from_source``.
+class Document:
+    """The read-only queries that a netlist, a library and a section of a library share."""
 
-    The dialect is always explicit (no default, no detection). ``rkm=True`` accepts RKM values
-    (decision 0004; ngspice only). ``strict=False`` also reads the dialect's documented
-    non-strict forms, each of which has a ``NON_STRICT_SYNTAX`` diagnostic. Parsing errors raise
-    ``ParseError`` or ``UnsupportedConstruct``; every other finding is a :class:`Diagnostic` in
-    :attr:`diagnostics`. Name comparison follows the dialect (``names.md``).
+    __slots__ = ("_diagnostics", "_index", "_mode", "_source", "_topology")
 
-    Scopes are definition scopes (decision 0006 item 5): ``scope=()`` is the top level and
-    ``scope=("amp",)`` the body of ``.subckt amp``, shared by every instance. Names compare
-    case-insensitively (``names.md``). Opaque ``.if`` blocks and ``.include``/``.lib`` files
-    are not read: their elements, models and parameters are not seen (§7.8).
-    """
-
-    _library: ClassVar[bool] = False
-    __slots__ = ("_diagnostics", "_index", "_mode", "_result", "_source", "_topology")
-
-    def __init__(
-        self,
-        source: SourceText,
-        result: ParseResult,
-        *,
-        dialect: Dialect,
-        rkm: bool,
-        strict: bool = True,
-    ) -> None:
-        """Wrap a source and its parse; use the class constructors instead."""
-        self._source = source
-        self._result = result
-        self._mode = ReadMode(dialect, rkm, strict, self._library)
-        self._index = Index(result.items, source, result.dialect, library=self._library)
-        self._topology = TopologyView(self._index)
-        self._diagnostics = collect_diagnostics(
-            self._index, source, indented=result.indented_comments
-        )
-
-    @classmethod
-    def load(
-        cls,
-        path: str | os.PathLike[str],
-        *,
-        dialect: Dialect,
-        rkm: bool = False,
-        strict: bool = True,
-        fallback_encodings: Sequence[str] = DEFAULT_FALLBACKS,
-    ) -> Self:
-        """Read and parse a file (bytes, no newline translation; decision 0001)."""
-        source = SourceText.read(path, fallback_encodings=fallback_encodings)
-        return cls.from_source(source, dialect=dialect, rkm=rkm, strict=strict)
-
-    @classmethod
-    def from_text(
-        cls, text: str, *, dialect: Dialect, rkm: bool = False, strict: bool = True
-    ) -> Self:
-        """Parse decoded text; it is saved as UTF-8 without a BOM."""
-        return cls.from_source(SourceText(text), dialect=dialect, rkm=rkm, strict=strict)
-
-    @classmethod
-    def from_source(
-        cls, source: SourceText, *, dialect: Dialect, rkm: bool = False, strict: bool = True
-    ) -> Self:
-        """Parse a :class:`SourceText`."""
-        result = parse_as(source, ReadMode(dialect, rkm, strict, cls._library))
-        return cls(source, result, dialect=dialect, rkm=rkm, strict=strict)
-
-    # Source.
+    _source: SourceText
+    _mode: ReadMode
+    _index: Index
+    _topology: TopologyView
+    _diagnostics: tuple[Diagnostic, ...]
 
     @property
-    def source(self) -> SourceText:
-        """The source text exactly as read (P1)."""
-        return self._source
-
-    @property
-    def text(self) -> str:
-        """The decoded source text."""
-        return self._source.text
+    def _bounds(self) -> Span | None:
+        """Where the lines stand in the source; ``None`` for the whole of it."""
+        section = self._index.section
+        if section is None:
+            return None
+        return Span(section.header_span.end, section.end_span.start)
 
     @property
     def dialect(self) -> Dialect:
@@ -131,13 +71,9 @@ class Netlist:
         return self._mode.strict
 
     @property
-    def parse_result(self) -> ParseResult:
-        """The typed top-level items, whose spans tile the source."""
-        return self._result
-
-    def to_bytes(self) -> bytes:
-        """The original bytes: encoding, BOM and line endings unchanged (P3)."""
-        return self._source.to_bytes()
+    def source(self) -> SourceText:
+        """The source text exactly as read (P1), which every span refers to."""
+        return self._source
 
     def slice(self, span: Span) -> str:
         """The source text of ``span``."""
@@ -275,6 +211,88 @@ class Netlist:
     def diagnostics(self) -> tuple[Diagnostic, ...]:
         """Every diagnostic, in source order; computed once at load, never raised (§8)."""
         return self._diagnostics
+
+
+class Netlist(Document):
+    """A parsed netlist with read-only queries; build it with ``load``, ``from_text`` or
+    ``from_source``.
+
+    The dialect is always explicit (no default, no detection). ``rkm=True`` accepts RKM values
+    (decision 0004; ngspice only). ``strict=False`` also reads the dialect's documented
+    non-strict forms, each of which has a ``NON_STRICT_SYNTAX`` diagnostic. Parsing errors raise
+    ``ParseError`` or ``UnsupportedConstruct``; every other finding is a :class:`Diagnostic` in
+    :attr:`diagnostics`. Name comparison follows the dialect (``names.md``).
+
+    Scopes are definition scopes (decision 0006 item 5): ``scope=()`` is the top level and
+    ``scope=("amp",)`` the body of ``.subckt amp``, shared by every instance. Names compare
+    case-insensitively (``names.md``). Opaque ``.if`` blocks and ``.include``/``.lib`` files
+    are not read: their elements, models and parameters are not seen (§7.8).
+    """
+
+    _library: ClassVar[bool] = False
+    __slots__ = ("_result",)
+
+    def __init__(
+        self,
+        source: SourceText,
+        result: ParseResult,
+        *,
+        dialect: Dialect,
+        rkm: bool,
+        strict: bool = True,
+    ) -> None:
+        """Wrap a source and its parse; use the class constructors instead."""
+        self._source = source
+        self._result = result
+        self._mode = ReadMode(dialect, rkm, strict, self._library)
+        self._index = Index(result.items, source, result.dialect, library=self._library)
+        self._topology = TopologyView(self._index)
+        self._diagnostics = collect_diagnostics(
+            self._index, source, indented=result.indented_comments
+        )
+
+    @classmethod
+    def load(
+        cls,
+        path: str | os.PathLike[str],
+        *,
+        dialect: Dialect,
+        rkm: bool = False,
+        strict: bool = True,
+        fallback_encodings: Sequence[str] = DEFAULT_FALLBACKS,
+    ) -> Self:
+        """Read and parse a file (bytes, no newline translation; decision 0001)."""
+        source = SourceText.read(path, fallback_encodings=fallback_encodings)
+        return cls.from_source(source, dialect=dialect, rkm=rkm, strict=strict)
+
+    @classmethod
+    def from_text(
+        cls, text: str, *, dialect: Dialect, rkm: bool = False, strict: bool = True
+    ) -> Self:
+        """Parse decoded text; it is saved as UTF-8 without a BOM."""
+        return cls.from_source(SourceText(text), dialect=dialect, rkm=rkm, strict=strict)
+
+    @classmethod
+    def from_source(
+        cls, source: SourceText, *, dialect: Dialect, rkm: bool = False, strict: bool = True
+    ) -> Self:
+        """Parse a :class:`SourceText`."""
+        result = parse_as(source, ReadMode(dialect, rkm, strict, cls._library))
+        return cls(source, result, dialect=dialect, rkm=rkm, strict=strict)
+
+    @property
+    def text(self) -> str:
+        """The decoded source text."""
+        return self._source.text
+
+    @property
+    def parse_result(self) -> ParseResult:
+        """The typed top-level items, whose spans tile the source."""
+        return self._result
+
+    def to_bytes(self) -> bytes:
+        """The original bytes: encoding, BOM and line endings unchanged (P3)."""
+        return self._source.to_bytes()
 
     def __repr__(self) -> str:
         """Show the dialect and size."""

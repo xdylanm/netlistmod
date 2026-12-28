@@ -1,0 +1,9 @@
+// What only a library file has besides the xyce overlay (decision 0044). The text is appended to
+// xyce.lark for the library parsers alone, so it extends and overrides that grammar's own rules; it
+// is not a grammar by itself, and the netlist parsers never read it.
+
+// A library entry, `.LIB name` ... `.ENDL name`: its lines are statements. It stands at the top level
+// of the file only: the transformer refuses one in a subcircuit body or in another entry. A `+` line
+// before its first statement would join the `.LIB` line, so those lines are `lead` lines.
+// spec: XY-LBS-001
+%override lib_section: lib_open (lead | title_stmt)* (statement (line | title_stmt)*)? lib_close -> lib_entry

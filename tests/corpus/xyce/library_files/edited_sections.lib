@@ -1,0 +1,38 @@
+* Three corners of a load, with what they share.
+.lib ss
+* the ss corner
+.param rload=4k
+.model dm D(is=2e-14 n=1.5)
+.subckt load a b
+R1 a m {rload-rtap}
+R2 m b {rtap}
+D1 b a dm
+.ends load
+.lib "sections.lib" common
+.endl ss
+.lib tt
+* the tt corner
+.param rload=5k
+.model dm D(is=2e-14 n=1.5)
+.subckt load a b
+R1 a m {rload-rtap}
+R2 m b {rtap}
+D1 b a dm
+.ends load
+.lib "sections.lib" common
+.endl tt
+.lib ff
+* the ff corner
+.param rload=2k
+.model dm D(is=2e-14 n=1.5)
+.subckt load a b
+R1 a m {rload-rtap}
+R2 m b {rtap}
+D1 b a dm
+.ends load
+.lib "sections.lib" common
+.endl ff
+.lib common
+* shared by every corner
+.param rtap=500
+.endl common

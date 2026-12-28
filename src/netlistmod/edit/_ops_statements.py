@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping
 
 from netlistmod.dialects import _XYCE, Dialect
 from netlistmod.document import Scope, ScopePath
-from netlistmod.document.document import Netlist
+from netlistmod.document.document import Document
 from netlistmod.document.index import (
     _FIRST_PARAM_WINS,
     model_binning,
@@ -50,7 +50,7 @@ _MODEL_VALUES: dict[Dialect, Callable[[str], ModelValues | None] | None] = {
 
 
 def set_param_statement(
-    netlist: Netlist,
+    netlist: Document,
     name: str,
     value: str,
     *,
@@ -77,6 +77,15 @@ def set_param_statement(
     if assignments:
         effective = assignments[0] if _FIRST_PARAM_WINS[netlist.dialect] else assignments[-1]
         return [Edit(effective.value.span, value, reason, (_VALUE,))]
+    holders = [part.root for part in netlist._index.sections if key in part.root.params]
+    if holders and not found.path:
+        # ngspice and LTspice would not read the new line, and on Xyce it would win or lose
+        # against the section's by its place in the file.
+        names = ", ".join(root.describe() for root in holders)
+        raise EditError(
+            f"params.set: `{name}` is not defined at the {found.describe()}, but in {names}; "
+            "library.section() edits it there"
+        )
     point = insertion_point(placement or Placement.AFTER_LAST_PARAM, netlist, found.path)
     terminator = conventions.terminator_before(netlist.source, point)
     text = conventions.param_line(name, value, terminator)
@@ -91,7 +100,7 @@ def set_param_statement(
 
 
 def set_model_param(
-    netlist: Netlist,
+    netlist: Document,
     model: str,
     name: str,
     value: str,
@@ -165,7 +174,7 @@ def _refuse_blank_path(dialect: Dialect, model_type: str, name: str, value: str)
     )
 
 
-def _refuse_bin_set(netlist: Netlist, scope: Scope, model: str, remedy: str) -> None:
+def _refuse_bin_set(netlist: Document, scope: Scope, model: str, remedy: str) -> None:
     """Refuse the name of an xyce set of bins (``nch`` for ``nch.1``, ``nch.2``): it names no
     one model, so the caller names the bin (decision 0031 item 9). ``remedy`` ends the
     message with what to do instead."""
@@ -178,7 +187,7 @@ def _refuse_bin_set(netlist: Netlist, scope: Scope, model: str, remedy: str) -> 
 
 
 def _list_values(
-    netlist: Netlist, model_type: str, name: str, value: str, reason: str
+    netlist: Document, model_type: str, name: str, value: str, reason: str
 ) -> list[str]:
     """The values of ``value`` as the grammar reads them in ``name=`` of a ``model_type`` model:
     a one-line probe is parsed, so the edit never scans the text itself (P13).
@@ -208,7 +217,7 @@ def _list_values(
 
 
 def remove_param_statement(
-    netlist: Netlist, name: str, *, scope: ScopePath = (), in_definition: bool = False
+    netlist: Document, name: str, *, scope: ScopePath = (), in_definition: bool = False
 ) -> list[Edit]:
     """Remove the ``.param`` assignment of ``name`` in ``scope`` (on xyce also a
     ``.GLOBAL_PARAM`` one), and the whole statement when nothing else is on it (decision 0040
@@ -249,7 +258,7 @@ def remove_param_statement(
 
 
 def add_model_statement(
-    netlist: Netlist,
+    netlist: Document,
     name: str,
     model_type: str,
     params: Mapping[str, str] | None = None,
@@ -310,7 +319,7 @@ def add_model_statement(
 
 
 def remove_model_statement(
-    netlist: Netlist, name: str, *, scope: ScopePath = (), in_definition: bool = False
+    netlist: Document, name: str, *, scope: ScopePath = (), in_definition: bool = False
 ) -> list[Edit]:
     """Remove the ``.model`` statement that defines ``name`` in ``scope``, with its ``+`` lines
     and comments (decision 0040 item 5). ``EditError`` for an unknown name, a name defined
