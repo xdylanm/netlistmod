@@ -17,12 +17,14 @@ GRAMMAR_FILES = [
     ROOT / "src" / "netlistmod" / "grammar" / "core.lark",
     ROOT / "src" / "netlistmod" / "grammar" / "ngspice.lark",
     ROOT / "src" / "netlistmod" / "grammar" / "ngspice-relaxed.lark",
+    ROOT / "src" / "netlistmod" / "grammar" / "ngspice-library.lark",
     ROOT / "src" / "netlistmod" / "grammar" / "formula.lark",
 ]
 LTSPICE_SPEC_DIRECTORY = ROOT / "docs" / "grammars" / "ltspice" / "specs"
 LTSPICE_GRAMMAR_FILES = [
     ROOT / "src" / "netlistmod" / "grammar" / "ltspice.lark",
     ROOT / "src" / "netlistmod" / "grammar" / "ltspice-relaxed.lark",
+    ROOT / "src" / "netlistmod" / "grammar" / "ltspice-library.lark",
     ROOT / "src" / "netlistmod" / "grammar" / "formula_ltspice.lark",
 ]
 LTSPICE_SHARED_FILES = [
@@ -34,6 +36,7 @@ XYCE_SPEC_DIRECTORY = XYCE_DIRECTORY / "specs"
 XYCE_GRAMMAR_FILES = [
     ROOT / "src" / "netlistmod" / "grammar" / "xyce.lark",
     ROOT / "src" / "netlistmod" / "grammar" / "xyce-relaxed.lark",
+    ROOT / "src" / "netlistmod" / "grammar" / "xyce-library.lark",
     ROOT / "src" / "netlistmod" / "grammar" / "formula_xyce.lark",
 ]
 XYCE_SHARED_FILES = [ROOT / "src" / "netlistmod" / "grammar" / "core.lark"]

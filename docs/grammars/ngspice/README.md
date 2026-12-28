@@ -56,6 +56,7 @@ which run only where the solver is installed. The table and its totals line are 
 | [NG-IND-001](./specs/NG-IND-001.yaml) | inductor (L) lines | validated | 8 + 7 solver | ngspice 47 (2026-10-30, 2026-10-31, 2026-11-14, 2026-12-13, 2026-12-14) |
 | [NG-JFT-001](./specs/NG-JFT-001.yaml) | junction FET (J) lines | validated | 2 + 2 solver | ngspice 47 (2026-11-05) |
 | [NG-LBF-001](./specs/NG-LBF-001.yaml) | library file (no title, optional .end) | validated | 2 + 1 solver | ngspice 47 (2026-12-26) |
+| [NG-LBS-001](./specs/NG-LBS-001.yaml) | section of a library file | validated | 4 + 1 solver | ngspice 47 (2026-12-27) |
 | [NG-LTR-001](./specs/NG-LTR-001.yaml) | lossy transmission line (O) lines | validated | 4 + 3 solver | ngspice 47 (2026-11-09) |
 | [NG-MEA-001](./specs/NG-MEA-001.yaml) | .meas / .measure (shallow) | validated | 6 + 2 solver | ngspice 47 (2026-10-30, 2026-10-31) |
 | [NG-MES-001](./specs/NG-MES-001.yaml) | MESFET (Z) lines | validated | 2 + 2 solver | ngspice 47 (2026-11-05) |
@@ -103,7 +104,7 @@ which run only where the solver is installed. The table and its totals line are 
 | [NG-XSP-001](./specs/NG-XSP-001.yaml) | FREQ on E and G, and AND, OR, NAND and NOR on E | validated | 8 + 2 solver | ngspice 47 (2026-11-08) |
 | [NG-XTR-001](./specs/NG-XTR-001.yaml) | shared transistor line shape (Q, M, J, Z) | validated | 6 + 3 solver | ngspice 47 (2026-11-05, 2026-11-11) |
 
-80 entries: 77 validated, 3 observed, 0 disputed, 0 documented.
+81 entries: 78 validated, 3 observed, 0 disputed, 0 documented.
 
 ## Lookaround terminals
 

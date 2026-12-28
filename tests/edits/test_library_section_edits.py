@@ -506,3 +506,14 @@ def test_an_edited_section_is_saved_with_its_bom(dialect: Dialect, tmp_path: Pat
 def test_an_empty_plan_in_a_section_changes_nothing() -> None:
     library = _corners(Dialect.NGSPICE)
     assert library.apply(EditPlan()).text == library.text
+
+
+@_dialects
+def test_the_batch_that_the_corpus_keeps_the_result_of(dialect: Dialect) -> None:
+    folder = Path(__file__).parents[1] / "corpus" / dialect.value / "library_files"
+    with Library.load(folder / "sections.lib", dialect=dialect).batch() as batch:
+        batch.section("tt").params.set("rload", "5k")
+        for name in ("ss", "tt", "ff"):
+            batch.section(name).set_model_param("dm", "is", "2e-14")
+    assert batch.result is not None
+    assert batch.result.to_bytes() == (folder / "edited_sections.lib").read_bytes()

@@ -16,4 +16,4 @@ tests:
 - tests/roundtrip/test_library_roundtrip.py::test_a_library_file_round_trips_byte_exactly
 - tests/solver/test_library_runs.py::test_xyce_reads_a_file_without_title_or_end
 - tests/solver/test_library_runs.py::test_xyce_warns_on_a_title_in_a_library
-notes: 'A library file is read by the second start rule (decision 0043): the lines of a netlist without a title, then an optional `.end` that only blank lines may follow. Its last line may lack its line end, and an empty file is a library. A section is kept as text. `.title` is a statement here alone: Xyce warns that it does not know it and ignores it (`TITLE_IGNORED`).'
+notes: 'A library file is read by the second start rule (decision 0043): the lines of a netlist without a title, then an optional `.end` that only blank lines may follow. Its last line may lack its line end, and an empty file is a library. The lines of a section are read as statements (XY-LBS-001). `.title` is a statement here alone: Xyce warns that it does not know it and ignores it (`TITLE_IGNORED`).'

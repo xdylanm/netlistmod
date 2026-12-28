@@ -490,3 +490,27 @@ def test_an_edited_library_is_read(
             others=edit.others,
         )
         _runs(outcome, voltage)
+
+
+# --- What the spec entries cite, by dialect ------------------------------------------------------
+
+
+def _check_a_section(name: str, solver: Solver, folder: Path) -> None:
+    """A netlist that calls a section of two reads that one, and no other."""
+    library = f".lib ss\n.param p=1k\n.endl ss\n{_tt()}"
+    _runs(_run(name, solver, folder, library))
+
+
+@pytest.mark.solver("ngspice")
+def test_ngspice_reads_the_section_that_is_called(solver: Solver, tmp_path: Path) -> None:
+    _check_a_section("ngspice", solver, tmp_path)
+
+
+@pytest.mark.solver("ltspice")
+def test_ltspice_reads_the_section_that_is_called(solver: Solver, tmp_path: Path) -> None:
+    _check_a_section("ltspice", solver, tmp_path)
+
+
+@pytest.mark.solver("xyce")
+def test_xyce_reads_the_section_that_is_called(solver: Solver, tmp_path: Path) -> None:
+    _check_a_section("xyce", solver, tmp_path)

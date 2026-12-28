@@ -10,7 +10,9 @@ Removing parameters and models, and adding a model ([#56](https://github.com/xdy
 
 Added:
 
-- **`Library`**, a file that a netlist includes, with no title line and an optional `.end`: the members of `Netlist`, on all three dialects. A `.lib` section in it is kept as text, a reading that a later minor release may change (#54).
+- **`Library`**, a file that a netlist includes, with no title line and an optional `.end`: the members of `Netlist`, on all three dialects (#54).
+- **Sections of a library file**, `.lib name` … `.endl`, are read and edited: `Library.section(name)` and `Library.sections` give a `Section` view, `Library.batch()` a `LibraryBatch` whose `section(name)` gives a `SectionBatch`, and each section is a `LibSection` node ([decision 0044](docs/decisions/0044-library-sections.md)).
+- **`ENDL_NAME_MISMATCH`**, info on a `.endl` whose name differs from the one that opened the section (best-effort).
 - **`TITLE_LOOKS_LIKE_STATEMENT`**, a warning on a netlist whose line 1 starts with a dot-command, and **`TITLE_IGNORED`**, a warning on `.title` in an xyce library (best-effort).
 - **`Title.command_span`** (best-effort), the dot-command an implicit title starts with, or `None`.
 - **Comment and blank lines between a statement and its `+` line** on ngspice and LTspice, in strict mode, as both solvers join them (#52, [decision 0042](docs/decisions/0042-comments-between-continuation-lines.md)).

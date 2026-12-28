@@ -1,0 +1,21 @@
+id: XY-LBS-001
+dialect: xyce
+construct: section of a library file
+manual_ref:
+- '[xyce-ref] §2.1.16 p50–51 ".LIB (Library file)"'
+status: validated
+validated_on:
+- solver: xyce
+  version: 'XyceNF Release 7.10.0'
+  date: '2026-12-27'
+grammar:
+- lib_section
+tests:
+- tests/grammar/test_library_sections.py::test_a_section_is_read
+- tests/grammar/test_library_sections.py::test_what_a_section_refuses
+- tests/document/test_library_sections_document.py::test_the_names_of_a_section_are_looked_up_in_it_alone
+- tests/edits/test_library_section_edits.py::test_every_operation_edits_the_middle_section_alone
+- tests/solver/test_library_section_runs.py::test_xyce_reads_the_section_that_is_called
+- tests/solver/test_xyce_library_probes.py::test_xyce_runs_a_structure_that_the_library_refuses
+- tests/solver/test_xyce_library_probes.py::test_xyce_finds_a_name_outside_the_sections
+notes: 'A library entry, `.LIB name` ... `.ENDL name`, read by the library parsers alone (decision 0044): its lines are statements, as outside it. The netlist parsers keep the opaque block of XY-LIB-001. Xyce needs the name on `.ENDL` and compares it, quotes included, folded by case. References are looked up in the section alone, as in XY-LIB-001, although Xyce also reads the lines outside the sections (discrepancies.md).'
