@@ -41,7 +41,8 @@ class NonStrictForm:
 
 
 def non_strict_forms(index: Index, source: SourceText) -> Iterator[NonStrictForm]:
-    """Every non-strict form of the netlist, subcircuit bodies included, in source order."""
+    """Every non-strict form of the netlist, or of the lines of a library that ``index`` holds,
+    subcircuit bodies included, in source order."""
     for line in index.lines.walk():
         item = line.item
         if isinstance(item, VoltageSource | CurrentSource):

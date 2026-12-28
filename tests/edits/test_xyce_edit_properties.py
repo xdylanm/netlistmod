@@ -5,7 +5,7 @@ continuations only, `.options device temp=27`, X lines with and without `PARAMS:
 ``set_instance_param`` appends after the parameters written) and two xyce operations: a
 ``directives.set(".ac ...")`` for ngspice's ``.temp``, which Xyce does not have, and ``.print`` for
 ``.save``. As a ``test_xyce_*`` module it is not run once per ngspice and LTspice. The last tests
-run the checks on the body as a ``Library`` (M25).
+run the checks on the body as a ``Library`` (M25), and as a section of one (M26).
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from tests.edits.test_edit_properties import (
     check_an_edit_then_to_strict_gives_the_text_back,
     check_an_empty_plan_returns_identical_bytes,
     check_each_operation_is_idempotent,
+    check_edits_in_a_section_are_those_of_the_library,
     check_edits_preserve_the_signature,
     check_save_then_load_gives_the_same_items,
     check_text_outside_the_edited_spans_is_unchanged,
@@ -94,6 +95,12 @@ def test_text_around_the_edits_of_a_library_is_unchanged_on_xyce(
     check_an_empty_plan_returns_identical_bytes(_XYCE, circuit, style, Library)
     check_text_outside_the_edited_spans_is_unchanged(_XYCE, circuit, style, value, Library)
     check_an_addition_and_its_removal_give_the_original(_XYCE, circuit, style, value, Library)
+
+
+@settings(max_examples=60, deadline=None)
+@given(_cases(_XYCE))
+def test_edits_in_a_section_are_those_of_a_library_of_its_lines_on_xyce(case: Case) -> None:
+    check_edits_in_a_section_are_those_of_the_library(_XYCE, case)
 
 
 @settings(max_examples=60, deadline=None)

@@ -7,7 +7,8 @@ from typing import Any, NoReturn
 
 from lark import Token
 
-from netlistmod.model._rules_base import _Rules
+from netlistmod.dialects import _XYCE, Dialect
+from netlistmod.model._rules_base import _Rules, _SectionLine
 from netlistmod.model._tree import (
     _comment_spans,
     _dot,
@@ -37,6 +38,14 @@ from netlistmod.model.nodes import (
 from netlistmod.model.values import Identifier
 from netlistmod.source import Span
 
+_UNCLOSED_SECTION = "this line opens a section, and no `.endl` closes it before the next section"
+# How a file is named instead; xyce has no such line.
+_UNCLOSED_HINT: dict[Dialect, str] = {
+    Dialect.NGSPICE: " or the end of the file; ngspice reads a whole file with `.include`",
+    Dialect.LTSPICE: "; LTspice reads a file here only when its name is in quotes",
+    _XYCE: "",
+}
+_STRAY_ENDL = "this `.endl` closes no section: sections are `.lib name` ... `.endl`, not nested"
 _SECOND_PREPROCESS = (
     "a second `.PREPROCESS REPLACEGROUND`: Xyce allows one in a netlist (Xyce reference manual "
     "§2.1.28 p125) and stops on another"
@@ -171,6 +180,35 @@ class StructureRules(_Rules):
 
     def lib_block(self, children: list[Any]) -> _Item:
         return _Item(_end(children), lambda span: OpaqueBlock("lib", span))
+
+    # The section of a library file (decision 0044), which only the library parsers read.
+
+    def section(self, children: list[Any]) -> _Item:
+        opened: _SectionLine = children[0]
+        closed: _SectionLine = children[-1]
+        assert opened.name is not None
+        return self._section_item(opened.name, opened.end, children[1:-1], closed)
+
+    def section_open(self, children: list[Any]) -> _SectionLine:
+        name = next(child for child in children if isinstance(child, Identifier))
+        return _SectionLine(name, _end(children))
+
+    def section_close(self, children: list[Any]) -> _SectionLine:
+        name = next((child for child in children if isinstance(child, Identifier)), None)
+        return _SectionLine(name, _end([c for c in children if isinstance(c, Token)]))
+
+    def section_name(self, children: list[Token]) -> Identifier:
+        token = children[0]
+        span = _span(token)
+        if token.type == "QUOTED_SECTION":
+            return Identifier(str(token)[1:-1], Span(span.start + 1, span.end - 1))
+        return Identifier(str(token), span)
+
+    def unclosed_section(self, children: list[Any]) -> NoReturn:
+        raise self._parse_error(children[0], _UNCLOSED_SECTION + _UNCLOSED_HINT[self._dialect])
+
+    def stray_endl(self, children: list[Any]) -> NoReturn:
+        raise self._parse_error(children[0], _STRAY_ENDL)
 
     def control_line(self, children: list[Any]) -> None:
         return None

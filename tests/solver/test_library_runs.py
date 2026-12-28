@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from netlistmod import Dialect, Library, Placement
+from netlistmod import Dialect, Library, ParseError, Placement
 from tests.support import ltspice, ngspice, xyce
 from tests.support.solvers import Solver
 
@@ -269,6 +269,10 @@ _SECTIONS_READ = {
 def test_a_section_is_read(name: str, case: str, solver: Solver, tmp_path: Path) -> None:
     outcome = _run(name, solver, tmp_path, _SECTIONS_READ[case], LOAD, call=CALL)
     _runs(outcome)
+    if case == "end-inside":
+        # All three run it, and the library refuses it (decision 0044 item 9).
+        with pytest.raises(ParseError):
+            _from(_SECTIONS_READ[case], DIALECTS[name])
 
 
 @_every_solver

@@ -6,7 +6,7 @@ never raised. Their codes and severities are fixed by decision 0006.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Literal
@@ -132,6 +132,7 @@ class DiagnosticCode(StrEnum):
     NON_STRICT_SYNTAX = "NON_STRICT_SYNTAX"
     TITLE_LOOKS_LIKE_STATEMENT = "TITLE_LOOKS_LIKE_STATEMENT"
     TITLE_IGNORED = "TITLE_IGNORED"
+    ENDL_NAME_MISMATCH = "ENDL_NAME_MISMATCH"
 
 
 @dataclass(frozen=True, slots=True)
@@ -280,7 +281,23 @@ def collect_diagnostics(
 
     ``indented`` holds the xyce indented lines inside continued statements (the parse result's
     ``indented_comments``), which are reported as an :class:`IndentedLine` is."""
-    found: list[tuple[DiagnosticCode, Severity, str, Span]] = []
+    found = _part_findings(index, source)
+    for part in index.sections:
+        found.extend(_part_findings(part, source))
+    found.extend(_section_findings(index, source))
+    found.extend(_indented_finding(index, span) for span in indented)
+    found.sort(key=lambda entry: (entry[3].start, entry[3].end, _ORDER[entry[0]]))
+    diagnostics = []
+    for code, severity, message, span in found:
+        line_number, column = source.position(span.start)
+        diagnostics.append(Diagnostic(code, severity, message, span, line_number, column))
+    return tuple(diagnostics)
+
+
+def _part_findings(index: Index, source: SourceText) -> list[Finding]:
+    """The findings of a netlist, of the lines of a library outside its sections, or of one
+    section."""
+    found: list[Finding] = []
     found.extend(
         (DiagnosticCode.NON_STRICT_SYNTAX, "warning", form.message, form.span)
         for form in non_strict_forms(index, source)
@@ -369,17 +386,59 @@ def collect_diagnostics(
         for value in walk_nodes(item, NumericValue, bodies=False):
             if _VALUE_CHECKS[index.dialect]:
                 found.extend(_value_findings(value))
-    found.extend(_indented_finding(index, span) for span in indented)
     if index.dialect is Dialect.LTSPICE:
         found.extend(_fra_range_findings(index))
     if _DIRECTIVE_CHECKS[index.dialect]:
         found.extend(_directive_findings(index))
-    found.sort(key=lambda entry: (entry[3].start, entry[3].end, _ORDER[entry[0]]))
-    diagnostics = []
-    for code, severity, message, span in found:
-        line_number, column = source.position(span.start)
-        diagnostics.append(Diagnostic(code, severity, message, span, line_number, column))
-    return tuple(diagnostics)
+    return found
+
+
+# What the solver does with a section name that an earlier section has.
+_SECTION_REPEATS: dict[Dialect, str] = {
+    Dialect.NGSPICE: "ngspice reads only the first when a netlist calls it",
+    Dialect.LTSPICE: (
+        "LTspice reads every one when a netlist calls it, and stops on a name that two of them "
+        "define"
+    ),
+    _XYCE: (
+        "Xyce reads every one when a netlist calls it, and stops on a subcircuit that two of "
+        "them define"
+    ),
+}
+# Who checks the name on `.endl`; None where the grammar refuses another name.
+_ENDL_NAME_RULE: dict[Dialect, str | None] = {
+    Dialect.NGSPICE: "ngspice does not check the name",
+    Dialect.LTSPICE: "LTspice does not check the name",
+    _XYCE: None,
+}
+
+
+def _section_findings(index: Index, source: SourceText) -> Iterator[Finding]:
+    """The findings on the sections of a library themselves: a repeated name, and a closing line
+    that names another section."""
+    first: dict[str, int] = {}
+    for part in index.sections:
+        section = part.section
+        assert section is not None
+        name = part.root.fold(section.name)
+        if name in first:
+            yield (
+                DiagnosticCode.DUPLICATE_DEFINITION,
+                "warning",
+                f"section `{section.name}` is defined again (line {first[name]} has it); "
+                f"{_SECTION_REPEATS[index.dialect]}, and an edit in either is refused",
+                section.name_span,
+            )
+        first.setdefault(name, source.position(section.name_span.start)[0])
+        rule = _ENDL_NAME_RULE[index.dialect]
+        closing = section.end_name
+        if rule is not None and closing is not None and part.root.fold(closing.name) != name:
+            yield (
+                DiagnosticCode.ENDL_NAME_MISMATCH,
+                "info",
+                f"`.endl {closing.name}` closes section `{section.name}`; {rule}",
+                closing.span,
+            )
 
 
 def _indented_finding(index: Index, span: Span) -> tuple[DiagnosticCode, Severity, str, Span]:
@@ -642,6 +701,16 @@ def _missing_param_finding(index: Index, entry: MissingParam) -> Finding:
 
 def _elsewhere(index: Index, done: str) -> str:
     """The end of a finding on a name that text the library does not read may define."""
+    if index.section is not None:
+        return (
+            f"; it may be {done} in the netlist that calls this section, or in another section, "
+            "file or opaque block, which is not read with it"
+        )
+    if index.sections:
+        return (
+            f"; it may be {done} in the netlist that includes this library, or in a section, "
+            "another file or an opaque block, which is not read with it"
+        )
     if index.library:
         return (
             f"; it may be {done} in the netlist that includes this library, or in another file or "

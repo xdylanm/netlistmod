@@ -871,7 +871,7 @@ def _expected_names(terminals: Iterable[object], dialect: Dialect) -> tuple[str,
     names = {
         table.get(str(terminal), str(terminal))
         for terminal in terminals
-        if str(terminal) != "LIB_BLOCK_KW"
+        if str(terminal) not in {"LIB_BLOCK_KW", "UNCLOSED_LIB_KW"}
     }
     return tuple(sorted(names))
 
@@ -976,6 +976,21 @@ def _map_error(
         reason = _MISSING_END if missing_end and strict and source.text else ""
         line, column = source.position(offset)
         return ParseError(line, column, source.excerpt(offset), expected, reason)
+    if isinstance(error, UnexpectedToken) and error.token.type == "ENDL_KW":
+        block = _unterminated_block(dialect, error)
+        if block is not None and block[1][1].lower() != ".endl":
+            # A subcircuit that a section does not close before its own end.
+            opener, (name, closing) = block
+            opener_offset = int(opener.start_pos or 0)
+            line, column = source.position(opener_offset)
+            return ParseError(
+                line,
+                column,
+                source.excerpt(opener_offset),
+                (f"`{closing}`",),
+                f"unterminated `{name}` block: `{closing}` is missing before the end of the "
+                "section",
+            )
     too_deep = _too_deep(source, dialect, offset, expected_terminals, error)
     if too_deep is not None:
         return too_deep

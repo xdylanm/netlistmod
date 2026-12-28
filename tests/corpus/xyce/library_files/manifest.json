@@ -1,10 +1,10 @@
 {
   "family": "library_files",
-  "origin": "Authored in this repository for M25 (decision 0043)",
+  "origin": "Authored in this repository for M25 (decision 0043) and M26 (decision 0044)",
   "license": "MIT",
   "author": "xdylanm",
   "date": "2026-12-26",
-  "notes": "Library files, read with Library. The .lib suffix keeps them out of the netlist sweeps. edited_parts.lib is the golden result of a batch on parts.lib, written by hand (tests/edits/test_library_edits.py).",
+  "notes": "Library files, read with Library. The .lib suffix keeps them out of the netlist sweeps. edited_parts.lib is the golden result of a batch on parts.lib, written by hand (tests/edits/test_library_edits.py), and edited_sections.lib that of a batch on sections.lib (tests/edits/test_library_section_edits.py).",
   "fixtures": {
     "parts.lib": {
       "sha256": "8273266545a94ba04e1251dbfb51de0b8057e14f9b94d60a769f0bdecd5f3cf0",
@@ -21,6 +21,14 @@
     "edited_parts.lib": {
       "sha256": "5333ae5635768ed8532bdcfb55e224446753d675cc8828514266deb12d15a303",
       "role": "parts.lib after a batch of edits"
+    },
+    "sections.lib": {
+      "sha256": "2bbcedeff307e5419faa3b5a48cb80cf94864d226ecd10f522c8de0123d6af85",
+      "role": "a library of three sections and a shared one, without a last line end"
+    },
+    "edited_sections.lib": {
+      "sha256": "f06526af4a70088df6bf96144e191e89a557c384c3ff8ea6cd23a370d5d8cfd1",
+      "role": "sections.lib after a batch of edits in its corners"
     }
   }
 }

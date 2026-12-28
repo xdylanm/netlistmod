@@ -14,7 +14,7 @@ import pytest
 from netlistmod import Dialect, ParseError, SourceText, UnsupportedConstruct
 from netlistmod.grammar.loader import parse_tree
 from netlistmod.grammar.mode import ReadMode
-from netlistmod.model.nodes import ParseResult
+from netlistmod.model.nodes import LibSection, OpaqueBlock, ParseResult
 from netlistmod.model.transform import parse_as
 from tests.support.corpus import accept_files, non_strict_files
 
@@ -235,6 +235,18 @@ def _shifted(items: tuple[object, ...], shift: int) -> str:
     return re.sub(r"(start|end)=(\d+)", lambda m: f"{m[1]}={int(m[2]) - shift}", repr(tuple(items)))
 
 
+def _assert_same_items(found: tuple[object, ...], expected: tuple[object, ...], head: int) -> None:
+    """The items of a netlist, but for a `.lib` block, which a library reads as a section
+    (decision 0044) with the same span."""
+    assert len(found) == len(expected)
+    for item, netlist_item in zip(found, expected, strict=True):
+        if isinstance(netlist_item, OpaqueBlock) and netlist_item.kind == "lib":
+            assert isinstance(item, LibSection)
+            assert _shifted((item.span,), 0) == _shifted((netlist_item.span,), head)
+        else:
+            assert _shifted((item,), 0) == _shifted((netlist_item,), head)
+
+
 def _corpus_netlists() -> list[tuple[Path, Dialect, bool]]:
     found: list[tuple[Path, Dialect, bool]] = []
     for dialect in _DIALECTS:
@@ -242,6 +254,14 @@ def _corpus_netlists() -> list[tuple[Path, Dialect, bool]]:
         found += [(path, dialect, True) for path in accept_files(root)]
         found += [(path, dialect, False) for path in non_strict_files(root)]
     return found
+
+
+# Netlists with `.lib` lines that a library refuses (decision 0044 item 9): a section in a
+# subcircuit, and on LTspice an unclosed `.lib` with an unquoted field before a section.
+_NOT_A_LIBRARY = {
+    (Dialect.NGSPICE, "structure_basic/lib_block.cir"): "cannot stand in a subcircuit",
+    (Dialect.LTSPICE, "statements_basic/lib_block.cir"): "no `.endl` closes it",
+}
 
 
 @pytest.mark.parametrize(
@@ -259,8 +279,13 @@ def test_a_netlist_less_its_title_is_a_library_with_the_same_items(
     netlist = parse_as(source, ReadMode(dialect, rkm, strict))
     head = netlist.items[0].span.end
     body = source.text[head:]
+    reason = _NOT_A_LIBRARY.get((dialect, f"{path.parent.name}/{path.name}"))
+    if reason is not None:
+        with pytest.raises(ParseError, match=reason):
+            _library(body, dialect, strict, rkm)
+        return
     library = _library(body, dialect, strict, rkm)
-    assert _shifted(library.items, 0) == _shifted(netlist.items[1:], head)
+    _assert_same_items(library.items, netlist.items[1:], head)
     _assert_tiled(library, body)
     if body.endswith("\n"):
         open_body = body.rstrip("\r\n")

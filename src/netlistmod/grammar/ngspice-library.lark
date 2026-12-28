@@ -1,0 +1,25 @@
+// What only a library file has besides the ngspice overlay (decision 0044). The text is appended to
+// ngspice.lark for the library parsers alone, so it extends and overrides that grammar's own rules;
+// it is not a grammar by itself, and the netlist parsers never read it.
+
+// A section, `.lib name` ... `.endl [name]`: its lines are statements. It stands at the top level of
+// the file only: the transformer refuses one in a subcircuit body. The terminals of `.lib` tell a
+// section's opening line from the other `.lib` lines.
+// spec: NG-LBS-001
+%override lib_block: section_open line* section_close -> section
+section_open: LIB_BLOCK_KW section_name TRAILING_COMMENT? NL
+section_close: ENDL_KW section_name? TRAILING_COMMENT? NL
+section_name: SECTION_NAME | QUOTED_SECTION
+SECTION_NAME.2: /[^ \t\r\n;$]+/
+QUOTED_SECTION.3: /"[^" \t\r\n;$]+"|'[^' \t\r\n;$]+'/
+%override LIB_BLOCK_KW.6: /\.lib(?=[ \t]+[^ \t\r\n;$]+[ \t]*(?:(?:[;$]|\/\/)[^\r\n]*)?\r?\n(?:(?![ \t]*\.(?:end(?![a-z0-9_-])|lib[ \t]+[^ \t\r\n;$]+[ \t]*(?:(?:[;$]|\/\/)[^\r\n]*)?\r?\n))(?:[^\r\n]|\r(?!\n))*\r?\n)*?[ \t]*\.endl(?![a-z0-9_-]))/i
+
+// Forms recognised only so that the transformer refuses them by name: a one-field `.lib` that no
+// `.endl` closes, and an `.endl` that closes nothing.
+// spec: NG-LBS-001
+%override library: (line | stray_endl)* end_stmt?
+%extend statement: unclosed_section
+unclosed_section: UNCLOSED_LIB_KW rest NL
+stray_endl: ENDL_KW rest NL
+UNCLOSED_LIB_KW.5: /\.lib(?=[ \t]+[^ \t\r\n;$]+[ \t]*(?:(?:[;$]|\/\/)[^\r\n]*)?(?:\r?\n|\Z))/i
+%override DOT_NAME.4: /\.(?!(?:endc|endif|else|elseif|ends|endl)(?![a-z0-9_-]))[a-z][a-z0-9_-]*/i

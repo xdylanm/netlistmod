@@ -13,19 +13,21 @@ import os
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
-from types import TracebackType
+from types import MappingProxyType, TracebackType
 from typing import Any, Generic, Literal, Self, TypeVar
 
 from netlistmod.dialects import Dialect
-from netlistmod.document import Line, ScopePath, TopologySignature
+from netlistmod.document import Line, ScopePath, TopologySignature, TopologyView
+from netlistmod.document.document import Document
 from netlistmod.document.document import Netlist as ReadOnlyNetlist
+from netlistmod.document.index import Index
 from netlistmod.edit import conventions, operations
 from netlistmod.edit.operations import DirectiveText, UpsertTarget
 from netlistmod.edit.placement import Placement
 from netlistmod.edit.plan import Edit, EditPlan
 from netlistmod.edit.verify import apply_plan
 from netlistmod.errors import EditError
-from netlistmod.model.nodes import ParseResult
+from netlistmod.model.nodes import LibSection, ParseResult
 from netlistmod.model.values import ParamAssignment
 from netlistmod.source import DEFAULT_FALLBACKS, SourceText
 
@@ -45,7 +47,7 @@ class _Operations(Generic[_R]):
 
     __slots__ = ()
 
-    def _target(self) -> ReadOnlyNetlist:
+    def _target(self) -> Document:
         raise NotImplementedError
 
     def _submit(self, edits: Sequence[Edit], target: UpsertTarget | None = None) -> _R:
@@ -764,6 +766,10 @@ class _Editable(ReadOnlyNetlist, _Operations[_D], Generic[_D]):
         super().__init__(source, result, dialect=dialect, rkm=rkm, strict=strict)
         self._baseline = self.signature() if baseline is None else baseline
         self._path = path
+        self._bind_sections()
+
+    def _bind_sections(self) -> None:
+        """Make the views of a library's sections; a netlist has none."""
 
     @classmethod
     def load(
@@ -827,6 +833,7 @@ class _Editable(ReadOnlyNetlist, _Operations[_D], Generic[_D]):
             mode=self._mode,
             baseline=self._baseline,
             build=self._derive,
+            sections=self._index.sections,
         )
 
     def to_strict(self) -> _D:
@@ -848,6 +855,7 @@ class _Editable(ReadOnlyNetlist, _Operations[_D], Generic[_D]):
             mode=replace(self._mode, strict=True),
             baseline=self._baseline,
             build=lambda source, result: self._derive(source, result, strict=True),
+            sections=self._index.sections,
         )
 
     def verify(self) -> None:
@@ -862,6 +870,7 @@ class _Editable(ReadOnlyNetlist, _Operations[_D], Generic[_D]):
             mode=self._mode,
             baseline=self._baseline,
             build=self._derive,
+            sections=self._index.sections,
         )
 
     def save(self, path: str | os.PathLike[str] | None = None) -> None:
@@ -929,18 +938,127 @@ class Library(_Editable["Library"]):
     the file, and ``Placement.BEFORE_END`` its end when there is no ``.end``.
 
     A ``Library`` is not a ``Netlist``: ``isinstance`` tells them apart. A ``.lib name`` ...
-    ``.endl`` section is read as one ``OpaqueBlock``, a provisional reading: a later minor release
-    may read its lines.
+    ``.endl`` section is one line, a :class:`LibSection`: what it holds is read and edited through
+    :meth:`section`, and every other property and method is about the lines outside the sections.
     """
 
-    __slots__ = ()
+    __slots__ = ("_sections",)
     _library = True
+
+    @property
+    def sections(self) -> Mapping[str, tuple[Section, ...]]:
+        """The sections by folded name, in source order; two under one name are a
+        ``DUPLICATE_DEFINITION`` warning."""
+        return self._sections
+
+    def section(self, name: str) -> Section:
+        """The section ``.lib name`` ... ``.endl`` (the first one if the name is repeated);
+        ``KeyError`` if there is none. Names are compared as the dialect does."""
+        found = self._sections.get(self._index.root.fold(name))
+        if found is None:
+            names = ", ".join(f"`{part[0].name}`" for part in self._sections.values())
+            raise KeyError(
+                f"no section {name!r} in this library; "
+                + (f"its sections are {names}" if names else "it has none")
+            )
+        return found[0]
+
+    def batch(self) -> LibraryBatch:
+        """As :meth:`Netlist.batch`; :meth:`LibraryBatch.section` adds edits in a section."""
+        return LibraryBatch(self)
+
+    def _bind_sections(self) -> None:
+        sections: dict[str, tuple[Section, ...]] = {}
+        for part in self._index.sections:
+            section = Section(self, part)
+            name = part.root.fold(section.name)
+            sections[name] = (*sections.get(name, ()), section)
+        self._sections = MappingProxyType(sections)
 
     def _document(self) -> type[Library]:
         return Library
 
     def _target(self) -> Library:
         return self
+
+
+class Section(Document, _Operations[Library]):
+    """One ``.lib name`` ... ``.endl`` section of a :class:`Library`; get it from
+    :meth:`Library.section`.
+
+    It has the read and edit methods of a :class:`Library`, limited to the lines of the section:
+    ``scope=()`` is the section itself. Its names are looked up in the section alone. Each edit
+    returns a new **library**, in which every other section is unchanged; get the section from
+    that library again to edit further. An edit in a section whose name another one has is an
+    ``EditError``. Loading, saving, ``batch()``, ``apply()`` and ``to_strict()`` belong to the
+    library.
+    """
+
+    __slots__ = ("_library_",)
+
+    def __init__(self, library: Library, index: Index) -> None:
+        """Wrap a section of ``library``; use :meth:`Library.section` instead."""
+        self._library_ = library
+        self._source = library.source
+        self._mode = library._mode
+        self._index = index
+        self._topology = TopologyView(index)
+        span = self.item.span
+        self._diagnostics = tuple(
+            entry
+            for entry in library.diagnostics
+            if span.start <= entry.span.start and entry.span.start < span.end
+        )
+
+    @property
+    def item(self) -> LibSection:
+        """The node of the section, which ``library.directives`` replaces or removes whole."""
+        assert self._index.section is not None
+        return self._index.section
+
+    @property
+    def name(self) -> str:
+        """The name of the section, as its ``.lib`` line writes it."""
+        return self.item.name
+
+    @property
+    def text(self) -> str:
+        """The text of the section, from its ``.lib`` line to its ``.endl`` line. Spans refer to
+        the text of the library: ``slice(span)`` gives the text of one."""
+        return self.slice(self.item.span)
+
+    @property
+    def params(self) -> ParamTable[Library]:
+        """The parameters of the section by folded name; ``params.set`` upserts one."""
+        return ParamTable(super().params, self)
+
+    @property
+    def directives(self) -> DirectiveEditor[Library]:
+        """Add, replace, remove and upsert directives of the section."""
+        return DirectiveEditor(self)
+
+    def _target(self) -> Section:
+        _one_section(self)
+        return self
+
+    def _submit(self, edits: Sequence[Edit], target: UpsertTarget | None = None) -> Library:
+        return self._library_.apply(EditPlan(edits))
+
+    def __repr__(self) -> str:
+        """Show the name, dialect and size."""
+        return f"Section({self.name!r}, {self.dialect.value}, {len(self.lines)} lines)"
+
+
+def _one_section(section: Section) -> None:
+    """``EditError`` if another section of the library has the name of ``section``."""
+    same = section._library_.sections[section._index.root.fold(section.name)]
+    if len(same) > 1:
+        lines = " and ".join(str(p.source.position(p.item.span.start)[0]) for p in same)
+        raise EditError(
+            f"section `{section.name}` is defined {len(same)} times in this library (lines "
+            f"{lines}), so the section to edit is ambiguous; library.directives.remove(item) "
+            "removes one of them whole"
+        )
 
 
 # The document a batch edits. Its default, so that ``Batch`` alone means a netlist's, needs the
@@ -1004,7 +1122,7 @@ class Batch(_Operations[None], Generic[_B]):
             raise EditError("the batch has not been applied (use it in a `with` block)")
         return self._result
 
-    def _target(self) -> ReadOnlyNetlist:
+    def _target(self) -> Document:
         return self._netlist
 
     def _submit(self, edits: Sequence[Edit], target: UpsertTarget | None = None) -> None:
@@ -1019,3 +1137,46 @@ class Batch(_Operations[None], Generic[_B]):
                 )
             self._targets.add(target)
         self._edits.extend(edits)
+
+
+class LibraryBatch(Batch[Library]):
+    """The :class:`Batch` of a :class:`Library`: its own operations edit the lines outside the
+    sections, and those of :meth:`section` one section. All are applied together."""
+
+    __slots__ = ()
+
+    def section(self, name: str) -> SectionBatch:
+        """The edit operations of the section ``name``, which add to this batch; ``KeyError`` if
+        there is no such section."""
+        return SectionBatch(self, self._netlist.section(name))
+
+
+class SectionBatch(_Operations[None]):
+    """The edit operations of one section, collected in a :class:`LibraryBatch`; get it from
+    :meth:`LibraryBatch.section`."""
+
+    __slots__ = ("_batch", "_section")
+
+    def __init__(self, batch: LibraryBatch, section: Section) -> None:
+        """Wrap a section of the library that ``batch`` was opened on."""
+        self._batch = batch
+        self._section = section
+
+    @property
+    def params(self) -> ParamTable[None]:
+        """The parameters of the section; ``params.set`` adds an upsert to the batch."""
+        return ParamTable(self._section.params, self)
+
+    @property
+    def directives(self) -> DirectiveEditor[None]:
+        """Directive operations on the section that add to the batch."""
+        return DirectiveEditor(self)
+
+    def _target(self) -> Section:
+        return self._section._target()
+
+    def _submit(self, edits: Sequence[Edit], target: UpsertTarget | None = None) -> None:
+        if target is not None:
+            key = ("section", self._section.item.span.start, *target.key)
+            target = UpsertTarget(key, target.label)
+        self._batch._submit(edits, target)

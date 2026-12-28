@@ -26,12 +26,14 @@ from collections.abc import Callable, Iterator
 from dataclasses import fields, is_dataclass
 from typing import TypeVar
 
-from netlistmod.document import TopologySignature
+from netlistmod.document import TopologySignature, TopologyView
 from netlistmod.document.document import Netlist
+from netlistmod.document.index import Index
 from netlistmod.edit.plan import Edit, EditPlan, apply_edits, end_last_line
 from netlistmod.errors import EditError, ParseError, TopologyViolation, UnsupportedConstruct
 from netlistmod.grammar.mode import ReadMode
 from netlistmod.model.nodes import (
+    LibSection,
     OpaqueBlock,
     OpaqueStatement,
     ParseResult,
@@ -50,9 +52,10 @@ def apply_plan(
     mode: ReadMode,
     baseline: TopologySignature,
     build: Callable[[SourceText, ParseResult], _N],
+    sections: tuple[Index, ...] = (),
 ) -> _N:
     """Apply ``plan`` to ``source`` (whose parse is ``original``), verify the result and return
-    it built by ``build``."""
+    it built by ``build``. ``sections`` are those of the library that ``original`` is."""
     plan = end_last_line(source, plan)
     text = apply_edits(source.text, plan)
     check_opaque(source.text, original, plan)
@@ -78,6 +81,7 @@ def apply_plan(
         raise EditError(f"the edited {mode.noun} does not parse{context}: {error}{hint}") from error
     netlist = build(edited, result)
     check_signature(baseline, netlist.signature())
+    check_sections(sections, netlist._index.sections, plan)
     check_outside(source.text, text, plan)
     check_slots(text, result, plan)
     return netlist
@@ -102,6 +106,47 @@ def check_signature(baseline: TopologySignature, signature: TopologySignature) -
     )
 
 
+def check_sections(before: tuple[Index, ...], after: tuple[Index, ...], plan: EditPlan) -> None:
+    """``TopologyViolation`` unless each section of a library that no edit covers whole is still
+    there, with its name and topology, and every other section comes whole from an edit's text.
+
+    A section is added, replaced or removed as one item, whatever it holds."""
+    found = {part.section.span.start: part for part in after if part.section is not None}
+    for part in before:
+        section = part.section
+        assert section is not None
+        if any(
+            edit.span.start <= section.span.start and section.span.end <= edit.span.end
+            for edit in plan
+        ):
+            continue
+        start = section.span.start + sum(
+            len(edit.text) - edit.span.length
+            for edit in plan
+            if edit.span.end <= section.span.start
+        )
+        kept = found.pop(start, None)
+        if kept is None or kept.section is None or kept.section.name != section.name:
+            raise TopologyViolation(
+                f"the edit breaks up section `{section.name}`; nothing was written"
+            )
+        check_signature(TopologyView(part).signature(), TopologyView(kept).signature())
+    shift = 0
+    for edit in plan.ordered():
+        start = edit.span.start + shift
+        for at, part in list(found.items()):
+            assert part.section is not None
+            if start <= at and part.section.span.end <= start + len(edit.text):
+                del found[at]
+        shift += len(edit.text) - edit.span.length
+    for part in found.values():
+        assert part.section is not None
+        raise TopologyViolation(
+            f"the edit makes section `{part.section.name}` of lines that were not one; "
+            "nothing was written"
+        )
+
+
 def check_opaque(original_text: str, original: ParseResult, plan: EditPlan) -> None:
     """``TopologyViolation`` if an edit cuts into an opaque item of the original text.
 
@@ -110,6 +155,8 @@ def check_opaque(original_text: str, original: ParseResult, plan: EditPlan) -> N
     next to it, but may not touch part of it (review round 1).
     """
     for node, span in _spanned(original.items):
+        if isinstance(node, LibSection):
+            _check_section_lines(original_text, node, plan)
         if not isinstance(node, OpaqueBlock | OpaqueStatement):
             continue
         for edit in plan:
@@ -120,6 +167,20 @@ def check_opaque(original_text: str, original: ParseResult, plan: EditPlan) -> N
                     f"{edit.reason or 'an edit'} changes part of the opaque `.{node.kind}` item "
                     f"{text!r}; opaque items are added or removed whole, never edited "
                     "; nothing was written"
+                )
+
+
+def _check_section_lines(original_text: str, section: LibSection, plan: EditPlan) -> None:
+    """The ``.lib`` and ``.endl`` lines of a section are never edited alone."""
+    for edit in plan:
+        whole = edit.span.start <= section.span.start and section.span.end <= edit.span.end
+        for line in (section.header_span, section.end_span):
+            if edit.span.overlaps(line) and not whole:
+                text = original_text[line.start : line.end].strip().splitlines()[0]
+                raise TopologyViolation(
+                    f"{edit.reason or 'an edit'} changes the line {text!r} of section "
+                    f"`{section.name}`; a section is added, replaced or removed whole; nothing "
+                    "was written"
                 )
 
 

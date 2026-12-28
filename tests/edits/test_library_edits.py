@@ -221,17 +221,17 @@ def test_a_section_is_replaced_or_removed_whole(dialect: Dialect) -> None:
     library = _library(head + tt + ff, dialect)
     assert [type(item).__name__ for item in library.parse_result.items] == [
         "CommentLine",
-        "OpaqueBlock",
-        "OpaqueBlock",
+        "LibSection",
+        "LibSection",
     ]
     new = [".lib tt", ".param r=3k", _end(dialect, "tt")]
     replaced = library.directives.replace(library.lines[1], new)
     assert replaced.text == head + "".join(line + "\n" for line in new) + ff
     assert library.directives.remove(library.lines[1]).text == head + ff
     assert library.directives.remove(library.lines[2]).text == head + tt
-    cut = library.text.index("r=1k")
+    cut = library.text.index(".lib tt")
     with pytest.raises(TopologyViolation):
-        library.apply([Edit(Span(cut, cut + 4), "r=9k", "into a section")])
+        library.apply([Edit(Span(cut + 5, cut + 7), "xx", "into a section")])
 
 
 @_dialects

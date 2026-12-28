@@ -7,7 +7,7 @@ from dataclasses import replace
 
 from netlistmod.dialects import Dialect
 from netlistmod.document import ScopePath
-from netlistmod.document.document import Netlist
+from netlistmod.document.document import Document
 from netlistmod.document.index import model_binning, model_set
 from netlistmod.document.models import (
     model_type_allowed,
@@ -97,7 +97,7 @@ _IMPEDANCE = ("z0", "zo")
 
 
 def set_value(
-    netlist: Netlist,
+    netlist: Document,
     designator: str,
     value: str,
     *,
@@ -191,7 +191,7 @@ def set_value(
 
 
 def set_param(
-    netlist: Netlist,
+    netlist: Document,
     designator: str,
     name: str,
     value: str,
@@ -480,7 +480,7 @@ def _before_laplace(
 
 
 def _analyzer_param(
-    netlist: Netlist,
+    netlist: Document,
     element: FrequencyAnalyzer,
     name: str,
     value: str,
@@ -503,7 +503,7 @@ def _analyzer_param(
 
 
 def set_instance_param(
-    netlist: Netlist,
+    netlist: Document,
     designator: str,
     name: str,
     value: str,
@@ -543,7 +543,7 @@ def _assign(
 
 
 def set_model(
-    netlist: Netlist,
+    netlist: Document,
     designator: str,
     model: str,
     *,
@@ -684,7 +684,7 @@ _NO_MODEL: dict[type[Component], str] = {
 
 
 def remove_value(
-    netlist: Netlist,
+    netlist: Document,
     designator: str,
     *,
     scope: ScopePath = (),
@@ -736,7 +736,7 @@ def remove_value(
 
 
 def remove_model(
-    netlist: Netlist,
+    netlist: Document,
     designator: str,
     *,
     scope: ScopePath = (),
@@ -807,7 +807,7 @@ _XYCE_RCL_CITED = {
 }
 
 
-def _refuse_without_geometry(netlist: Netlist, element: Resistor | Capacitor | Inductor) -> None:
+def _refuse_without_geometry(netlist: Document, element: Resistor | Capacitor | Inductor) -> None:
     """Refuse to leave an xyce R or C without a value unless the line keeps the form whose value
     Xyce computes from the model (decision 0027 item 5, as amended and corrected at R1): an R
     with ``L=`` (``W=`` defaults to the model's ``DEFW``), a C with ``L=``."""
@@ -830,7 +830,7 @@ def _refuse_without_geometry(netlist: Netlist, element: Resistor | Capacitor | I
 
 
 def set_coupling(
-    netlist: Netlist,
+    netlist: Document,
     designator: str,
     value: str,
     *,

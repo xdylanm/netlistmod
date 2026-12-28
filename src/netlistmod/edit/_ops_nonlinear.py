@@ -7,7 +7,7 @@ from collections.abc import Callable, Sequence
 
 from netlistmod.dialects import _XYCE, Dialect
 from netlistmod.document import ScopePath
-from netlistmod.document.document import Netlist
+from netlistmod.document.document import Document
 from netlistmod.edit._ops_common import _VALUE, _a_kind, _element
 from netlistmod.edit.plan import Edit, SlotCheck
 from netlistmod.errors import EditError
@@ -63,7 +63,7 @@ def use_instead(element: ControlledSource) -> str:
 
 
 def set_table(
-    netlist: Netlist,
+    netlist: Document,
     designator: str,
     points: Sequence[Sequence[str]],
     *,
@@ -189,7 +189,7 @@ def _several_lines(designator: str) -> EditError:
 
 
 def set_poly_coefficients(
-    netlist: Netlist,
+    netlist: Document,
     designator: str,
     values: Sequence[str],
     *,

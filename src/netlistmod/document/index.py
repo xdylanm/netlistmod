@@ -70,6 +70,7 @@ from netlistmod.model.nodes import (
     GlobalParamStatement,
     IcDirective,
     Inductor,
+    LibSection,
     LinearDevice,
     LossyLine,
     LumpedLine,
@@ -232,6 +233,10 @@ class SweepTarget:
     device: bool = False
 
 
+# How messages name the top level, and what they add to the name of a subcircuit.
+_TOP_LEVEL = ("top level", "")
+
+
 class Scope:
     """The top level or one subcircuit definition, with its lines and symbol tables.
 
@@ -264,6 +269,7 @@ class Scope:
         "_parent",
         "_path",
         "_replace_ground",
+        "_where",
         "_subckts",
     )
 
@@ -277,8 +283,10 @@ class Scope:
         dialect: Dialect,
         *,
         replace_ground: bool = False,
+        where: tuple[str, str] = _TOP_LEVEL,
     ) -> None:
         """Build the tables of one scope; the builder adds the children."""
+        self._where = where
         self._dialect = dialect
         self._replace_ground = replace_ground
         self._path = path
@@ -443,10 +451,11 @@ class Scope:
         return "; " + hint.format(joined="!".join(words))
 
     def describe(self) -> str:
-        """A human-readable name for messages: ``top level`` or ``subcircuit `a > b```."""
+        """A human-readable name for messages: ``top level`` or ``subcircuit `a > b```, and in a
+        section of a library ``section `ss``` or ``subcircuit `a > b` of section `ss```."""
         if not self.display:
-            return "top level"
-        return f"subcircuit `{' > '.join(self.display)}`"
+            return self._where[0]
+        return f"subcircuit `{' > '.join(self.display)}`{self._where[1]}"
 
     def __repr__(self) -> str:
         """Show the path."""
@@ -491,9 +500,16 @@ class Index:
         dialect: Dialect,
         *,
         library: bool = False,
+        section: LibSection | None = None,
     ) -> None:
         """Build lines, scopes and references for a parsed netlist, or for a library file, whose
-        top level is part of the netlist that includes it."""
+        top level is part of the netlist that includes it.
+
+        Each section of a library file is an index of its own, in ``sections``: ``items`` is then
+        the body of ``section``. Its names are looked up in the section alone, and those of the
+        lines outside the sections among those lines alone.
+        """
+        self.section = section
         self.dialect = dialect
         self.library = library
         self.lines = build_lines(items, (), source, dialect)
@@ -502,9 +518,35 @@ class Index:
         self.preprocess = tuple(
             line.item for line in self.lines.walk() if isinstance(line.item, PreprocessDirective)
         )
-        self.replace_ground = any(directive.enabled for directive in self.preprocess)
+        # Xyce ignores the directive in a file that a netlist includes.
+        self.replace_ground = not library and any(
+            directive.enabled for directive in self.preprocess
+        )
+        self.sections = tuple(
+            Index(
+                line.item.body,
+                source,
+                dialect,
+                library=True,
+                section=line.item,
+            )
+            for line in self.lines
+            if isinstance(line.item, LibSection)
+        )
+        where = _TOP_LEVEL
+        if section is not None:
+            where = (f"section `{section.name}`", f" of section `{section.name}`")
+        elif self.sections:
+            where = ("top level (outside the sections)", "")
         self.root = _build_scope(
-            self.lines, (), (), None, None, dialect, replace_ground=self.replace_ground
+            self.lines,
+            (),
+            (),
+            None,
+            None,
+            dialect,
+            replace_ground=self.replace_ground,
+            where=where,
         )
         if library:
             self.root._may_define_elsewhere = True
@@ -583,8 +625,18 @@ def _build_scope(
     dialect: Dialect,
     *,
     replace_ground: bool,
+    where: tuple[str, str],
 ) -> Scope:
-    scope = Scope(path, display, definition, lines, parent, dialect, replace_ground=replace_ground)
+    scope = Scope(
+        path,
+        display,
+        definition,
+        lines,
+        parent,
+        dialect,
+        replace_ground=replace_ground,
+        where=where,
+    )
     children = []
     for line in lines:
         if isinstance(line.item, SubcktDefinition) and line.body is not None:
@@ -598,6 +650,7 @@ def _build_scope(
                     scope,
                     dialect,
                     replace_ground=replace_ground,
+                    where=where,
                 )
             )
     scope._children = tuple(children)
@@ -1168,11 +1221,18 @@ _LAPLACE_WORDS = frozenset({"s"})
 _DEVICE_WORDS = frozenset({"time", "x"})
 
 
+# The fields that hold the lines of another scope.
+_BODY_FIELDS: dict[type, tuple[str, ...]] = {
+    SubcktDefinition: ("body", "ends"),
+    LibSection: ("body",),
+}
+
+
 def walk_nodes(node: object, kind: type[_T], *, bodies: bool) -> Iterator[_T]:
     """Yield every value of type ``kind`` inside a node's fields, in field order.
 
     This walks typed nodes, not source text. With ``bodies=False`` a subcircuit definition's
-    body and ``.ends`` line are not entered.
+    body and ``.ends`` line, and the body of a section, are not entered.
     """
     if isinstance(node, kind):
         yield node
@@ -1182,6 +1242,6 @@ def walk_nodes(node: object, kind: type[_T], *, bodies: bool) -> Iterator[_T]:
             yield from walk_nodes(element, kind, bodies=bodies)
     elif is_dataclass(node) and not isinstance(node, type):
         for field in fields(node):
-            if not bodies and isinstance(node, SubcktDefinition) and field.name in {"body", "ends"}:
+            if not bodies and field.name in _BODY_FIELDS.get(type(node), ()):
                 continue
             yield from walk_nodes(getattr(node, field.name), kind, bodies=bodies)

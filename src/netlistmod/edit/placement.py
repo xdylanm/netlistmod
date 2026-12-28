@@ -10,7 +10,8 @@ from dataclasses import dataclass
 from typing import ClassVar, Literal
 
 from netlistmod.document import Line, Lines, ScopePath
-from netlistmod.document.document import Netlist
+from netlistmod.document.document import Document
+from netlistmod.edit._ops_common import section_hint
 from netlistmod.errors import EditError
 from netlistmod.model.nodes import End, ParamStatement, SubcktDefinition, Title
 
@@ -30,6 +31,9 @@ class Placement:
       start of the body.
     - ``BEFORE_END``: right before the ``.end`` line, or the end of the file when there is none
       (non-strict mode, or a library).
+    In a section of a library, the first is the start of the section, right after its ``.lib``
+    line, and the last its end, right before its ``.endl`` line.
+
     - ``before(line)`` / ``after(line)``: next to a line of the netlist being edited (a line
       from another netlist is an ``EditError``).
     """
@@ -84,7 +88,7 @@ Placement.AFTER_LAST_PARAM = Placement("after_last_param")
 Placement.BEFORE_END = Placement("before_end")
 
 
-def insertion_point(placement: Placement, netlist: Netlist, scope: ScopePath = ()) -> int:
+def insertion_point(placement: Placement, netlist: Document, scope: ScopePath = ()) -> int:
     """Resolve ``placement`` to an offset in ``netlist``'s text for a line of ``scope``.
 
     Directives and ``.include`` lines go to the top level (``scope=()``); a ``.param`` may go
@@ -95,16 +99,19 @@ def insertion_point(placement: Placement, netlist: Netlist, scope: ScopePath = (
         definition = definition_scope.definition
         assert definition is not None
         return _in_body(placement, definition, definition_scope.lines, scope)
-    lines = netlist.lines
+    lines, bounds = netlist.lines, netlist._bounds
+    first = _after_title(lines) if bounds is None else bounds.start
     if placement.kind == "after_title":
-        return _after_title(lines)
+        return first
     if placement.kind == "after_last_param":
         params = lines.find_all(ParamStatement)
-        return params[-1].span.end if params else _after_title(lines)
+        return params[-1].span.end if params else first
     if placement.kind == "before_end":
+        if bounds is not None:
+            return bounds.end
         end = lines.find(End)
         # Non-strict mode reads a netlist without `.end`, which ends with its text.
-        return end.span.start if end is not None else len(netlist.text)
+        return end.span.start if end is not None else len(netlist.source.text)
     anchor = _top_level_anchor(placement, netlist)
     if placement.kind == "before":
         if isinstance(anchor.item, Title):
@@ -130,7 +137,7 @@ def _in_body(
     return anchor.span.start if placement.kind == "before" else anchor.span.end
 
 
-def _top_level_anchor(placement: Placement, netlist: Netlist) -> Line:
+def _top_level_anchor(placement: Placement, netlist: Document) -> Line:
     anchor = placement.anchor
     assert anchor is not None
     if anchor.scope and any(line is anchor for line in netlist.lines.walk()):
@@ -139,16 +146,17 @@ def _top_level_anchor(placement: Placement, netlist: Netlist) -> Line:
             f"{netlist.scope(anchor.scope).describe()}, and directives and other top-level lines "
             "go to the top level; use a line of the top level"
         )
-    return _anchor(placement, netlist.lines, "the top level")
+    where = f"the {netlist._index.root.describe()}"
+    return _anchor(placement, netlist.lines, where, section_hint(netlist, anchor))
 
 
-def _anchor(placement: Placement, lines: Lines, where: str) -> Line:
+def _anchor(placement: Placement, lines: Lines, where: str, part_hint: str = "") -> Line:
     anchor = placement.anchor
     assert anchor is not None
     if not any(line is anchor for line in lines):
         raise EditError(
             f"the anchor line (line {anchor.first_line}) is not a line of {where} of this "
-            "netlist; look the line up again in the netlist being edited"
+            "netlist; look the line up again in the netlist being edited" + part_hint
         )
     return anchor
 

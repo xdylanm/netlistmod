@@ -16,6 +16,7 @@ from lark import Token
 
 from netlistmod.dialects import _XYCE, Dialect, fold_name
 from netlistmod.model._numbers import reads_as_number
+from netlistmod.model._rules_base import _SectionLine
 from netlistmod.model._rules_params import constant_refusal
 from netlistmod.model._rules_statements import StatementsRules
 from netlistmod.model._rules_xyce_sources import XyceSourcesRules
@@ -23,6 +24,7 @@ from netlistmod.model._tree import (
     _common,
     _dot,
     _Element,
+    _end,
     _Field,
     _field_token,
     _field_tokens,
@@ -318,13 +320,13 @@ class XyceRules(StatementsRules, XyceSourcesRules):
         entries = element.all(Identifier)[1:]
         return _Item(element.end, lambda span: LibCall("lib", raw, span, comments, entries))
 
-    def lib_open(self, children: list[Any]) -> Identifier:
+    def lib_open(self, children: list[Any]) -> _SectionLine:
         field: _Field = children[1]
         assert isinstance(field.node, Identifier)
-        return field.node
+        return _SectionLine(field.node, children[-1])
 
-    def lib_open_end(self, children: list[Any]) -> None:
-        return None
+    def lib_open_end(self, children: list[Any]) -> int:
+        return children[-1] if isinstance(children[-1], int) else _end(children)
 
     def lib_text(self, children: list[Any]) -> None:
         return None
@@ -334,7 +336,22 @@ class XyceRules(StatementsRules, XyceSourcesRules):
         return element.designator, element.optional(Identifier), element.end
 
     def lib_section(self, children: list[Any]) -> _Item:
-        name: Identifier = children[0]
+        _, _, end = self._matched_entry(children)
+        return _Item(end, lambda span: OpaqueBlock("lib", span))
+
+    def lib_entry(self, children: list[Any]) -> _Item:
+        # The same block in a library file, whose lines are statements.
+        opened, closing, end = self._matched_entry(children)
+        assert opened.name is not None
+        return self._section_item(
+            opened.name, opened.end, children[1:-1], _SectionLine(closing, end)
+        )
+
+    def _matched_entry(self, children: list[Any]) -> tuple[_SectionLine, Identifier, int]:
+        """The opening line, the closing name and the end of an entry whose two names match."""
+        opened: _SectionLine = children[0]
+        name = opened.name
+        assert name is not None
         keyword, closing, end = children[-1]
         if closing is None:
             raise self._parse_error(
@@ -348,7 +365,7 @@ class XyceRules(StatementsRules, XyceSourcesRules):
                 f"`{keyword} {closing.name}` closes the library entry `{name.name}`: the names "
                 "must match (Xyce reference manual §2.1.16.2 p51); Xyce stops on it",
             )
-        return _Item(end, lambda span: OpaqueBlock("lib", span))
+        return opened, closing, end
 
     # Element lines (X-M1 B5).
 

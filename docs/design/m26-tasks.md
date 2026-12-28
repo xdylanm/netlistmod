@@ -163,11 +163,11 @@ class LibSection:           # a node, member of TopLevelItem
 ```python
 library = Library.load("corners.lib", dialect=Dialect.NGSPICE)
 slow = library.section("ss")
-slow.params["rload"][0].value.text                    # '4k'
-library = slow.params.set("rload", "5k")              # a new Library
+slow.params["rload"][0].value.text  # '4k'
+library = slow.params.set("rload", "5k")  # a new Library
 library = library.section("tt").set_model_param("dm", "is", "2e-14")
 
-with library.batch() as batch:                        # the same model in every corner
+with library.batch() as batch:  # the same model in every corner
     for name in ("ss", "tt", "ff"):
         batch.section(name).set_model_param("dm", "n", "1.1")
 library = batch.result

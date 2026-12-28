@@ -3,7 +3,8 @@
 The circuits and formatting styles are the M5 generators of ``tests/document/test_topology.py``
 (blanks, tabs, comments, ``+`` and ``\\\\`` continuations, directives, a subcircuit). The checks
 take the dialect, so ``test_xyce_edit_properties.py`` runs them on xyce with its renderer (X-M8 B4),
-and the class, so that each also runs on the circuit's body as a ``Library`` (M25).
+and the class, so that each also runs on the circuit's body as a ``Library`` (M25). The body also
+runs as the middle section of three (M26).
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from netlistmod import Dialect, EditError, EditPlan, Library, Netlist, Placement
+from netlistmod import Dialect, EditError, EditPlan, Library, Netlist, Placement, Section
 from netlistmod.edit import operations
 from netlistmod.edit.plan import apply_edits, end_last_line
 from netlistmod.edit.verify import check_outside
@@ -368,6 +369,45 @@ def test_an_addition_and_its_removal_give_the_original_library(
     check_an_addition_and_its_removal_give_the_original(
         current_dialect(), circuit, style, value, Library
     )
+
+
+def _around(dialect: Dialect, body: str) -> str:
+    """``body`` as the middle section of three."""
+
+    def section(name: str, lines: str) -> str:
+        closing = f".endl {name}" if is_xyce(dialect) else ".endl"
+        return f".lib {name}\n{lines}{closing}\n"
+
+    return section("ss", "R1 a 0 1k\n") + section("tt", body) + section("ff", "R2 b 0 1k\n")
+
+
+def _in_section(library: Library, operation: Operation) -> Library:
+    """``operation`` on section ``tt``; an operation with nothing to do returns the section."""
+    result: object = operation(library.section("tt"))  # type: ignore[arg-type]
+    if isinstance(result, Section):
+        return library
+    assert isinstance(result, Library)
+    return result
+
+
+def check_edits_in_a_section_are_those_of_the_library(dialect: Dialect, case: Case) -> None:
+    circuit, style, steps = case
+    body = _text(circuit, style, dialect, Library)
+    library = Library.from_text(_around(dialect, body), dialect=dialect)
+    alone = Library.from_text(body, dialect=dialect)
+    for description, operation in steps:
+        library = _in_section(library, operation)
+        alone = operation(alone)  # type: ignore[assignment, arg-type]
+        assert library.text == _around(dialect, alone.text), description
+        assert library.section("tt").signature() == alone.signature()
+        again = _in_section(library, operation)
+        assert again.text == library.text, description
+
+
+@settings(max_examples=60, deadline=None)
+@given(_cases())
+def test_edits_in_a_section_are_those_of_a_library_of_its_lines(case: Case) -> None:
+    check_edits_in_a_section_are_those_of_the_library(current_dialect(), case)
 
 
 @settings(max_examples=60, deadline=None)

@@ -62,7 +62,8 @@ def test_every_diagnostic_code_occurs_in_the_corpus() -> None:
     # (tests/document/test_instance_params.py). NON_STRICT_SYNTAX needs strict=False, which no
     # manifest fixture is loaded with (tests/document/test_non_strict.py). TITLE_IGNORED is a
     # library's on xyce, and no manifest fixture is a library
-    # (tests/document/test_library_document.py).
+    # (tests/document/test_library_document.py). ENDL_NAME_MISMATCH is on a section of a library
+    # (tests/document/test_library_sections_document.py).
     assert codes == {code.value for code in DiagnosticCode} - {
         "NODE_INTO_INSTANCE",
         "FRA_PROBE_IN_IMPEDANCE_MODE",
@@ -83,6 +84,7 @@ def test_every_diagnostic_code_occurs_in_the_corpus() -> None:
         "MISSING_INSTANCE_PARAM",
         "NON_STRICT_SYNTAX",
         "TITLE_IGNORED",
+        "ENDL_NAME_MISMATCH",
     }
 
 

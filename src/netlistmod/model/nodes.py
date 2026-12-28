@@ -924,6 +924,25 @@ class SubcktDefinition(_DotCommand):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class LibSection:
+    """A section of a library file, ``.lib name`` … ``.endl [name]``, which contains its lines
+    (:class:`netlistmod.Library` only; a netlist holds such a block as an :class:`OpaqueBlock`).
+
+    ``name`` is the name as written, without the quotes that ngspice drops. ``header_span`` covers
+    the ``.lib`` line, the ``body`` items tile the text up to the ``.endl`` line, and ``end_span``
+    covers that line. ``end_name`` is the name on it, if any.
+    """
+
+    name: str
+    name_span: Span
+    end_name: Identifier | None
+    body: tuple[TopLevelItem, ...]
+    header_span: Span
+    end_span: Span
+    span: Span
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Directive(_DotCommand):
     """Base of the typed analysis, option and output directives (top level only, except xyce's
     ``.IC``, ``.DCVOLT`` and ``.NODESET``, which may stand in a subcircuit body)."""
@@ -1295,6 +1314,7 @@ TopLevelItem: TypeAlias = (
     | GlobalDirective
     | GlobalParamStatement
     | PrintDirective
+    | LibSection
 )
 
 

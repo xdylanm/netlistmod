@@ -88,22 +88,22 @@ def load_parser(grammar: str, relaxed: str | None = None, *, library: bool = Fal
 
 
 def _build_any(grammar: str, relaxed: str | None, library: bool) -> Lark:
-    if relaxed is None:
-        return _build(grammar, library=library)
-    return _build_relaxed(grammar, relaxed, library=library)
+    fragments = [] if relaxed is None else [relaxed]
+    if library:
+        fragments.append(f"{Path(grammar).stem}-library.lark")
+    return _build_with(grammar, *fragments, library=library) if fragments else _build(grammar)
 
 
-def _build(grammar: str, *, library: bool = False) -> Lark:
-    return Lark.open_from_package(PACKAGE, grammar, **_options(library))
+def _build(grammar: str) -> Lark:
+    return Lark.open_from_package(PACKAGE, grammar, **PARSER_OPTIONS)
 
 
-def _build_relaxed(grammar: str, relaxed: str, *, library: bool = False) -> Lark:
-    """The parser of an overlay with a fragment appended: the fragment extends and overrides the
+def _build_with(grammar: str, *fragments: str, library: bool = False) -> Lark:
+    """The parser of an overlay with fragments appended: a fragment extends and overrides the
     overlay's own rules, which only the same file may do."""
     loader = FromPackageLoader(PACKAGE, ("",))  # lark.load_grammar
     path, overlay = loader(None, grammar)
-    _, fragment = loader(None, relaxed)
-    text = f"{overlay}\n{fragment}"
+    text = "\n".join([overlay, *(loader(None, fragment)[1] for fragment in fragments)])
     return Lark(text, source_path=path, import_paths=[loader], **_options(library))
 
 

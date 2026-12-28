@@ -6,7 +6,7 @@ from dataclasses import fields
 
 from netlistmod.dialects import _XYCE, Dialect
 from netlistmod.document import ScopePath
-from netlistmod.document.document import Netlist
+from netlistmod.document.document import Document
 from netlistmod.edit import conventions
 from netlistmod.edit._ops_common import (
     _DISTORTION_NAMES,
@@ -64,13 +64,15 @@ _NAMED_ARGS: dict[Dialect, dict[str, frozenset[str]] | None] = {
 }
 
 
-def stimulus_target(netlist: Netlist, scope: ScopePath, designator: str, text: str) -> UpsertTarget:
+def stimulus_target(
+    netlist: Document, scope: ScopePath, designator: str, text: str
+) -> UpsertTarget:
     """The target of a ``set_stimulus`` that was accepted: the function, or one distortion input."""
     return upsert_target(netlist, "set_stimulus", scope, designator, _distortion_name(text) or "")
 
 
 def set_dc(
-    netlist: Netlist,
+    netlist: Document,
     designator: str,
     value: str,
     *,
@@ -88,7 +90,7 @@ def set_dc(
 
 
 def set_ac(
-    netlist: Netlist,
+    netlist: Document,
     designator: str,
     magnitude: str,
     phase: str | None = None,
@@ -127,7 +129,7 @@ def _before_ac(element: _Source) -> list[Span]:
     return parts
 
 
-def _source(netlist: Netlist, designator: str, scope: ScopePath, in_definition: bool) -> _Source:
+def _source(netlist: Document, designator: str, scope: ScopePath, in_definition: bool) -> _Source:
     element = _element(netlist, designator, scope, in_definition)
     if not isinstance(element, _SOURCES):
         raise EditError(f"`{designator}` is {_a_kind(element)} line, not an independent source")
@@ -135,7 +137,7 @@ def _source(netlist: Netlist, designator: str, scope: ScopePath, in_definition: 
 
 
 def set_stimulus(
-    netlist: Netlist,
+    netlist: Document,
     designator: str,
     text: str,
     *,
@@ -161,7 +163,7 @@ def set_stimulus(
 
 
 def set_stimulus_arg(
-    netlist: Netlist,
+    netlist: Document,
     designator: str,
     key: int | str,
     value: str,
@@ -208,7 +210,7 @@ def set_stimulus_arg(
 
 
 def remove_stimulus(
-    netlist: Netlist,
+    netlist: Document,
     designator: str,
     *,
     function: str | None = None,
@@ -232,7 +234,7 @@ def remove_stimulus(
     return [_removal_edit(netlist, element, removed, f"remove_stimulus {designator}")]
 
 
-def _with_separator(netlist: Netlist, element: _Source, spec: SourceSpec) -> Span:
+def _with_separator(netlist: Document, element: _Source, spec: SourceSpec) -> Span:
     """The function's span and the gap before it: blanks, a comma or a continuation. A gap after
     a comment stays if text follows on the function's line, since that text would join the
     comment; then the blanks after the function go instead."""
@@ -256,7 +258,7 @@ def _with_separator(netlist: Netlist, element: _Source, spec: SourceSpec) -> Spa
     return Span(previous.end, spec.span.end)
 
 
-def _check_named_arg(netlist: Netlist, spec: SourceSpec, key: str, designator: str) -> None:
+def _check_named_arg(netlist: Document, spec: SourceSpec, key: str, designator: str) -> None:
     """Refuse a name the function does not take after its list, where the dialect checks it:
     on xyce only PWL's `TD=` and `R=` and PAT's `R=` (decision 0030 items 3 to 5); a PWL's
     `FILE` replaces its pairs, so it is written whole with set_stimulus."""
@@ -310,7 +312,7 @@ def _function_point(element: _Source, distortion: str | None) -> int:
     return max(span.end for span in parts)
 
 
-def _next_arg(netlist: Netlist, spec: SourceSpec, value: str) -> str:
+def _next_arg(netlist: Document, spec: SourceSpec, value: str) -> str:
     """A new last argument, with a comma if the list's last separator has one."""
     if len(spec.args) > 1:
         gap = netlist.source.text[spec.args[-2].span.end : spec.args[-1].span.start]
