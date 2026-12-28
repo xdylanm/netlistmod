@@ -3,8 +3,8 @@
 Every netlist is a divider: ``V1`` puts 1 V on ``a``, ``R0`` is 1k to ``b``, and the library
 gives a 3k load from ``b``, by itself or through the line written after it, so ``v(b)`` is 0.75.
 A library that stops a solver is checked by the cause named in the log, never by the exit code
-alone. The rows are those of sections 3.1 to 3.3 of ``docs/design/m25-tasks.md``; the edited
-libraries are written by the library's own operations.
+alone. The rows are those of sections 3.1 to 3.3 of ``docs/design/archive/v1.3/m25-tasks.md``;
+the edited libraries are written by the library's own operations.
 """
 
 from __future__ import annotations
