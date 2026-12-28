@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from netlistmod import Dialect, Library
+from netlistmod import Dialect, Library, ParseError
 from tests.support import ltspice, ngspice, xyce
 from tests.support.solvers import Solver
 
@@ -223,6 +223,7 @@ _STRUCTURE = {
     ),
     "file-before": Case(f".lib f.lib\n{_tt()}", {"ltspice": LT_NESTED, "xyce": XY_ENDL}, others=_F),
     "quoted-file-before": Case(f'.lib "f.lib"\n{_tt()}', {"xyce": XY_ENDL}, others=_F),
+    # LTspice reads it as a section `f.lib`, which the library refuses.
     "file-after": Case(f"{_tt()}.lib f.lib\n", others=_F),
     # A name used twice. ngspice reads the first; the others read both.
     "twice": Case(
@@ -514,3 +515,76 @@ def test_ltspice_reads_the_section_that_is_called(solver: Solver, tmp_path: Path
 @pytest.mark.solver("xyce")
 def test_xyce_reads_the_section_that_is_called(solver: Solver, tmp_path: Path) -> None:
     _check_a_section("xyce", solver, tmp_path)
+
+
+# --- Where the library was wrong, or would have been, without a solver's word --------------------
+
+
+_SS = ".lib ss\n.param p=1k\n.endl ss\n"
+
+
+@pytest.mark.parametrize(
+    "last",
+    [".lib tt\n.param p=3k\n", ".lib f.lib\n.param p=3k\n"],
+    ids=["a name", "a file name"],
+)
+@pytest.mark.solver("ltspice")
+def test_ltspice_reads_an_unclosed_lib_after_a_section_as_a_section(
+    last: str, solver: Solver, tmp_path: Path
+) -> None:
+    called = last.split()[1]
+    _runs(_run("ltspice", solver, tmp_path, _SS + last, call=f'.lib "m.lib" {called}'))
+    with pytest.raises(ParseError, match="no `.endl` closes it"):
+        Library.from_text(_SS + last, dialect=Dialect.LTSPICE)
+
+
+@pytest.mark.parametrize(
+    "library",
+    [".lib f.lib\n" + _tt(), _SS + ".lib f.lib\n" + _tt()],
+    ids=["before", "between"],
+)
+@pytest.mark.solver("ltspice")
+def test_ltspice_stops_on_an_unquoted_lib_before_a_section(
+    library: str, solver: Solver, tmp_path: Path
+) -> None:
+    _stops(_run("ltspice", solver, tmp_path, library, others=_F), LT_NESTED)
+    with pytest.raises(ParseError, match="no `.endl` closes it"):
+        Library.from_text(library, dialect=Dialect.LTSPICE)
+
+
+@pytest.mark.parametrize("field", ['"f.lib"', "'f.lib'", '"tt"'])
+@pytest.mark.solver("ltspice")
+def test_ltspice_reads_a_quoted_lib_after_a_section_as_a_file(
+    field: str, solver: Solver, tmp_path: Path
+) -> None:
+    library = f"{_tt()}.lib {field}\n.param q=3k\n"
+    others = {**_F, "tt": ".param q=1\n"}
+    _runs(_run("ltspice", solver, tmp_path, library, others=others))
+    # No section: its name finds nothing.
+    call = f'.lib "m.lib" {field.strip(chr(34) + chr(39))}'
+    _stops(
+        _run("ltspice", solver, tmp_path, library, "R1 b 0 {q}", call=call, others=others),
+        "No such",
+    )
+    assert list(Library.from_text(library, dialect=Dialect.LTSPICE).sections) == ["tt"]
+
+
+@pytest.mark.parametrize("sign", [";c", "$c", ";", "$"])
+@_on("ngspice", "ltspice")
+def test_a_comment_sign_glued_to_a_name_is_part_of_it(
+    name: str, sign: str, solver: Solver, tmp_path: Path
+) -> None:
+    library = f".lib tt{sign}\n{_P}.endl\n"
+    _runs(_run(name, solver, tmp_path, library, call=f'.lib "m.lib" tt{sign}'))
+    cause = NG_NO_SECTION if name == "ngspice" else LT_NO_P
+    _stops(_run(name, solver, tmp_path, library), cause)
+    with pytest.raises(ParseError):
+        Library.from_text(library, dialect=DIALECTS[name])
+
+
+@pytest.mark.parametrize("close", [".endl;c", ".endl ss;c", ".endl ss$c", ".endl$c"])
+@_on("ngspice", "ltspice")
+def test_a_comment_sign_glued_on_the_closing_line_is_harmless(
+    name: str, close: str, solver: Solver, tmp_path: Path
+) -> None:
+    _runs(_run(name, solver, tmp_path, f".lib ss\n.param p=1k\n{close}\n{_tt()}"))

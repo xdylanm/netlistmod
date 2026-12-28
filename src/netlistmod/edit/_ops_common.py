@@ -272,6 +272,25 @@ _TOPOLOGY_ITEMS = (Component, SubcktDefinition, GlobalDirective, PreprocessDirec
 _DIRECTIVE_LINES = (Directive, UnknownDirective, OpaqueBlock, OpaqueStatement, LibSection)
 
 
+def held_in_sections(
+    netlist: Document, path: ScopePath, holds: Callable[[Scope], object] = lambda scope: True
+) -> str:
+    """What an error adds when a name is not found but sections of the library being edited hold
+    it: in their scope ``path``, ``holds`` is true of it."""
+    names = []
+    for part in netlist._index.sections:
+        try:
+            scope = part.scope(path)
+        except KeyError:
+            continue
+        if holds(scope):
+            assert part.section is not None
+            names.append(f"section `{part.section.name}`")
+    if not names:
+        return ""
+    return f"; it is in {', '.join(names)}, which library.section() edits"
+
+
 def resolve_scope(netlist: Document, scope: ScopePath, in_definition: bool) -> Scope:
     """The scope an edit addresses; a non-empty ``scope`` needs ``in_definition=True``, and
     ``in_definition=True`` needs a non-empty ``scope`` (P11). A ``str`` or a ``Scope`` given as
@@ -279,7 +298,9 @@ def resolve_scope(netlist: Document, scope: ScopePath, in_definition: bool) -> S
     try:
         found = netlist.scope(scope)
     except KeyError:
-        raise EditError(f"no subcircuit definition scope {tuple(scope)!r}") from None
+        raise EditError(
+            f"no subcircuit definition scope {tuple(scope)!r}{held_in_sections(netlist, scope)}"
+        ) from None
     if in_definition and not scope:
         raise EditError(
             "in_definition=True needs a definition scope, and scope=() is the top level; pass "
@@ -302,6 +323,9 @@ def _element(
     if not elements:
         raise EditError(
             f"no element `{designator}` in {found.describe()}{found._designator_hint(designator)}"
+            + held_in_sections(
+                netlist, found.path, lambda other: other.fold(designator) in other.elements
+            )
         )
     if len(elements) > 1:
         raise EditError(

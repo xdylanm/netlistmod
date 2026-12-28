@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from netlistmod import Dialect, Library, ParseError
+from netlistmod import Dialect, EditError, Library, ParseError
 from tests.support import xyce
 from tests.support.solvers import Solver
 
@@ -80,3 +80,63 @@ def test_replaceground_in_an_included_file_is_ignored(
     # The control: the directive in the netlist makes `gnd` the ground net.
     control = f"title\n{_PREPROCESS}V1 a 0 1\nR0 a b 1k\nR1 b gnd 3k\n.op\n.end\n"
     assert xyce.op(solver, tmp_path, control)["b"] == pytest.approx(0.75)
+
+
+def _entry(body: str) -> str:
+    return f".lib tt\n{body}.endl tt\n"
+
+
+_P1, _P3 = ".param p=1k\n", ".param p=3k\n"
+_G1, _G3 = ".global_param p=1k\n", ".global_param p=3k\n"
+
+# The library, the voltage that Xyce gives, and whether it reads the definition of the section.
+_ORDER = {
+    "param before": (_P3 + _entry(_P1), 0.75, False),
+    "param after": (_entry(_P1) + _P3, 0.5, True),
+    "global_param before a param": (_G3 + _entry(_P1), 0.5, True),
+    "global_param before a global_param": (_G3 + _entry(_G1), 0.75, False),
+    "global_param after a global_param": (_entry(_G1) + _G3, 0.5, True),
+    "param after a global_param": (_entry(_G1) + _P3, 0.75, False),
+}
+
+
+@pytest.mark.parametrize("case", _ORDER)
+@pytest.mark.solver("xyce")
+def test_xyce_reads_one_of_a_parameter_in_and_outside_a_section(
+    case: str, solver: Solver, tmp_path: Path
+) -> None:
+    text, voltage, of_the_section = _ORDER[case]
+    (tmp_path / "m.lib").write_bytes(text.encode())
+    assert xyce.op(solver, tmp_path, _CALL)["b"] == pytest.approx(voltage)
+    library = Library.from_text(text, dialect=Dialect("xyce"))
+    if of_the_section:
+        edited = library.section("tt").params.set("p", "9k")
+        expected = 0.9
+    else:
+        with pytest.raises(EditError, match=r"library\.params\.set"):
+            library.section("tt").params.set("p", "9k")
+        edited = library.params.set("p", "9k")
+        expected = 0.9
+    (tmp_path / "m.lib").write_bytes(edited.to_bytes())
+    assert xyce.op(solver, tmp_path, _CALL)["b"] == pytest.approx(expected)
+
+
+_TWICE = {
+    "model": (".model dm D(is=1e-14)\n", "D1 b 0 dm", "no longer a supported feature"),
+    "subckt": (".subckt u a b\nR1 a b 3k\n.ends\n", "X1 b 0 u", "Duplicate subcircuit"),
+}
+
+
+@pytest.mark.parametrize("outside_first", [True, False], ids=["outside first", "outside last"])
+@pytest.mark.parametrize("case", _TWICE)
+@pytest.mark.solver("xyce")
+def test_xyce_stops_on_a_second_definition_outside_a_section(
+    case: str, outside_first: bool, solver: Solver, tmp_path: Path
+) -> None:
+    line, use, cause = _TWICE[case]
+    text = line + _entry(line) if outside_first else _entry(line) + line
+    (tmp_path / "m.lib").write_bytes(text.encode())
+    netlist = _CALL.replace("R1 b 0 {p}", use)
+    result = xyce.run(solver, tmp_path, netlist)
+    assert not result.ok
+    assert cause in f"{result.log}\n{result.stderr}"

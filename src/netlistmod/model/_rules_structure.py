@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, replace
 from typing import Any, NoReturn
 
@@ -25,6 +26,7 @@ from netlistmod.model.nodes import (
     CommentLine,
     End,
     IndentedLine,
+    LibSection,
     OpaqueBlock,
     OpaqueStatement,
     ParseResult,
@@ -38,10 +40,13 @@ from netlistmod.model.nodes import (
 from netlistmod.model.values import Identifier
 from netlistmod.source import Span
 
-_UNCLOSED_SECTION = "this line opens a section, and no `.endl` closes it before the next section"
+_UNCLOSED_SECTION = (
+    "this line opens a section, and no `.endl` closes it before the next section or the end of "
+    "the file"
+)
 # How a file is named instead; xyce has no such line.
 _UNCLOSED_HINT: dict[Dialect, str] = {
-    Dialect.NGSPICE: " or the end of the file; ngspice reads a whole file with `.include`",
+    Dialect.NGSPICE: "; ngspice reads a whole file with `.include`",
     Dialect.LTSPICE: "; LTspice reads a file here only when its name is in quotes",
     _XYCE: "",
 }
@@ -77,6 +82,21 @@ def _preprocess_directives(items: tuple[TopLevelItem, ...]) -> list[PreprocessDi
     return found
 
 
+def _with_bodies(items: Iterable[object]) -> Iterator[object]:
+    """``items`` and everything in their sections and subcircuits."""
+    for item in items:
+        yield item
+        if isinstance(item, LibSection | SubcktDefinition):
+            yield from _with_bodies(item.body)
+
+
+def _bare_name(raw: str) -> bool:
+    """Whether the LTspice ``.lib`` statement ``raw``, which takes no ``+`` line, has one
+    unquoted field."""
+    words = raw.split()
+    return len(words) == 2 and words[1][0] not in "\"'"
+
+
 class StructureRules(_Rules):
     """Rules for lines, titles, comments, opaque statements and blocks, and ``.end``."""
 
@@ -102,7 +122,21 @@ class StructureRules(_Rules):
             items.append(BlankLine(Span(cursor, len(text))))
         elif cursor < len(text):
             items[-1] = replace(items[-1], span=Span(items[-1].span.start, len(text)))
+        if self._dialect is Dialect.LTSPICE:
+            self._refuse_unclosed_beside_sections(items)
         return self._result(items)
+
+    def _refuse_unclosed_beside_sections(self, items: list[TopLevelItem]) -> None:
+        """In a file with a section, LTspice reads a ``.lib`` with one unquoted field as the
+        opening line of a section wherever it stands, also with no ``.endl`` after it (the
+        grammar refuses those that one follows)."""
+        if not any(isinstance(item, LibSection) for item in items):
+            return
+        for item in _with_bodies(items):
+            if isinstance(item, OpaqueStatement) and item.kind == "lib" and _bare_name(item.raw):
+                start = item.span.start
+                at = start + self._source.text[start : item.span.end].lower().index(".lib")
+                raise self._error_at(at, _UNCLOSED_SECTION + _UNCLOSED_HINT[self._dialect])
 
     def _tiled(self, children: list[Any]) -> tuple[list[TopLevelItem], int]:
         """The items, each from the end of the one before it, and where the last one ends."""
@@ -191,7 +225,22 @@ class StructureRules(_Rules):
 
     def section_open(self, children: list[Any]) -> _SectionLine:
         name = next(child for child in children if isinstance(child, Identifier))
+        self._refuse_glued_comment(name)
         return _SectionLine(name, _end(children))
+
+    def _refuse_glued_comment(self, name: Identifier) -> None:
+        """ngspice and LTspice read a ``;`` or ``$`` right after the name as part of it, so a
+        netlist that calls the name without it does not find the section."""
+        text, start, end = self._source.text, name.span.start, name.span.end
+        if text[start - 1] in "\"'":
+            start, end = start - 1, end + 1
+        if text[end : end + 1] in {";", "$"}:
+            written = text[start:].split(maxsplit=1)[0]
+            raise self._error_at(
+                end,
+                f"{self._dialect.display_name} reads `{written}` as one section name, the comment "
+                "sign with it; put the comment on a line of its own",
+            )
 
     def section_close(self, children: list[Any]) -> _SectionLine:
         name = next((child for child in children if isinstance(child, Identifier)), None)

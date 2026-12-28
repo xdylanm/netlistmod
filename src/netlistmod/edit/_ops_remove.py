@@ -28,6 +28,7 @@ from netlistmod.edit._ops_common import (
     _removal_edit,
     _spans,
     _values_in_model,
+    held_in_sections,
     resolve_scope,
 )
 from netlistmod.edit.plan import Edit
@@ -218,7 +219,10 @@ def remove_model_param(
     found = resolve_scope(netlist, scope, in_definition)
     definitions = found.models.get(found.fold(model))
     if not definitions:
-        raise EditError(f"no model `{model}` in {found.describe()}")
+        raise EditError(
+            f"no model `{model}` in {found.describe()}"
+            + held_in_sections(netlist, found.path, lambda other: other.fold(model) in other.models)
+        )
     statement = definitions[0]  # ngspice uses the first definition (decision 0006)
     reason = f"remove_model_param {model} {name}"
     folded = found.fold(name)
