@@ -3,7 +3,7 @@
 - **Status:** accepted (2026-12-27, maintainer; [#54](https://github.com/xdylanm/netlistmod/issues/54))
 - **Date:** 2026-12-26
 - **Amends:** architecture §6.6, §7.1, §7.2, §7.3, §7.6, §7.8, §17 and §21 (closes the candidate "Library sections"); [decision 0043](0043-library-files.md) item 9 (the provisional reading ends).
-- **Context:** A library file may hold sections, `.lib name` … `.endl`, often one for each process corner, and a netlist reads one with `.lib "file" name`. [Decision 0043](0043-library-files.md) loads such a file and keeps each section as text, so a model in a corner cannot be read or edited. The probes are in [m26-tasks.md](../design/m26-tasks.md) section 3, on ngspice 47, LTspice 26.1.1 and Xyce 7.10.
+- **Context:** A library file may hold sections, `.lib name` … `.endl`, often one for each process corner, and a netlist reads one with `.lib "file" name`. [Decision 0043](0043-library-files.md) loads such a file and keeps each section as text, so a model in a corner cannot be read or edited. The probes are in [m26-tasks.md](../design/archive/v1.3/m26-tasks.md) section 3, on ngspice 47, LTspice 26.1.1 and Xyce 7.10.
 - **Decision:**
   1. **In a `Library` a section is read.** It is a `LibSection` node whose body holds typed items, as a `.subckt` does. Only the library parsers read it, from one more grammar fragment for each dialect; a netlist keeps the opaque block of [decision 0003](0003-grammar-composition-and-opaque-regions.md).
   2. **A statement that the grammar does not read refuses the file,** in a section as outside it. Nothing falls back to text.

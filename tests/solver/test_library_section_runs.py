@@ -3,8 +3,8 @@
 Every netlist is a divider: ``V1`` puts 1 V on ``a``, ``R0`` is 1k to ``b``, the netlist calls a
 section of ``m.lib``, and the section gives a 3k load from ``b``, so ``v(b)`` is 0.75. A file that
 stops a solver is checked by the cause named in the log, never by the exit code alone. The rows
-are those of sections 3.1 to 3.5 of ``docs/design/m26-tasks.md``; the edited libraries are
-written by the library's own operations.
+are those of sections 3.1 to 3.5 of ``docs/design/archive/v1.3/m26-tasks.md``; the edited
+libraries are written by the library's own operations.
 """
 
 from __future__ import annotations
