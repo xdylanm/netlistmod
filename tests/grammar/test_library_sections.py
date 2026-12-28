@@ -280,6 +280,8 @@ _REFUSED: list[tuple[str, str, tuple[Dialect, ...], int, int, str]] = [
     ("sign glued to the name", f".lib tt;c\n{_P}.endl\n", (_NG,), 1, 8, "ngspice reads `tt;c`"),
     ("sign glued to the name", f".lib tt;c\n{_P}.endl\n", (_LT,), 1, 8, "LTspice reads `tt;c`"),
     ("$ glued to the name", f".lib tt$c\n{_P}.endl\n", (_NG,), 1, 8, "ngspice reads `tt$c`"),
+    ("$ glued to the closing name", f".lib tt\n{_P}.endl tt$c\n", (_LT,), 3, 9, ""),
+    ("$ glued to .endl", f".lib tt\n{_P}.endl$c\n", (_LT,), 3, 6, ""),
     ("file after", f"{_around(_P)}.lib m.lib\n", (_XYCE,), 4, 12, ""),
     ("end in a section", _around(f"{_P}.end\n"), _ALL, 3, 1, "`.end` cannot stand in a section"),
     ("control", _around(".control\nrun\n.endc\n"), (_LT, _XYCE), 2, 1, "`.control` is not"),

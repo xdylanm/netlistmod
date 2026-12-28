@@ -1,6 +1,6 @@
 # M26 task list — library sections
 
-> **Status:** ACTIVE (implemented 2026-12-26; in review)
+> **Status:** READY FOR REVIEW (implemented and reviewed 2026-12-27; awaiting the maintainer)
 > **Follows:** [v1.3-plan.md](./v1.3-plan.md) section 8, and M25 ([m25-tasks.md](./archive/v1.3/m25-tasks.md)). **Decision:** [0044](../decisions/0044-library-sections.md) (proposed).
 > **Governed by:** [architecture.md](../architecture.md) §2, §6, §7, §8, §10, §17, §21; decisions [0007](../decisions/0007-edit-lifecycle-and-edit-semantics.md), [0024](../decisions/0024-the-1-0-public-api.md), [0039](../decisions/0039-per-user-parser-cache.md), [0041](../decisions/0041-non-strict-mode.md), [0043](../decisions/0043-library-files.md).
 
@@ -49,7 +49,7 @@
 | `$` comment there | stops | stops | stops | ngspice, LTspice read; xyce refuses |
 | `;` or `$` comment after `.endl tt` | runs | runs | runs (`$`: warning) | read; xyce refuses `$` |
 | `;` or `$` glued to the name (`.lib tt;c`), called `tt` | stops: the name is `tt;c` | stops | — | ngspice, LTspice refuse |
-| `;` or `$` glued on the `.endl` line | runs | runs | — | read |
+| `;` or `$` glued on the `.endl` line | runs | runs | — | read; LTspice refuses `$` |
 | `.lib` / `+ tt` | stops | runs | runs | ngspice, LTspice refuse; xyce as in M25 |
 | a lone `+` right after the opening line | runs | runs | runs | read |
 | a comment, then a lone `+`, after the opening line | runs | runs | runs | ngspice, LTspice refuse; xyce reads |
@@ -1391,5 +1391,5 @@ The first run after a `.lark` change builds up to 12 parsers (about 55 s). LTspi
 - **2026-12-27, the parent commit.** 13972 netlist loads of the corpus and of mutated texts (items, references, signature, diagnostics, errors up to the list of expected terminals) equal those of 2fbfde0. Of the library loads without sections none that loads on both differs, and none loads now that did not. 82 that loaded are refused: each mutated to hold an `.endl` or a `.lib` with one field (4.5). Error messages of libraries differ where they name what closes no section.
 - **2026-12-27, review: LTspice after a section.** An unquoted one-field `.lib` after a closed section, with no `.endl` after it, was read as a file statement. LTspice reads it as the start of a section, so an edit of the lines after it changed a corner. It is now refused in a file that has a section. A quoted one opens no section on LTspice, and before or between sections an unquoted one stops it.
 - **2026-12-27, review: the order on Xyce.** A definition outside the sections can win over a section's parameter, so an edit of the section had no effect. Such an edit is refused (decision 0044 item 12). A second model or subcircuit of one name stops Xyce, so it needs no rule.
-- **2026-12-27, review: a glued comment sign** is part of the name on the opening line for ngspice and LTspice, and is refused. On the closing line both run it.
+- **2026-12-27, review: a glued comment sign** is part of the name on the opening line for ngspice and LTspice, and is refused. On the closing line both run it; the library reads it, except `$` on LTspice, which needs a space on both sides.
 - **2026-12-27, review: T6.** The xyce rows of `discrepancies.md` had not been written, although T6 was ticked. They are there now.
