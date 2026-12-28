@@ -19,6 +19,7 @@ from netlistmod.edit._ops_common import (
     _comment_inside,
     _insert,
     _refuse_over_comment,
+    held_in_sections,
     resolve_scope,
 )
 from netlistmod.edit._ops_directives import classify_text
@@ -120,7 +121,10 @@ def set_model_param(
         _refuse_bin_set(
             netlist, found, model, "set the parameter on the bin it belongs to, by its full name"
         )
-        raise EditError(f"no model `{model}` in {found.describe()}")
+        raise EditError(
+            f"no model `{model}` in {found.describe()}"
+            + held_in_sections(netlist, found.path, lambda other: other.fold(model) in other.models)
+        )
     statement = definitions[0]  # ngspice uses the first definition (decision 0006)
     _refuse_blank_path(netlist.dialect, statement.model_type, name, value)
     reason = f"set_model_param {model} {name}"
@@ -233,7 +237,10 @@ def remove_param_statement(
         )
     assignments = found.params.get(key)
     if not assignments:
-        raise EditError(f"no parameter `{name}` in {found.describe()}")
+        raise EditError(
+            f"no parameter `{name}` in {found.describe()}"
+            + held_in_sections(netlist, found.path, lambda other: other.fold(name) in other.params)
+        )
     if len(assignments) > 1:
         raise EditError(
             f"{reason}: parameter `{name}` is defined {len(assignments)} times in "
@@ -328,7 +335,10 @@ def remove_model_statement(
     definitions = found.models.get(found.fold(name))
     if not definitions:
         _refuse_bin_set(netlist, found, name, "remove each bin by its full name")
-        raise EditError(f"no model `{name}` in {found.describe()}")
+        raise EditError(
+            f"no model `{name}` in {found.describe()}"
+            + held_in_sections(netlist, found.path, lambda other: other.fold(name) in other.models)
+        )
     reason = f"remove_model_statement {name}"
     if len(definitions) > 1:
         raise EditError(

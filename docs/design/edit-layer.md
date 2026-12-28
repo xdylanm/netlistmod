@@ -174,6 +174,8 @@ or `"after"` without a `Line` as anchor, and a constant's kind with an anchor ar
 - A library operation reaches only the lines outside the sections. A name or a line that only a
   section holds is refused, and the message names `library.section()`; `params.set` of a name
   defined only in sections is refused rather than added outside them.
+- On xyce `verify.check_shadowed` refuses a parameter written into a section where Xyce reads a
+  definition outside the sections in its place (decision 0044 item 12), judged on the edited text.
 - A section is added, replaced or removed whole, with `library.directives`, and may then hold any
   topology, as an opaque item may.
 

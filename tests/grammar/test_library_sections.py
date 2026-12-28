@@ -130,7 +130,7 @@ _READ: list[tuple[str, str, tuple[Dialect, ...], str]] = [
         (_LT,),
         f"OpaqueStatement<lib> {_TT}",
     ),
-    ("file after", f"{_around(_P)}.lib m.lib\n", (_LT,), f"{_TT} OpaqueStatement<lib>"),
+    ("quoted file after", f'{_around(_P)}.lib "m.lib"\n', (_LT,), f"{_TT} OpaqueStatement<lib>"),
     # On LTspice an unclosed one-field `.lib` with no `.endl` after it names a file.
     ("unclosed on LTspice", f".lib tt\n{_P}", (_LT,), "OpaqueStatement<lib> ParamStatement"),
     # 3.3: what a section holds.
@@ -211,7 +211,6 @@ def test_a_quoted_name_has_the_span_inside_its_quotes() -> None:
     assert section.end_name.name == "tt"
 
 
-_NOT_A_DOT = "`.endl` is not an"
 _STRAY = "this `.endl` closes no section"
 _UNCLOSED = "this line opens a section, and no `.endl` closes it before the next section"
 _UNTERMINATED_SUBCKT = "unterminated"
@@ -226,12 +225,12 @@ _REFUSED: list[tuple[str, str, tuple[Dialect, ...], int, int, str]] = [
     ("quoted close", f'.lib tt\n{_P}.endl "tt"\n', (_XYCE,), 3, 7, '`.endl "tt"` closes'),
     ("endl without a name", f".lib tt\n{_P}.endl\n", (_XYCE,), 3, 1, "`.endl` without a name"),
     ("endl with another name", f".lib tt\n{_P}.endl ff\n", (_XYCE,), 3, 7, "`.endl ff` closes"),
-    ("$ after the opening name", f".lib tt $ c\n{_P}.endl tt\n", (_XYCE,), 3, 1, _NOT_A_DOT),
+    ("$ after the opening name", f".lib tt $ c\n{_P}.endl tt\n", (_XYCE,), 3, 1, _STRAY),
     ("$ after endl", f".lib tt\n{_P}.endl tt $ c\n", (_XYCE,), 3, 10, "`$` does not begin"),
     ("name on a + line", f".lib\n+ tt\n{_P}.endl tt\n", (_NG, _LT), 2, 1, ""),
     ("a comment then a lone +", _around(f"* c\n+\n{_P}"), (_NG, _LT), 3, 1, ""),
     ("+ first", _around(f"+ {_P}"), (_NG, _LT), 2, 3, ""),
-    ("+ first", _around(f"+ {_P}"), (_XYCE,), 3, 1, _NOT_A_DOT),
+    ("+ first", _around(f"+ {_P}"), (_XYCE,), 3, 1, _STRAY),
     ("unclosed", f".lib tt\n{_P}", (_NG,), 1, 1, _UNCLOSED),
     ("unclosed", f".lib tt\n{_P}", (_XYCE,), 1, 1, "unterminated `.LIB` block"),
     ("unclosed, then another", f".lib ss\n{_P}{_around(_P)}", (_NG, _LT), 1, 1, _UNCLOSED),
@@ -253,9 +252,9 @@ _REFUSED: list[tuple[str, str, tuple[Dialect, ...], int, int, str]] = [
         "a section cannot stand in another section",
     ),
     ("stray before", f".endl x\n{_around(_P)}", (_NG, _LT), 1, 1, _STRAY),
-    ("stray before", f".endl x\n{_around(_P)}", (_XYCE,), 1, 1, _NOT_A_DOT),
+    ("stray before", f".endl x\n{_around(_P)}", (_XYCE,), 1, 1, _STRAY),
     ("stray after", f"{_around(_P)}.endl\n", (_NG, _LT), 4, 1, _STRAY),
-    ("stray after", f"{_around(_P)}.endl\n", (_XYCE,), 4, 1, _NOT_A_DOT),
+    ("stray after", f"{_around(_P)}.endl\n", (_XYCE,), 4, 1, _STRAY),
     (
         "subckt across",
         ".lib tt\n.subckt s a\nR1 a 0 1k\n.endl tt\n.ends\n",
@@ -268,10 +267,21 @@ _REFUSED: list[tuple[str, str, tuple[Dialect, ...], int, int, str]] = [
     ("file before", f".lib m.lib\n{_around(_P)}", (_NG, _LT), 1, 1, _UNCLOSED),
     ("file before", f".lib m.lib\n{_around(_P)}", (_XYCE,), 1, 1, "unterminated `.LIB` block"),
     ("quoted file before", f'.lib "m.lib"\n{_around(_P)}', (_NG,), 1, 1, _UNCLOSED),
-    ("file after", f"{_around(_P)}.lib m.lib\n", (_NG,), 4, 1, _UNCLOSED),
+    ("file after", f"{_around(_P)}.lib m.lib\n", (_NG, _LT), 4, 1, _UNCLOSED),
+    ("section without endl after one", f"{_around(_P)}.lib ff\n{_P}", (_LT,), 4, 1, _UNCLOSED),
+    (
+        "lib in a subcircuit after a section",
+        f"{_around(_P)}.subckt w a\n.lib ff\n.ends\n",
+        (_LT,),
+        5,
+        1,
+        _UNCLOSED,
+    ),
+    ("sign glued to the name", f".lib tt;c\n{_P}.endl\n", (_NG,), 1, 8, "ngspice reads `tt;c`"),
+    ("sign glued to the name", f".lib tt;c\n{_P}.endl\n", (_LT,), 1, 8, "LTspice reads `tt;c`"),
+    ("$ glued to the name", f".lib tt$c\n{_P}.endl\n", (_NG,), 1, 8, "ngspice reads `tt$c`"),
     ("file after", f"{_around(_P)}.lib m.lib\n", (_XYCE,), 4, 12, ""),
-    ("end in a section", _around(f"{_P}.end\n"), (_NG, _LT), 4, 1, "the library ends at `.end`"),
-    ("end in a section", _around(f"{_P}.end\n"), (_XYCE,), 3, 1, "`.end` is not an Xyce"),
+    ("end in a section", _around(f"{_P}.end\n"), _ALL, 3, 1, "`.end` cannot stand in a section"),
     ("control", _around(".control\nrun\n.endc\n"), (_LT, _XYCE), 2, 1, "`.control` is not"),
     ("if", _around(f".if (1)\n{_P}.endif\n"), (_LT, _XYCE), 2, 1, "`.if` is not"),
     ("one quoted field", _around('.lib "f.lib"\n'), (_NG,), 1, 1, _UNCLOSED),

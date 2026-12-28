@@ -230,6 +230,11 @@ params.set: `rload` is not defined at the top level (outside the sections), but 
 Do not add statements at the top level of a file that has sections. When a netlist calls a
 section, ngspice and LTspice do not read the lines outside the sections; Xyce reads them.
 
+On Xyce a `.param` outside the sections and before a section wins over that section's `.param` of
+the same name, and over its `.global_param` also one after it, as does a `.global_param` before
+it. So an edit that adds or changes such a parameter in the section would have no effect, and is
+an `EditError`; `library.params.set` sets the one that Xyce reads.
+
 What to know about sections:
 
 - Names are looked up in the section alone. A name that it does not define is `info`, since the
@@ -239,9 +244,12 @@ What to know about sections:
   edit in either is refused.
 - LTspice ignores an element line in a section. The library reads it.
 - Refused: a section in a section or in a subcircuit, a `.subckt` that a section does not close,
-  an `.endl` that closes nothing, a section without `.endl`, and `.end` in a section. A statement
-  that the grammar does not read refuses the whole file, in a section as outside it. On LTspice a
-  `.lib` with one unquoted field and no `.endl` after it names a file, as in a netlist.
+  an `.endl` that closes nothing, a section without `.endl`, `.end` in a section, and `;` or `$`
+  right after the name on the `.lib` line, which ngspice and LTspice read as part of the name. A
+  statement that the grammar does not read refuses the whole file, in a section as outside it.
+- On LTspice a `.lib` with one unquoted field and no `.endl` after it names a file, as in a
+  netlist, in a file that has no section. In a file that has one, LTspice reads it as the start of
+  a section, so it is refused: write the file name in quotes.
 - `.lib "file" name` in a section is not opened.
 
 ## Limits

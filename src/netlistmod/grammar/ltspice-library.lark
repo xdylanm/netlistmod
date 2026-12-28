@@ -15,7 +15,8 @@ SECTION_NAME.2: /[^ \t\r\n;$]+/
 
 // Forms recognised only so that the transformer refuses them by name: a `.lib` with one unquoted
 // field that no `.endl` closes before the next section, and an `.endl` that closes nothing. With no
-// `.endl` after it at all, such a `.lib` names a file (lib_stmt).
+// `.endl` after it at all, such a `.lib` is read as a file (lib_stmt), and the transformer refuses
+// it in a file that has a section.
 // spec: LT-LBS-001
 %override library: (line | stray_endl)* end_stmt?
 %extend statement: unclosed_section

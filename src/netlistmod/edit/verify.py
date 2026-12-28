@@ -26,6 +26,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import fields, is_dataclass
 from typing import TypeVar
 
+from netlistmod.dialects import _XYCE
 from netlistmod.document import TopologySignature, TopologyView
 from netlistmod.document.document import Netlist
 from netlistmod.document.index import Index
@@ -33,6 +34,7 @@ from netlistmod.edit.plan import Edit, EditPlan, apply_edits, end_last_line
 from netlistmod.errors import EditError, ParseError, TopologyViolation, UnsupportedConstruct
 from netlistmod.grammar.mode import ReadMode
 from netlistmod.model.nodes import (
+    GlobalParamStatement,
     LibSection,
     OpaqueBlock,
     OpaqueStatement,
@@ -82,6 +84,8 @@ def apply_plan(
     netlist = build(edited, result)
     check_signature(baseline, netlist.signature())
     check_sections(sections, netlist._index.sections, plan)
+    if mode.dialect is _XYCE:
+        check_shadowed(sections, netlist._index, plan, source.text, edited)
     check_outside(source.text, text, plan)
     check_slots(text, result, plan)
     return netlist
@@ -145,6 +149,76 @@ def check_sections(before: tuple[Index, ...], after: tuple[Index, ...], plan: Ed
             f"the edit makes section `{part.section.name}` of lines that were not one; "
             "nothing was written"
         )
+
+
+def check_shadowed(
+    before: tuple[Index, ...], after: Index, plan: EditPlan, was: str, now: SourceText
+) -> None:
+    """``EditError`` if ``plan`` writes a parameter into a section of a xyce library that Xyce
+    would not read, since it reads a definition outside the sections in its place (decision 0044
+    item 12): a ``.param`` there before the section, or for a ``.global_param`` of the section a
+    ``.param`` anywhere outside or a ``.global_param`` before it. ``before`` are the sections of
+    the unedited library, whose text is ``was``; ``after`` is the edited one, of the source
+    ``now``."""
+    written = _written(plan)
+    outside = _global_assignments(after)
+    old = {part.section.name: part for part in before if part.section is not None}
+    for part in after.sections:
+        section = part.section
+        assert section is not None
+        own = _global_assignments(part)
+        for name, assignments in part.root.params.items():
+            new = assignments[0]
+            if not any(start <= new.value.span.start < end for start, end in written):
+                continue
+            if _same_assignment(old.get(section.name), name, part, own, was, now.text):
+                continue
+            is_global = id(new) in own
+            for other in after.root.params.get(name, ()):
+                earlier = other.value.span.start < section.span.start
+                if id(other) in outside and not (is_global and earlier):
+                    continue
+                if id(other) not in outside and not (is_global or earlier):
+                    continue
+                line = now.position(other.value.span.start)[0]
+                raise EditError(
+                    f"section `{section.name}`: the edit of `{new.name}` would have no effect: "
+                    f"Xyce reads the definition outside the sections, on line {line}, in its "
+                    f"place; library.params.set({new.name!r}, ...) sets that one; nothing was "
+                    "written"
+                )
+
+
+def _written(plan: EditPlan) -> list[tuple[int, int]]:
+    """Where the text of each edit of ``plan`` stands in the edited text."""
+    spans, shift = [], 0
+    for edit in plan.ordered():
+        start = edit.span.start + shift
+        spans.append((start, start + len(edit.text)))
+        shift += len(edit.text) - (edit.span.end - edit.span.start)
+    return spans
+
+
+def _global_assignments(index: Index) -> set[int]:
+    """The identities of the assignments of the ``.global_param`` lines of ``index``."""
+    return {
+        id(assignment)
+        for line in index.lines
+        if isinstance(line.item, GlobalParamStatement)
+        for assignment in line.item.assignments
+    }
+
+
+def _same_assignment(
+    old: Index | None, name: str, new: Index, new_global: set[int], was: str, now: str
+) -> bool:
+    """Whether ``name`` had the same first definition, keyword and value, before the edit."""
+    if old is None or name not in old.root.params:
+        return False
+    first, second = old.root.params[name][0], new.root.params[name][0]
+    return was[first.value.span.start : first.value.span.end] == now[
+        second.value.span.start : second.value.span.end
+    ] and (id(first) in _global_assignments(old)) == (id(second) in new_global)
 
 
 def check_opaque(original_text: str, original: ParseResult, plan: EditPlan) -> None:

@@ -48,6 +48,8 @@
 | `;` comment after the opening name | stops | stops | runs | read |
 | `$` comment there | stops | stops | stops | ngspice, LTspice read; xyce refuses |
 | `;` or `$` comment after `.endl tt` | runs | runs | runs (`$`: warning) | read; xyce refuses `$` |
+| `;` or `$` glued to the name (`.lib tt;c`), called `tt` | stops: the name is `tt;c` | stops | — | ngspice, LTspice refuse |
+| `;` or `$` glued on the `.endl` line | runs | runs | — | read |
 | `.lib` / `+ tt` | stops | runs | runs | ngspice, LTspice refuse; xyce as in M25 |
 | a lone `+` right after the opening line | runs | runs | runs | read |
 | a comment, then a lone `+`, after the opening line | runs | runs | runs | ngspice, LTspice refuse; xyce reads |
@@ -58,7 +60,7 @@
 
 | Form | ngspice | LTspice | Xyce | Library |
 |---|---|---|---|---|
-| last section without `.endl` | stops | runs | runs | refused; LTspice reads a one-field `.lib` with no `.endl` after it as a file statement, as today |
+| last section without `.endl` | stops | runs | runs | refused; in a file without a section LTspice reads a one-field `.lib` with no `.endl` after it as a file statement, as in a netlist |
 | no `.endl` before the next section, first one called | stops | stops | runs | refused |
 | the same, second one called | runs | stops | stops | refused |
 | nested section, outer one called | stops | stops | runs | refused |
@@ -68,7 +70,8 @@
 | a section inside a `.subckt` | runs | stops | stops | refused |
 | `.lib file` (one unquoted field) before a section | runs | stops | stops | refused |
 | `.lib "file"` before a section | runs | runs | stops | LTspice reads it; the others refuse |
-| `.lib file` after the last section | runs | runs | runs | LTspice reads it; the others refuse |
+| `.lib file` after the last section | runs | runs: it opens a section there | runs | refused |
+| `.lib "file"` after a section | — | a file: it opens no section | — | LTspice reads it |
 | a name used twice (or `tt` and `TT`) | reads the first | reads both | reads both | read, `DUPLICATE_DEFINITION` |
 | … and both define the same parameter | the first | stops | the first | |
 | … and both define the same subcircuit | the first | stops | stops | |
@@ -98,7 +101,7 @@
 ### 3.4 What a section sees
 
 - A section finds the names of the netlist, and of the sections that it or the netlist calls, in any order, on all three.
-- The lines outside the sections are read on a call by Xyce alone. There, a `.param` outside and before the section wins over the section's.
+- The lines outside the sections are read on a call by Xyce alone. There, a `.param` outside and before the section wins over the section's; over the section's `.global_param` also a `.param` after it and a `.global_param` before it do. A second `.model` or `.subckt` of one name, inside and outside, stops Xyce.
 - `common`, called from `ss` and `tt`, with both of those called in one netlist: LTspice runs; ngspice runs with a warning; Xyce stops if `common` defines a subcircuit.
 - Xyce ignores `.PREPROCESS REPLACEGROUND TRUE` in a file that a netlist reads with `.include` or `.lib`, in a section or not, for the file and for the netlist. In the netlist it acts on the file too. M25 took the line of a library as effective; section 4.8 corrects it.
 
@@ -238,14 +241,17 @@ The end of an `UNRESOLVED_*` message (`connected` for a node):
 | `library.section("zz")` | ``KeyError``: ``no section 'zz' in this library; its sections are `ss`, `tt` `` or `…; it has none` |
 | an edit in a section whose name is used twice | `EditError`: ``section `tt` is defined 2 times in this library (lines 1 and 4), so the section to edit is ambiguous; library.directives.remove(item) removes one of them whole`` |
 | `library.params.set` of a name defined only in sections | `EditError`: ``params.set: `rr` is not defined at the top level (outside the sections), but in section `ss`, section `tt`; library.section() edits it there`` |
-| a library operation on an element or model of a section | as today, ending `in top level (outside the sections)` |
+| a library operation on an element, model, parameter or subcircuit that only sections hold | as today, then ``; it is in section `tt`, which library.section() edits`` |
+| xyce: an edit that writes a parameter into a section where Xyce reads one outside instead (3.4) | `EditError`: ``section `tt`: the edit of `p` would have no effect: Xyce reads the definition outside the sections, on line 1, in its place; library.params.set('p', ...) sets that one; nothing was written`` |
+| ngspice, LTspice: `;` or `$` right after the name on the opening line | `ParseError`: ``ngspice reads `tt;c` as one section name, the comment sign with it; put the comment on a line of its own`` |
+| `.end` in a section | `ParseError` at the `.end`: ``` `.end` cannot stand in a section: close the section with `.endl`, and keep `.end` for the end of the file ``` |
 | a line of a section given to a library operation, as target or anchor | today's message, then ``; it is in section `tt`, which library.section() edits`` |
 | a section added in a section | `EditError`: ``directives.add: a section cannot stand in section `tt`; add it to the library, outside the sections`` |
 | `apply()` of an edit that touches a `.lib` or `.endl` line of a section and does not cover the section | `TopologyViolation`: ``an edit changes the line '.lib tt' of section `tt`; a section is added, replaced or removed whole; nothing was written`` (the edit's reason, if it has one, in place of `an edit`) |
 | `apply()` that changes the topology of a section | `TopologyViolation`, as outside |
-| ngspice, LTspice: `.endl` that closes nothing | `ParseError`: ``this `.endl` closes no section: sections are `.lib name` ... `.endl`, not nested`` |
+| `.endl` that closes nothing | `ParseError`: ``this `.endl` closes no section: sections are `.lib name` ... `.endl`, not nested`` |
 | ngspice: a one-field `.lib` that no `.endl` closes | `ParseError`: ``this line opens a section, and no `.endl` closes it before the next section or the end of the file; ngspice reads a whole file with `.include` `` |
-| LTspice: an unquoted one-field `.lib`, not closed before the next section | `ParseError`: ``this line opens a section, and no `.endl` closes it before the next section; LTspice reads a file here only when its name is in quotes`` |
+| LTspice: an unquoted one-field `.lib`, not closed before the next section, or anywhere in a file with a section | `ParseError`: ``this line opens a section, and no `.endl` closes it before the next section or the end of the file; LTspice reads a file here only when its name is in quotes`` |
 | `.endl` in an open `.subckt` | `ParseError` at the `.subckt`: ``unterminated `.subckt` block: `.ends` is missing before the end of the section`` |
 | a section in a `.subckt` | `ParseError`: ``a section cannot stand in a subcircuit definition (`.subckt` ... `.ends`)`` |
 | xyce: a section in a section | `ParseError`: `a section cannot stand in another section; close the first one before it` |
@@ -306,7 +312,8 @@ SECTION_NAME.2: /[^ \t\r\n;$]+/
 
 // Forms recognised only so that the transformer refuses them by name: a `.lib` with one unquoted
 // field that no `.endl` closes before the next section, and an `.endl` that closes nothing. With no
-// `.endl` after it at all, such a `.lib` names a file (lib_stmt).
+// `.endl` after it at all, such a `.lib` is read as a file (lib_stmt), and the transformer refuses
+// it in a file that has a section.
 // spec: LT-LBS-001
 %override library: (line | stray_endl)* end_stmt?
 %extend statement: unclosed_section
@@ -1382,3 +1389,7 @@ The first run after a `.lark` change builds up to 12 parsers (about 55 s). LTspi
 - **2026-12-27, T5: how ngspice stops.** A comment after the opening name, or the name on a `+` line, gives "section definition tt not found"; an unclosed or nested section ".endl not found" or "unimplemented dot command '.lib'". The tests assert the cause that each solver writes, not an unresolved parameter.
 - **2026-12-27, T6: rows beyond the list.** LTspice reads `.lib` with the name on a `+` line, which the library refuses; it has a row.
 - **2026-12-27, the parent commit.** 13972 netlist loads of the corpus and of mutated texts (items, references, signature, diagnostics, errors up to the list of expected terminals) equal those of 2fbfde0. Of the library loads without sections none that loads on both differs, and none loads now that did not. 82 that loaded are refused: each mutated to hold an `.endl` or a `.lib` with one field (4.5). Error messages of libraries differ where they name what closes no section.
+- **2026-12-27, review: LTspice after a section.** An unquoted one-field `.lib` after a closed section, with no `.endl` after it, was read as a file statement. LTspice reads it as the start of a section, so an edit of the lines after it changed a corner. It is now refused in a file that has a section. A quoted one opens no section on LTspice, and before or between sections an unquoted one stops it.
+- **2026-12-27, review: the order on Xyce.** A definition outside the sections can win over a section's parameter, so an edit of the section had no effect. Such an edit is refused (decision 0044 item 12). A second model or subcircuit of one name stops Xyce, so it needs no rule.
+- **2026-12-27, review: a glued comment sign** is part of the name on the opening line for ngspice and LTspice, and is refused. On the closing line both run it.
+- **2026-12-27, review: T6.** The xyce rows of `discrepancies.md` had not been written, although T6 was ticked. They are there now.

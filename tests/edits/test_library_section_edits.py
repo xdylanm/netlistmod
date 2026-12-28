@@ -9,6 +9,7 @@ from __future__ import annotations
 import pickle
 from collections.abc import Callable
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -385,7 +386,9 @@ def test_a_library_operation_on_something_of_a_section(dialect: Dialect) -> None
         lambda: library.set_value("R1", "2k"),
         lambda: library.set_model_param("dm", "is", "1"),
     ):
-        with pytest.raises(EditError, match=r"in top level \(outside the sections\)$"):
+        with pytest.raises(
+            EditError, match=r"in top level \(outside the sections\); it is in section `tt`"
+        ):
             call()
     library.section("tt").set_value("R1", "2k")
 
@@ -517,3 +520,86 @@ def test_the_batch_that_the_corpus_keeps_the_result_of(dialect: Dialect) -> None
             batch.section(name).set_model_param("dm", "is", "2e-14")
     assert batch.result is not None
     assert batch.result.to_bytes() == (folder / "edited_sections.lib").read_bytes()
+
+
+# The operations that name nothing of a section: on the library they edit outside the sections.
+_OF_THE_LIBRARY = {"add_model_statement", "add_include", "params.set"} | {
+    f"directives.{name}" for name in ("add", "set")
+}
+
+
+@_dialects
+# `directives.replace` and `remove` take a line: see the test of a line of a section.
+@pytest.mark.parametrize(
+    "operation",
+    [name for name in _OPERATIONS if name not in ("directives.replace", "directives.remove")],
+)
+def test_a_library_operation_names_section_when_only_a_section_holds_the_target(
+    operation: str, dialect: Dialect
+) -> None:
+    library = _library("* head\n" + _section(dialect, "tt", _body(dialect)), dialect)
+    call = cast(Callable[[Library], Library], _OPERATIONS[operation][0])
+    if operation in _OF_THE_LIBRARY:
+        assert call(library).section("tt").text == library.section("tt").text
+        return
+    with pytest.raises(EditError, match=r"library\.section\(\)"):
+        call(library)
+
+
+_SHADOWED = [
+    (".param p=3k\n", ".param p=1k\n", "", 1),
+    (".param p=3k\n", "", "", 1),
+    (".global_param p=3k\n", ".global_param p=1k\n", "", 1),
+    (".param p=3k\n", ".global_param p=1k\n", "", 1),
+    ("", ".global_param p=1k\n", ".param p=3k\n", 4),
+]
+
+
+@pytest.mark.parametrize(("before", "body", "after", "line"), _SHADOWED)
+def test_a_parameter_that_xyce_would_not_read_is_refused(
+    before: str, body: str, after: str, line: int
+) -> None:
+    library = _library(before + _section(_XYCE, "tt", body) + after, _XYCE)
+    with pytest.raises(EditError, match=rf"`p` would have no effect.*on line {line},"):
+        library.section("tt").params.set("p", "2k")
+    with pytest.raises(EditError, match="would have no effect"):
+        with library.batch() as batch:
+            batch.section("tt").params.set("p", "2k")
+    # The call that the message names works.
+    assert library.params.set("p", "2k").params["p"][0].value.text == "2k"
+
+
+@pytest.mark.parametrize(
+    ("before", "body", "after"),
+    [
+        ("", ".param p=1k\n", ".param p=3k\n"),
+        (".global_param p=3k\n", ".param p=1k\n", ""),
+        ("", ".global_param p=1k\n", ".global_param p=3k\n"),
+        (".param q=3k\n", ".param p=1k\n", ""),
+    ],
+    ids=["param after", "global_param before a param", "global_param after", "another name"],
+)
+def test_a_parameter_that_xyce_reads_is_set(before: str, body: str, after: str) -> None:
+    library = _library(before + _section(_XYCE, "tt", body) + after, _XYCE)
+    edited = library.section("tt").params.set("p", "2k")
+    assert edited.section("tt").params["p"][0].value.text == "2k"
+
+
+def test_what_xyce_would_not_read_is_judged_on_the_result() -> None:
+    text = ".param p=3k\n" + _section(_XYCE, "tt", ".param p=1k\n")
+    library = _library(text, _XYCE)
+    with library.batch() as batch:
+        batch.remove_param_statement("p")
+        batch.section("tt").params.set("p", "2k")
+    assert batch.result is not None
+    assert batch.result.section("tt").params["p"][0].value.text == "2k"
+    # A value that stays, and a removal, write no definition that Xyce would not read.
+    assert library.section("tt").params.set("p", "1k").text == text
+    assert not library.section("tt").remove_param_statement("p").section("tt").params
+
+
+@pytest.mark.parametrize("dialect", [Dialect.NGSPICE, Dialect.LTSPICE], ids=str)
+def test_the_others_set_a_parameter_that_stands_outside_too(dialect: Dialect) -> None:
+    library = _library(".param p=3k\n" + _section(dialect, "tt", ".param p=1k\n"), dialect)
+    edited = library.section("tt").params.set("p", "2k")
+    assert edited.section("tt").params["p"][0].value.text == "2k"

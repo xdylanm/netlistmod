@@ -546,6 +546,18 @@ _MISSING_END = (
 )
 _INCOMPLETE_LINE = "this line ends too early"
 _AFTER_END = "the {noun} ends at `.end`: only blank lines may follow it"
+# What a section of a library file holds that ends no netlist and closes nothing.
+_END_IN_SECTION = (
+    "`.end` cannot stand in a section: close the section with `.endl`, and keep `.end` for the "
+    "end of the file"
+)
+_STRAY_ENDL = "this `.endl` closes no section: sections are `.lib name` ... `.endl`, not nested"
+_END_LINE = re.compile(r"^\.end(?![a-z0-9_-])", re.I | re.M)
+_END_LINE_INDENTED = re.compile(r"^[ \t]*\.end(?![a-z0-9_-])", re.I | re.M)
+_SECTION_BOUND = re.compile(
+    r"^[ \t]*\.(?:(lib)[ \t]+[^ \t\r\n;$]+[ \t]*(?:(?:[;$]|//)[^\r\n]*)?\r?$|endl(?![a-z0-9_-]))",
+    re.I | re.M,
+)
 # What is added to the refusal of line 1 of a library file.
 _NO_TITLE = "a library file has no title line: load a netlist with Netlist"
 # A comment marker that the dialect does not read at a line's start is not a title someone wrote.
@@ -991,6 +1003,11 @@ def _map_error(
                 f"unterminated `{name}` block: `{closing}` is missing before the end of the "
                 "section",
             )
+    if mode.library:
+        end_at = _end_in_section(source, dialect, offset)
+        if end_at is not None:
+            line, column = source.position(end_at)
+            return ParseError(line, column, source.excerpt(end_at), (), _END_IN_SECTION)
     too_deep = _too_deep(source, dialect, offset, expected_terminals, error)
     if too_deep is not None:
         return too_deep
@@ -1059,6 +1076,8 @@ def _map_error(
         if letter == "." and _CLOSED_DOT_COMMANDS[dialect]:
             # The closed list of decision 0009: no terminal of this place matches the command.
             name = source.text[offset:].split(maxsplit=1)[0]
+            if mode.library and name.lower() == ".endl":
+                return ParseError(line, column, source.excerpt(offset), (), _STRAY_ENDL)
             listed = expected if _DOT_COMMAND_EXPECTED[dialect] else ()
             return ParseError(
                 line, column, source.excerpt(offset), listed, _not_a_dot_command(dialect, name)
@@ -1067,9 +1086,34 @@ def _map_error(
     if _DOT_WORD_PREFIXES[dialect] and word is not None and offset < word.end():
         # The parser read a keyword that is only the start of this line's first word.
         line, column = source.position(line_start)
-        reason = _not_a_dot_command(dialect, word.group())
+        stray = mode.library and word.group().lower() == ".endl"
+        reason = _STRAY_ENDL if stray else _not_a_dot_command(dialect, word.group())
         return ParseError(line, column, source.excerpt(line_start), (), reason)
     return ParseError(line, column, source.excerpt(offset), expected)
+
+
+def _end_in_section(source: SourceText, dialect: Dialect, offset: int) -> int | None:
+    """Where the ``.end`` stands that stopped the parser in a section of a library file: the
+    refused line itself, or the line before it, blank and comment lines apart."""
+    text = source.text
+    pattern = _END_LINE if dialect is _XYCE else _END_LINE_INDENTED
+    here = source.line_span(source.position(offset)[0])
+    found = [match for match in pattern.finditer(text, 0, here.end)]
+    if not found:
+        return None
+    end = found[-1]
+    between = text[end.end() : here.start].split("\n")[1:]
+    if any(line.strip() and not line.lstrip().startswith(("*", ";")) for line in between):
+        return None
+    bounds = list(_SECTION_BOUND.finditer(text, 0, end.start()))
+    if not bounds or bounds[-1].group(1) is None:
+        return None
+    if dialect is not _XYCE:
+        # Without an `.endl` after it, the `.lib` line may name a file, and the `.end` is last.
+        after = _SECTION_BOUND.search(text, end.end())
+        if after is None or after.group(1) is not None:
+            return None
+    return end.start() + end.group().index(".")
 
 
 def _not_a_dot_command(dialect: Dialect, name: str) -> str:

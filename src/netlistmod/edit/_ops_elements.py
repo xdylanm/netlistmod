@@ -41,6 +41,7 @@ from netlistmod.edit._ops_common import (
     _refuse_over_comment,
     _removal_edit,
     _values_in_model,
+    held_in_sections,
 )
 from netlistmod.edit._ops_nonlinear import use_instead
 from netlistmod.edit._ops_remove import _removal
@@ -658,6 +659,7 @@ def set_model(
             raise EditError(
                 f"model `{model}` is not defined (searched: {searched}); {where}pass "
                 "allow_external=True to set it without a type check"
+                + held_in_sections(netlist, (), lambda other: other.fold(model) in other.models)
             )
     reason = f"set_model {designator}"
     current = getattr(element, "model", None)
