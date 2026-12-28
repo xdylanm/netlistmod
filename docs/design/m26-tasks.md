@@ -1,7 +1,7 @@
 # M26 task list — library sections
 
 > **Status:** ACTIVE (implemented 2026-12-26; in review)
-> **Follows:** [v1.3-plan.md](./v1.3-plan.md) section 8, and M25 ([m25-tasks.md](./m25-tasks.md)). **Decision:** [0044](../decisions/0044-library-sections.md) (proposed).
+> **Follows:** [v1.3-plan.md](./v1.3-plan.md) section 8, and M25 ([m25-tasks.md](./archive/v1.3/m25-tasks.md)). **Decision:** [0044](../decisions/0044-library-sections.md) (proposed).
 > **Governed by:** [architecture.md](../architecture.md) §2, §6, §7, §8, §10, §17, §21; decisions [0007](../decisions/0007-edit-lifecycle-and-edit-semantics.md), [0024](../decisions/0024-the-1-0-public-api.md), [0039](../decisions/0039-per-user-parser-cache.md), [0041](../decisions/0041-non-strict-mode.md), [0043](../decisions/0043-library-files.md).
 
 ## 1. Scope

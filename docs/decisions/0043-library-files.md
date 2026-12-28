@@ -1,9 +1,9 @@
 # 0043 — Library files, and the title warning
 
-- **Status:** proposed ([#54](https://github.com/xdylanm/netlistmod/issues/54))
+- **Status:** accepted (2026-12-27, maintainer; [#54](https://github.com/xdylanm/netlistmod/issues/54))
 - **Date:** 2026-12-26
 - **Amends:** architecture §3, §7.2, §7.8, §17 and §21 (the candidate narrows to sections); [decision 0012](0012-carried-limits.md) item 6 and [decision 0024](0024-the-1-0-public-api.md) item 10 (library files are no longer a candidate).
-- **Context:** A library file has no title and often no `.end`. Loaded as a netlist, its first statement is silently taken as the title. The file cannot tell which it is, so the caller must ([decision 0012](0012-carried-limits.md)). [Decision 0024](0024-the-1-0-public-api.md) expects an entry point and a result type of its own. The probes are in [m25-tasks.md](../design/m25-tasks.md) section 3, on ngspice 47, LTspice 26.1.1 and Xyce 7.10.
+- **Context:** A library file has no title and often no `.end`. Loaded as a netlist, its first statement is silently taken as the title. The file cannot tell which it is, so the caller must ([decision 0012](0012-carried-limits.md)). [Decision 0024](0024-the-1-0-public-api.md) expects an entry point and a result type of its own. The probes are in [m25-tasks.md](../design/archive/v1.3/m25-tasks.md) section 3, on ngspice 47, LTspice 26.1.1 and Xyce 7.10.
 - **Decision:**
   1. **`Library` is a public class** with `load`, `from_text` and `from_source`, the same arguments as `Netlist` (`strict=` and `rkm=` included), and the same read and edit methods. Every edit returns a `Library`. It and `Netlist` share an internal base and are siblings: a function that takes a `Netlist` should not silently get a file without a title. `Batch` becomes generic in the document, with `Netlist` as the default, so existing annotations keep their meaning. `parse()` stays for netlists.
   2. **The strict grammar has a second start rule, `library`:** the lines of a netlist without a title, and with an optional `.end` that only blank lines may follow. This is how a library is written, not a leniency: there is no `NON_STRICT_SYNTAX`, and `to_strict()` adds no `.end`. The last line may lack its line end, and an empty file is a library, as all three solvers accept both.
