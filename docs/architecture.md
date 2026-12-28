@@ -469,7 +469,7 @@ LTspice generates a netlist from the command line with `-netlist`, verified on W
 
 ### 9.2 Planned
 
-**qspice**, from spicelib's dialect list. Its device letters collide with other dialects, so it is a separate overlay, as xyce is. Its plan is [qspice-plan.md](design/qspice-plan.md) (DRAFT); xyce's was [xyce-plan.md](design/xyce-plan.md).
+**qspice**, from spicelib's dialect list. Its device letters collide with other dialects, so it is a separate overlay, as xyce is. Its plan is [qspice-plan.md](design/qspice-plan.md) (DRAFT); xyce's was [xyce-plan.md](design/archive/xyce/xyce-plan.md).
 
 ### 9.3 Adding a dialect (checklist)
 

@@ -1,7 +1,7 @@
-# xyce dialect plan (draft)
+# xyce dialect plan
 
-> **Status:** ACTIVE (2026-11-15; the roadmap for the xyce milestones: [X-M0](./archive/xyce/xm0-tasks.md), [X-M1](./archive/xyce/xm1-tasks.md), [X-M2](./archive/xyce/xm2-tasks.md), [X-M2.1](./archive/xyce/xm2.1-tasks.md); [X-M3](./archive/xyce/xm3-tasks.md); [X-M4](./archive/xyce/xm4-tasks.md); [X-M5](./archive/xyce/xm5-tasks.md); [X-M6](./archive/xyce/xm6-tasks.md); [X-M7](./archive/xyce/xm7-tasks.md); [X-M8](./xm8-tasks.md) next). Written in [M21](./archive/v1.0/m21-tasks.md) (P1) from reviews X1 and X2; for the maintainer's review. It plans work after 1.0 and changes nothing in the library.
-> **Governed by:** [architecture.md](../architecture.md) §2, §6, §9.3, §10, §11 and §12, and the 1.0 contract of [decision 0024](../decisions/0024-the-1-0-public-api.md).
+> **Status:** COMPLETE (2026-12-08; the roadmap for the xyce milestones: [X-M0](./xm0-tasks.md), [X-M1](./xm1-tasks.md), [X-M2](./xm2-tasks.md), [X-M2.1](./xm2.1-tasks.md); [X-M3](./xm3-tasks.md); [X-M4](./xm4-tasks.md); [X-M5](./xm5-tasks.md); [X-M6](./xm6-tasks.md); [X-M7](./xm7-tasks.md); [X-M8](./xm8-tasks.md), [PR 42](https://github.com/xdylanm/netlistmod/pull/42)). Written in [M21](../v1.0/m21-tasks.md) (P1) from reviews X1 and X2; for the maintainer's review. It plans work after 1.0 and changes nothing in the library.
+> **Governed by:** [architecture.md](../../../architecture.md) §2, §6, §9.3, §10, §11 and §12, and the 1.0 contract of [decision 0024](../../../decisions/0024-the-1-0-public-api.md).
 
 ## 1. Summary
 
@@ -39,7 +39,7 @@ Kinds: **reuse** (an existing node as it is), **reuse with differences**, **new 
 | E, G | gain; `VALUE={}` (`VOL` and `CUR` synonyms); `TABLE {expr} = …`, with the expression allowed unbraced; `POLY(n)` | ref §2.3.12 p232–233, §2.3.14 p235 | Reuse with differences: the unbraced TABLE expression |
 | F, H | gain, which may be a brace expression; `POLY(n)` | ref §2.3.13 p234, §2.3.15 p237 | Reuse with differences |
 | B | `V=expr` or `I=expr`; also `tablefile("f")` with a quoted string | ref §2.3.16 p238–240 | Reuse with differences |
-| Q | `Q c b e [sub] <model> [area]`, 3 to 5 nodes; a named substrate is written in square brackets; VBIC and HICUM add a thermal node | ref §2.3.17 p241–242 | Reuse with differences: the manual brackets a named substrate, but Xyce 7.10 reads `[s]` as a node literally named `[s]` (X-M0 probe; a `manual-error` row); the thermal and extra nodes are counted by the model's LEVEL (X-M4, [decision 0031](../decisions/0031-xyce-transistors.md); `NODE_COUNT_MISMATCH` and rows) |
+| Q | `Q c b e [sub] <model> [area]`, 3 to 5 nodes; a named substrate is written in square brackets; VBIC and HICUM add a thermal node | ref §2.3.17 p241–242 | Reuse with differences: the manual brackets a named substrate, but Xyce 7.10 reads `[s]` as a node literally named `[s]` (X-M0 probe; a `manual-error` row); the thermal and extra nodes are counted by the model's LEVEL (X-M4, [decision 0031](../../../decisions/0031-xyce-transistors.md); `NODE_COUNT_MISMATCH` and rows) |
 | M | 4 nodes and a model; BSIM-SOI 4 to 7 nodes (a `TNODEOUT` flag changes the last node's meaning); MVS 3 or 5; `IC=` lists | ref §2.3.20 p292–294 | Reuse with differences: the node counts |
 | S | (a) `S s+ s- c+ c- <model> [ON] [OFF]` (VSWITCH); (b) a generic `S s+ s- <model> [ON][OFF] CONTROL={expr}` (SWITCH model) | ref §2.3.22 p762, §2.3.23 p766 | (a) reuse; (b) a new form with two nodes, whose `CONTROL=` is edited with `set_expression` |
 | T | `T a+ a- b+ b- Z0= [TD=] [F= [NL=]]`, `ZO` a synonym | ref §2.3.25 p769 | Reuse with differences |
@@ -129,7 +129,7 @@ One pull request each, in the style of the phase plans. Sizes are rough.
 
 | Milestone | Content | Size |
 |---|---|---|
-| **X-M0 — Set-up and solver spike** | `[xyce-ref]` and `[xyce-ug]` in `references.md`; the install and Smart App Control; `tests/support/xyce.py` and `XYCE_EXE` discovery; a hidden xyce dialect with a structure-only overlay ([decision 0026](../decisions/0026-the-xyce-dialect.md)); the `docs/grammars/xyce/` skeleton (§9.3); decision X-D0. Probes: an unknown dot-command, leading whitespace, `+` after a comment, `[node]`, `//` in the manual's examples | S |
+| **X-M0 — Set-up and solver spike** | `[xyce-ref]` and `[xyce-ug]` in `references.md`; the install and Smart App Control; `tests/support/xyce.py` and `XYCE_EXE` discovery; a hidden xyce dialect with a structure-only overlay ([decision 0026](../../../decisions/0026-the-xyce-dialect.md)); the `docs/grammars/xyce/` skeleton (§9.3); decision X-D0. Probes: an unknown dot-command, leading whitespace, `+` after a comment, `[node]`, `//` in the manual's examples | S |
 | **X-M1 — Structure, names, numbers; R, C, L, V, I, D, X, K** | Title and `.END`; comments and continuation; names, `$G`, `:`; scale factors and the `rkm` refusal; expressions; `.param`, `.global_param`, `.func`, `.model`, `.subckt`, includes and `.lib`, `.global`, `.preprocess replaceground`; names.md and scoping.md; the elements, with R, C and L's model before the value; decisions X-D1, X-D2, X-D3, X-D5 | L |
 | **X-M2 — Directives** | Typed `.tran`, `.ac`, `.dc`, `.op`, `.options`, `.ic`/`.dcvolt`/`.nodeset`, `.step`, `.meas`; the opaque `.data` block; the closed list of the rest | M |
 | **X-M3 — Stimulus and the port** | PULSE, SIN, EXP, PAT, PWL (with FILE, `TD=`, `R=`), SFFM, with and without parentheses; the P port device | M |
@@ -141,7 +141,7 @@ One pull request each, in the style of the phase plans. Sizes are rough.
 
 ### 8.1 Dialect branches for later milestones
 
-X-M0 keyed every dialect branch that an xyce load reaches ([decision 0026](../decisions/0026-the-xyce-dialect.md) item 6). These sites are not reachable until the milestone named; each gets its xyce entry or branch there, from the manuals (X-M0 audit A2, line numbers at `xm0-xyce-setup`).
+X-M0 keyed every dialect branch that an xyce load reaches ([decision 0026](../../../decisions/0026-the-xyce-dialect.md) item 6). These sites are not reachable until the milestone named; each gets its xyce entry or branch there, from the manuals (X-M0 audit A2, line numbers at `xm0-xyce-setup`).
 
 - **X-M1** (each line done in X-M1, B2 to B6, unless it says otherwise):
   - names and nets: `document/names.py:45` (`$G`, X-D3; done in X-M1 B2); `document/diagnostics.py:94` `_INSTANCE_NODES` and `:351` `_into_instance` (`X1:node`, X-D2; done in X-M1 B6, an `_InstanceNodeRule` per dialect and `_EXPRESSION_PATHS`); `dialects.py` `_FOLDS` (the ASCII fold, observed; done in X-M1 B2);
@@ -163,7 +163,7 @@ X-M0 keyed every dialect branch that an xyce load reaches ([decision 0026](../de
 > **Done at X-M8** (2026-12-08): the names as decision 0035 items 2 to 5 decide, the exports at C1, the documents and `errors.md` paragraphs at C2, and the release notes in the CHANGELOG's `Unreleased` section at C3. Each item below is ticked.
 
 While the dialect is hidden, the user documentation does not describe it, and no new public name
-is given to it (xm1-tasks 5.1 point 31). X-M8 restores what is held here; [decision 0035](../decisions/0035-xyce-public-dialect.md)
+is given to it (xm1-tasks 5.1 point 31). X-M8 restores what is held here; [decision 0035](../../../decisions/0035-xyce-public-dialect.md)
 items 2 to 5 decide the names (the maintainer at X-M8 G1).
 
 **The X-M8 release notes.** The best-effort additions that X-M0 to X-M7 make to the public API

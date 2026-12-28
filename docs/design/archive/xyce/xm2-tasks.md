@@ -1,7 +1,7 @@
 # X-M2 task list — xyce directives
 
 > **Status:** COMPLETE (2026-11-17) — approved by the maintainer and merged as #30; the outcome is [decision 0028](../../../decisions/0028-xyce-directives.md)
-> **Follows:** [X-M1](./xm1-tasks.md) and decisions [0026](../../../decisions/0026-the-xyce-dialect.md) and [0027](../../../decisions/0027-xyce-structure-names-and-values.md). Plan: [xyce-plan.md](../../xyce-plan.md) sections 4, 6 and 8. Governed by [architecture.md](../../../architecture.md) (§2, §6, §7, §9.3, §10, §11, §12).
+> **Follows:** [X-M1](./xm1-tasks.md) and decisions [0026](../../../decisions/0026-the-xyce-dialect.md) and [0027](../../../decisions/0027-xyce-structure-names-and-values.md). Plan: [xyce-plan.md](./xyce-plan.md) sections 4, 6 and 8. Governed by [architecture.md](../../../architecture.md) (§2, §6, §7, §9.3, §10, §11, §12).
 
 ## 1. Scope
 

@@ -87,7 +87,7 @@ Refused:
 
 ## 1.1.0 — 2026-12-08
 
-The xyce dialect: X-M0 to X-M8 ([xyce-plan.md](docs/design/xyce-plan.md), [decision 0026](docs/decisions/0026-the-xyce-dialect.md) to [decision 0035](docs/decisions/0035-xyce-public-dialect.md)). Every change to the public API is a minor addition or best-effort under [decision 0024](docs/decisions/0024-the-1-0-public-api.md) items 2 and 11. ngspice and LTspice read every netlist as in 1.0.0: their grammars are unchanged, and the signature snapshot and the compatibility test pass with their 1.0.0 entries.
+The xyce dialect: X-M0 to X-M8 ([xyce-plan.md](docs/design/archive/xyce/xyce-plan.md), [decision 0026](docs/decisions/0026-the-xyce-dialect.md) to [decision 0035](docs/decisions/0035-xyce-public-dialect.md)). Every change to the public API is a minor addition or best-effort under [decision 0024](docs/decisions/0024-the-1-0-public-api.md) items 2 and 11. ngspice and LTspice read every netlist as in 1.0.0: their grammars are unchanged, and the signature snapshot and the compatibility test pass with their 1.0.0 entries.
 
 Added:
 
@@ -130,7 +130,7 @@ Documentation:
 - **A designator** is the string naming an element in its dialect, and need not be a single token (decision 0024 item 11, `elements.md`).
 - **QSPICE's built-in help** is the qspice reference, paraphrased and never committed ([decision 0025](docs/decisions/0025-qspice-help-as-reference.md)).
 - **The ngspice manual's licence**, CC-BY-SA 4.0, is recorded in `docs/references.md` and architecture §12; the manual is cited and paraphrased, never copied.
-- **Draft plans** for the [xyce](docs/design/xyce-plan.md) and [qspice](docs/design/qspice-plan.md) dialects, for work after 1.0.
+- **Draft plans** for the [xyce](docs/design/archive/xyce/xyce-plan.md) and [qspice](docs/design/qspice-plan.md) dialects, for work after 1.0.
 
 ## 0.10.0 — 2026-11-14
 

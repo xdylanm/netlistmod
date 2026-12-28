@@ -1,7 +1,7 @@
 # X-M2.1 task list — discrepancy categories and X-M2's loose ends
 
 > **Status:** COMPLETE (2026-11-22) — approved by the maintainer as #31; the outcome is [decision 0029](../../../decisions/0029-xyce-discrepancy-categories.md)
-> **Follows:** [X-M2](./xm2-tasks.md) (merged as #30) and its review R1. Plan: [xyce-plan.md](../../xyce-plan.md) section 8. Governed by [architecture.md](../../../architecture.md) (§2, §10, §11) and decisions [0026](../../../decisions/0026-the-xyce-dialect.md), [0027](../../../decisions/0027-xyce-structure-names-and-values.md) and [0028](../../../decisions/0028-xyce-directives.md).
+> **Follows:** [X-M2](./xm2-tasks.md) (merged as #30) and its review R1. Plan: [xyce-plan.md](./xyce-plan.md) section 8. Governed by [architecture.md](../../../architecture.md) (§2, §10, §11) and decisions [0026](../../../decisions/0026-the-xyce-dialect.md), [0027](../../../decisions/0027-xyce-structure-names-and-values.md) and [0028](../../../decisions/0028-xyce-directives.md).
 
 ## 1. Scope
 

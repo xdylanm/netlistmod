@@ -1,7 +1,7 @@
 # X-M3 task list — xyce stimulus and the P port
 
 > **Status:** COMPLETE (2026-11-22) — approved by the maintainer and merged as #32; the outcome is [decision 0030](../../../decisions/0030-xyce-stimulus-and-port.md)
-> **Follows:** [X-M2.1](./xm2.1-tasks.md) (merged as #31) and decisions [0026](../../../decisions/0026-the-xyce-dialect.md) to [0029](../../../decisions/0029-xyce-discrepancy-categories.md). Plan: [xyce-plan.md](../../xyce-plan.md) sections 4 and 8. Governed by [architecture.md](../../../architecture.md) (§2, §6, §7, §9.3, §10, §11, §12).
+> **Follows:** [X-M2.1](./xm2.1-tasks.md) (merged as #31) and decisions [0026](../../../decisions/0026-the-xyce-dialect.md) to [0029](../../../decisions/0029-xyce-discrepancy-categories.md). Plan: [xyce-plan.md](./xyce-plan.md) sections 4 and 8. Governed by [architecture.md](../../../architecture.md) (§2, §6, §7, §9.3, §10, §11, §12).
 
 ## 1. Scope
 

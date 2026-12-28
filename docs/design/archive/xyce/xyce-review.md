@@ -1,7 +1,7 @@
 # xyce review package
 
-> **Status:** PASSED (2026-12-08, the maintainer; T3). T1 ran on 2026-12-08 from a clean clone of `6a2ee71`.
-> **Part of:** [xm8-tasks.md](./xm8-tasks.md) (T2; gate G3). The plan is [xyce-plan.md](./xyce-plan.md) section 8. The record under review is [decision 0035](../decisions/0035-xyce-public-dialect.md) (`accepted` with the review). Modelled on the [v1 review package](./archive/phase-2/v1-review.md).
+> **Status:** COMPLETE (2026-12-08; [PR 42](https://github.com/xdylanm/netlistmod/pull/42)): passed by the maintainer (T3). T1 ran on 2026-12-08 from a clean clone of `6a2ee71`.
+> **Part of:** [xm8-tasks.md](./xm8-tasks.md) (T2; gate G3). The plan is [xyce-plan.md](./xyce-plan.md) section 8. The record under review is [decision 0035](../../../decisions/0035-xyce-public-dialect.md) (`accepted` with the review). Modelled on the [v1 review package](../phase-2/v1-review.md).
 
 ## 1. Where things stand
 
@@ -70,9 +70,9 @@ Most of these lines are the ones v1's package accepted, moved by later edits: th
 
 ## 4. Spec and discrepancy coverage
 
-The grammar README holds the generated "Validation status" table, with every entry's status, test counts and validation dates (decision 0021 item 8): **80 entries, 74 `validated`, 6 `observed`**, none `documented` or `disputed` ([table](../grammars/xyce/README.md#validation-status)). Every `observed` entry carries a `validation_note` saying why the manual does not decide (decision 0035 item 9). `validated_on` records the first validation.
+The grammar README holds the generated "Validation status" table, with every entry's status, test counts and validation dates (decision 0021 item 8): **80 entries, 74 `validated`, 6 `observed`**, none `documented` or `disputed` ([table](../../../grammars/xyce/README.md#validation-status)). Every `observed` entry carries a `validation_note` saying why the manual does not decide (decision 0035 item 9). `validated_on` records the first validation.
 
-[discrepancies.md](../grammars/xyce/discrepancies.md) holds **195 rows**. The counts below are from the [README's summary](../grammars/xyce/README.md); the categories are those of [decision 0029](../decisions/0029-xyce-discrepancy-categories.md).
+[discrepancies.md](../../../grammars/xyce/discrepancies.md) holds **195 rows**. The counts below are from the [README's summary](../../../grammars/xyce/README.md); the categories are those of [decision 0029](../../../decisions/0029-xyce-discrepancy-categories.md).
 
 | Section | Rows | `manual` | `imprecise` | `manual-error` | `library-limit` |
 |---|---:|---:|---:|---:|---:|
@@ -85,7 +85,7 @@ The grammar README holds the generated "Validation status" table, with every ent
 
 Every row cites a library test and a solver test, except the row on Xyce's `-r` abort and the row on the forms that hang Xyce (decision 0035 item 9, checked by `tests/architecture/test_xyce_discrepancies.py`). R1 removed the solver citation from each of the other 193 rows in turn, and the checker caught every one.
 
-The corpus: 18 families under `tests/corpus/xyce/`, a `_basic` and a `_rejects` for each of structure, elements, statements, directives, sources, transistors, controlled, lines and digital. Each has a manifest with sha256 and byte-exact round trips. All were written in this project (author xdylanm, MIT; [provenance.md](../provenance.md)). None is a netlist of yours (section 5.1 point 2).
+The corpus: 18 families under `tests/corpus/xyce/`, a `_basic` and a `_rejects` for each of structure, elements, statements, directives, sources, transistors, controlled, lines and digital. Each has a manifest with sha256 and byte-exact round trips. All were written in this project (author xdylanm, MIT; [provenance.md](../../../provenance.md)). None is a netlist of yours (section 5.1 point 2).
 
 ## 5. Limits for your decision
 
@@ -166,7 +166,7 @@ Section 1's exit in [xm8-tasks.md](./xm8-tasks.md).
 | The full run with ngspice, LTspice and Xyce passes from a clean clone | Section 2 | Met (T1) |
 | You have used the library on your own Xyce netlists | Section 5.1 point 2 | Met (the test netlists accepted in its place) |
 | Remaining limits are documented and acceptable | Section 5 | Met (T3) |
-| `Dialect.XYCE` is public and documented; the compatibility test passes with the accepted exports; CI is green | Stage 3 (C1 to C4) | Stage 3 |
+| `Dialect.XYCE` is public and documented; the compatibility test passes with the accepted exports; CI is green | Stage 3 (C1 to C4) | Met |
 
 ## 8. Suggested hands-on script
 
