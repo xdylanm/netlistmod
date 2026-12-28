@@ -1,7 +1,7 @@
 # X-M7 task list — xyce digital U and exclusions
 
 > **Status:** COMPLETE (2026-12-07) — approved by the maintainer as #41; the outcome is [decision 0034](../../../decisions/0034-xyce-digital-devices-and-exclusions.md)
-> **Follows:** [X-M6](./xm6-tasks.md) (merged as #39) and decisions [0026](../../../decisions/0026-the-xyce-dialect.md) to [0033](../../../decisions/0033-xyce-lines-and-y-types.md). Plan: [xyce-plan.md](../../xyce-plan.md) sections 3, 6 (X-D6), 8 and 8.1. Governed by [architecture.md](../../../architecture.md) (§2, §6, §7, §9.3, §10, §11, §12) and decisions [0019](../../../decisions/0019-transmission-lines.md) and [0020](../../../decisions/0020-special-and-mixed-signal-devices.md).
+> **Follows:** [X-M6](./xm6-tasks.md) (merged as #39) and decisions [0026](../../../decisions/0026-the-xyce-dialect.md) to [0033](../../../decisions/0033-xyce-lines-and-y-types.md). Plan: [xyce-plan.md](./xyce-plan.md) sections 3, 6 (X-D6), 8 and 8.1. Governed by [architecture.md](../../../architecture.md) (§2, §6, §7, §9.3, §10, §11, §12) and decisions [0019](../../../decisions/0019-transmission-lines.md) and [0020](../../../decisions/0020-special-and-mixed-signal-devices.md).
 
 ## 1. Scope
 

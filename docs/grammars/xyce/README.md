@@ -1,7 +1,7 @@
 # Xyce grammar
 
 The Xyce grammar ([decision 0026](../../decisions/0026-the-xyce-dialect.md), the
-[xyce plan](../../design/xyce-plan.md)) and its conformance records:
+[xyce plan](../../design/archive/xyce/xyce-plan.md)) and its conformance records:
 
 - [Device-letter matrix](./devices.md) and its packaged
   [machine-readable source](../../../src/netlistmod/grammar/xyce-devices.json).

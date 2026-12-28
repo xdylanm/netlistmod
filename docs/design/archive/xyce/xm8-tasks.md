@@ -1,7 +1,7 @@
 # X-M8 task list — xyce completeness audit and review
 
-> **Status:** READY FOR REVIEW (2026-12-08)
-> **Follows:** [X-M7](./archive/xyce/xm7-tasks.md) (merged as #41) and decisions [0026](../decisions/0026-the-xyce-dialect.md) to [0034](../decisions/0034-xyce-digital-devices-and-exclusions.md). Plan: [xyce-plan.md](./xyce-plan.md) sections 8 and 8.2. Modelled on [M18](./archive/phase-2/m18-tasks.md) (the audit) and [M19](./archive/phase-2/m19-tasks.md) (the review package). Governed by [architecture.md](../architecture.md) (§2, §6.4, §6.7, §9.2, §9.3, §10, §11, §12, §17, §18) and the 1.0 contract of [decision 0024](../decisions/0024-the-1-0-public-api.md).
+> **Status:** COMPLETE (2026-12-08; [PR 42](https://github.com/xdylanm/netlistmod/pull/42))
+> **Follows:** [X-M7](./xm7-tasks.md) (merged as #41) and decisions [0026](../../../decisions/0026-the-xyce-dialect.md) to [0034](../../../decisions/0034-xyce-digital-devices-and-exclusions.md). Plan: [xyce-plan.md](./xyce-plan.md) sections 8 and 8.2. Modelled on [M18](../phase-2/m18-tasks.md) (the audit) and [M19](../phase-2/m19-tasks.md) (the review package). Governed by [architecture.md](../../../architecture.md) (§2, §6.4, §6.7, §9.2, §9.3, §10, §11, §12, §17, §18) and the 1.0 contract of [decision 0024](../../../decisions/0024-the-1-0-public-api.md).
 
 ## 1. Scope
 
@@ -58,26 +58,26 @@ Every task that changes a file ends with the checks green, run as `uv run --env-
 
 ### Stage 1 — audits (read-only, in parallel)
 
-- [ ] **A1 — Grammar completeness and value specifications.**
+- [x] **A1 — Grammar completeness and value specifications.**
   1. Each device, statement and structure row of plan sections 3 to 5 against the grammar: read, refused (with its spec entry) or excluded; the closed dot-command list (decision 0028) against [xyce-ref] §2.1.
   2. Value slots and numbers against the manual (`numbers.md`, the `XY-NUM` and `XY-VAL` entries): scale factors, bare expressions (X-D5), comma lists, logical values, paths, `{}` and `'…'`.
   3. The `UnsupportedConstruct` paths in `src/` that an xyce load reaches, each with its reason; the `ParseError` hints for unlisted Y types.
   4. The section 8.1 sites: each closed, or marked "not reached" with its reason.
   5. The xyce lookaround terminals of `UNCHECKED_TERMINALS` (`tests/architecture/test_contracts.py`), reviewed as M18 decision 8, with a table for `docs/grammars/xyce/README.md`.
   6. Per-dialect tables: every table keyed by dialect has an xyce entry or a stated default (architecture §9.3 step 1).
-- [ ] **A2 — Evidence and spec coverage.**
+- [x] **A2 — Evidence and spec coverage.**
   1. The 80 xyce spec entries (74 `validated`, 6 `observed`): each with tests that exist and run; each `observed` entry saying why the manual does not decide; `validated_on` and citations.
   2. The 190 `discrepancies.md` rows: each cited test exists and asserts what the row says; categories by decision 0029; no row contradicted by a later milestone's probes; counts in the README.
   3. The 18 corpus families: manifests, sha256, byte-exact round trip, `.gitattributes`, CRLF twins; each device group of plan section 3 with an accept file and a reject file; per-file provenance (decision 8).
   4. The property tests and the Hypothesis oracle (`tests/grammar/test_broad_oracle.py`, `tests/grammar/ngspice/test_element_oracle.py`, the `tests/edits/*_properties.py` files): none runs on xyce; what extending them would take, by test.
   5. The solver tests: each spec entry and row cited by a solver test that runs with `--require-solver xyce`; the known hangs (`.INITCOND` without arguments, the POLY forms) handled as such.
-- [ ] **A3 — The public API and section 8.2.**
+- [x] **A3 — The public API and section 8.2.**
   1. Each item of section 8.2 against the code: the name exists, is exported where it says, and is harmless on ngspice and LTspice (empty or `None`); the signature snapshot and the compatibility test.
   2. The internal names of decision 6: their readers inside and outside the package, and a proposal for each.
   3. The held `docs/usage/errors.md` paragraphs and the `edit/api.py` docstrings: still true against the code, with their final text.
   4. The "two constructs" and "v1" wording (section 8.2, X-M7 item) and every "hidden until X-M8" comment, docstring and test: the list stage 3 changes.
   5. What making `XYCE` a member touches: `dialects.py` (the class body order, `from_name`, pickling), the registry, `test_hidden_dialects.py`, `test_contracts.py`, the grammar README's hidden-phase paragraph, the examples' `--dialect` choices.
-- [ ] **A4 — Documents and records, read as a new xyce user.**
+- [x] **A4 — Documents and records, read as a new xyce user.**
   1. The README, `docs/usage/` and the examples: what an xyce user needs that is missing (each element and its designator form, the edits, the diagnostics), held for stage 3.
   2. `docs/grammars/xyce/` (README, devices, names, numbers, scoping, discrepancies): consistent with each other and the code.
   3. Architecture §§4, 6.7, 9.2, 9.3, 12, 17; `testing.md`; `provenance.md`; `AGENTS.md`; decisions 0026 to 0034: against the code, for wording written during the hidden phase.
@@ -90,7 +90,7 @@ Every task that changes a file ends with the checks green, run as `uv run --env-
 
 ### Stage 2 — fixes (from G1)
 
-- [x] **B1 — Decision record** [0035](../decisions/0035-xyce-public-dialect.md) (decision 7), `proposed` until the X-M8 review.
+- [x] **B1 — Decision record** [0035](../../../decisions/0035-xyce-public-dialect.md) (decision 7), `proposed` until the X-M8 review.
 - [x] **B2 to B6 —** as section 5.1 "Stage 2, as proposed" (log, section 5.2).
 - [x] **B7 — R1's fixes** (section 5.2, 2026-12-08): `ParseResult.indented_comments` (question 5); the depth, `µ` and `$` hints; a solver docstring; architecture §6.3 rule 10, §6.4 and §19 decision 21 (decision 0035 item 8), reviewed with the maintainer.
 
@@ -182,7 +182,7 @@ Subject to the answers above; grammar and rule changes one after another, the re
 - 2026-12-07: stage 1 done: A1 (356 probes), A2, A3 and A4 complete with findings; the lead reproduced the gaps and defects (section 5.1, `scratchpad/xm8-g1`) and corrected section 1's exit and section 4.1. G1 questions 1 to 20 for the maintainer.
 - 2026-12-07: the maintainer answered 1, 2, 3, 6, 7, 9 to 14, 19 and 20 (14 otherwise: Xyce in both examples); 4, 5, 8 and 15 to 18 wait for a confirmation.
 - 2026-12-07: the maintainer answered the rest: 4, 8 and 15 to 18 as recommended, 5 otherwise (a public field `ParseResult.indented_comments`). G1 closed.
-- 2026-12-07: B1 done: [decision 0035](../decisions/0035-xyce-public-dialect.md), `proposed` (items 1 to 11), reviewed by the maintainer. Left to later tasks: the category of the directive-number rows (B2, by decision 0029) and whether Xyce's reading flags are a section 21 candidate or a section 7.8 limit (B6, with the maintainer).
+- 2026-12-07: B1 done: [decision 0035](../../../decisions/0035-xyce-public-dialect.md), `proposed` (items 1 to 11), reviewed by the maintainer. Left to later tasks: the category of the directive-number rows (B2, by decision 0029) and whether Xyce's reading flags are a section 21 candidate or a section 7.8 limit (B6, with the maintainer).
 - 2026-12-07: B2 (in review): A1.7 and its G1 reproduction ran Xyce with `-norun`, which checks syntax only; a full run stops on most directive numbers with trailing letters (the library agrees), and only a later `.DATA` row and the `.PREPROCESS ADDRESISTORS` value run. Decision 0035 item 6 corrected in place (still `proposed`); A1's cases rerun with full runs to find any other such case (`scratchpad/xm8-g1/full`).
 - 2026-12-07: A1's 356 cases rerun with full Xyce runs beside `-norun`: 15 outcomes differ, 11 of them the trailing-letter forms above; the other 4 (a YMEMRISTOR level 2 circuit with a singular matrix, an excluded YPGBR, and `.SAMPLING` and `.EMBEDDEDSAMPLING` without outputs) are circuits that do not converge or set no output, not readings. No other finding changes.
 - 2026-12-07: B2 done (decision 0035 items 4, 6 and 7): four rows (directive numbers with trailing letters, the two forms Xyce runs, `refuses/ignores; refuses/runs`, `imprecise`; nested braces outside TABLE and B, `manual`; a bare expression more than three parentheses deep, `library-limit`, with a hint to write it in braces; a Q on a LEVEL the levels table does not know, `reads/stops`, `library-limit`); the xyce names of the parser's "Expected:" lists, with a test that none prints raw; hints for `$`, `//` and `µ`; the `.DATA`, `.OPTIONS` and `continuation_line` messages; `Scope._designator_hint`. Specs `XY-NUM-001`, `XY-VAL-001`, `XY-XTR-001` and `XY-COM-001` extended. Found: a braced value with `µ` or trailing letters loads and Xyce stops; the maintainer: a row in B3.

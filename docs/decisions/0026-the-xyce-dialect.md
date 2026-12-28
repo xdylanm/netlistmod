@@ -2,7 +2,7 @@
 
 - **Status:** accepted (2026-11-15, maintainer; X-M0 decisions 1 to 3 and gate G1)
 - **Date:** 2026-11-15
-- **Amends:** architecture §4 (`dialects.py`), §9.2, §9.3 item 1 and §12, for the xyce dialect planned in [xyce-plan.md](../design/xyce-plan.md).
+- **Amends:** architecture §4 (`dialects.py`), §9.2, §9.3 item 1 and §12, for the xyce dialect planned in [xyce-plan.md](../design/archive/xyce/xyce-plan.md).
 - **Context:**
   - **The plan.** xyce is the third dialect (§9.2). M21 found that adding it changes nothing the 1.0 contract covers ([decision 0024](0024-the-1-0-public-api.md) item 11), and planned it as milestones X-M0 to X-M8. X-M0 ([xm0-tasks.md](../design/archive/xyce/xm0-tasks.md)) sets up the dialect, the solver harness and the documentation.
   - **The contract binds what is released.** Once a release reads an xyce form, changing that reading needs a major version (decision 0024 item 3). Releases are made independently of milestones, so a half-built grammar could be released between X-M0 and X-M8.
