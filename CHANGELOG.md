@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.3.0 — unreleased
+## 1.3.0 — 2026-12-31
+
+Library files and their `.lib name` … `.endl` sections, a non-strict mode, adding and removing parameters and models, and comments between continuation lines. Strict mode stays the default. The refused LTspice lines are ones that LTspice stops on or that 1.2.0 misread.
 
 Non-strict mode ([#59](https://github.com/xdylanm/netlistmod/issues/59), [decision 0041](docs/decisions/0041-non-strict-mode.md)): the [guide](docs/usage/non-strict.md) lists what it reads.
 
