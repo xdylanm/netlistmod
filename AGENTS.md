@@ -9,14 +9,16 @@ This file summarizes working rules; it does not replace or duplicate that docume
 - **P2 (§2):** represent parsed content as typed views; edits are span replacements.
 - **P3 (§2):** preserve exact round-trip text and make minimal diffs.
 - **P4 (§2):** topology is read-only.
-- **P5 (§2):** use strict grammar and fail loudly.
+- **P5 (§2):** use strict grammar and fail loudly. Non-strict mode reads only a closed, documented
+  list of forms ([decision 0041](docs/decisions/0041-non-strict-mode.md)).
 - **P6 (§2):** every grammar construct needs a spec entry and tests.
 - **P7 (§2):** dialects are separate grammars; callers select a dialect.
-- **P8 (§2):** documented behavior is validated, not assumed.
+- **P8 (§2):** documented behavior is validated, not assumed. Where the manual and a solver
+  disagree, the grammar follows the manual and the dialect's `discrepancies.md` records it.
 - **P9 (§2):** never launch a simulator from `src/`.
 - **P10 (§2, §12):** keep clean-room provenance; do not use GPL-derived code or tests,
-  including material from spicelib. Xyce is GPL: never read its source or installed headers,
-  paraphrase its manuals, and commit nothing Xyce produces.
+  including material from spicelib. Xyce is GPL: never read its source or installed headers.
+  Cite its manuals and paraphrase them; never copy their text.
 - **P11 (§2):** edits state their scope.
 - **P12 (§2):** build for agents as well as humans.
 - **P13 (§2):** syntax lives in the grammar.
@@ -32,38 +34,42 @@ This file summarizes working rules; it does not replace or duplicate that docume
 - Add tests before or with each grammar construct (testing tiers T1–T9 in §10).
 - Use golden-diff tests for edits. Corpus files need manifests and byte-exact
   preservation; `.gitattributes` disables text conversion for corpus and golden files.
+- Never commit anything Xyce produces, a raw file, log or timing from LTspice, or anything from the
+  private library that `OPENJELLYBEAN_LIB` names.
 - `prototype/` is exploratory and must not be imported by the package.
 - `HUMANS.md` holds the maintainer's own notes. Agents must not edit it.
 
+## Workflow
+
+- Each milestone is one pull request.
+- Once the maintainer has reviewed and approved it, a final commit in the same pull request marks
+  the task list `COMPLETE` and archives the finished documents
+  ([docs/design/README.md](docs/design/README.md)).
+- Only the maintainer accepts decisions, merges, and decides releases.
+- Never delete a `release-*` branch.
+
 ## Commands
 
-Copy `.env.example` to `.env` and set local solver paths. Run tests, lint,
-formatting, type checks, and hooks through `uv run --env-file .env python -m <tool>`
-(for example `python -m pytest`, `python -m mypy`, `python -m ruff check`).
-Solver tests are local-only and skip with a reason when a solver is unavailable.
+[docs/testing.md](docs/testing.md) lists the checks to run before a push and the solver runs that
+each milestone needs. CI has no solvers.
 
-### Use the project virtual environment by default
-
-Do not expect `uv` or the dev tools on `PATH`: they are installed in `.venv`, so a bare `uv` fails
-with "command not found" even though the project is set up. Do not install them or look for another
-copy. Start every command from the venv's interpreter, which is also the signed one that Smart App
-Control allows (below):
+Copy `.env.example` to `.env` and set local solver paths. The tools, `uv` included, are in the
+project's `.venv` and may not be on `PATH`. Do not install them or look for another copy. Start every
+command from the venv's interpreter (`.venv/bin/python` on Linux), and read `uv run ...` elsewhere in
+the docs this way:
 
 ```powershell
 .venv\Scripts\python.exe -m uv run --env-file .env python -m pytest
 ```
 
-Elsewhere in the docs, read `uv run ...` as this form when `uv` is not on `PATH`. On Linux the
-interpreter is `.venv/bin/python`.
+A Git worktree has no `.venv` or `.env`. Use those of the main checkout, with `PYTHONPATH` set so that
+the worktree's code is the code tested. Write the path with forward slashes:
 
-### Windows Smart App Control (read before debugging a tool failure)
+```powershell
+$env:PYTHONPATH = "src"; $main = "C:/path/to/main/checkout"
+& $main/.venv/Scripts/python.exe -m uv run --no-project --env-file $main/.env $main/.venv/Scripts/python.exe -m pytest
+```
 
-On the maintainer's Windows machine, Smart App Control can block unsigned
-executables and native extensions. A tool may then fail with `DLL load failed`,
-OS error 4551 ("An Application Control policy has blocked this file"), or a
-mypy/pytest internal error or crash that is not caused by the code. Always invoke
-tools as `python -m <tool>` (the signed interpreter), never through the
-`pytest.exe`/`mypy.exe` shims. If a tool still crashes with an unexplained
-internal error, rerun it once; if it passes, treat it as host noise and do not
-change code, configuration, or dependencies in response. If it fails repeatedly,
-report it instead of working around it. Details: [docs/testing.md](docs/testing.md).
+On Windows, Smart App Control can block unsigned files, which looks like a tool crash or
+`DLL load failed`. Always run tools as `python -m <tool>`, and read
+[docs/testing.md](docs/testing.md#host-specific-test-note) before debugging such a failure.
