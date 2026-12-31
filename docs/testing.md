@@ -59,6 +59,10 @@ uv run --env-file .env python -m mypy --strict tests/support tests/solver tests/
 uv run --env-file .env python -m mypy --strict docs/usage/examples
 ```
 
+Before a push, run the checks of the lint job exactly as `ci.yml` has them, the named tests included:
+`mypy` alone does not check those. `lint-imports` has no `python -m` form; `tests/architecture`
+checks the same contract.
+
 pytest treats warnings as errors (`filterwarnings` in `pyproject.toml`; [decision 0024](decisions/0024-the-1-0-public-api.md) item 4).
 
 **CI does not replace the local run.** It installs no solver, so the solver tests skip and no
@@ -309,7 +313,8 @@ GUI ([export guide](usage/ltspice-export.md)), then follow the ngspice steps abo
 drift. Append `validated_on` items with `solver: ltspice`.
 
 The LTspice solver suite runs for much longer than a normal test run, so it is worth
-starting on its own (`-m solver -k ltspice`). If a local LTspice timeout appears, close the GUI and rerun once.
+starting on its own (`-m solver -k ltspice`). If a local LTspice timeout appears, close the GUI and rerun that test alone, since a busy
+machine can cause one. It is a failure only if it times out again.
 
 ### The Xyce harness
 
@@ -472,3 +477,8 @@ event log). Run tools through the signed Python interpreter, e.g.
 through the unsigned console-script shims (`pytest.exe`, `mypy.exe`). With that
 invocation the full suite passes on this host with all plugins enabled; the
 earlier `-p no:hypothesispytest` workaround is no longer needed.
+
+A block can also show up as a mypy or pytest internal error or crash that the code does not cause.
+Rerun the tool once. If it passes, treat the crash as host noise, and do not change code,
+configuration or dependencies in response. If it fails repeatedly, report it instead of working
+around it.
