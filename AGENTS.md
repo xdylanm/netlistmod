@@ -33,6 +33,7 @@ This file summarizes working rules; it does not replace or duplicate that docume
 - Use golden-diff tests for edits. Corpus files need manifests and byte-exact
   preservation; `.gitattributes` disables text conversion for corpus and golden files.
 - `prototype/` is exploratory and must not be imported by the package.
+- `HUMANS.md` holds the maintainer's own notes. Agents must not edit it.
 
 ## Commands
 
