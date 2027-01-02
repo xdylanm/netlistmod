@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Added:
+
+- **Python 3.11 and 3.12** are supported ([decision 0045](docs/decisions/0045-python-3-11.md)). On 3.11, `"ngspice" in Dialect` raises `TypeError`, as for every `Enum` before 3.12; use `Dialect("ngspice")`.
+
+Changed:
+
+- **`typing-extensions`** is a new runtime dependency.
+
 ## 1.3.0 — 2026-12-31
 
 Library files and their `.lib name` … `.endl` sections, a non-strict mode, adding and removing parameters and models, and comments between continuation lines. Strict mode stays the default. The refused LTspice lines are ones that LTspice stops on or that 1.2.0 misread.

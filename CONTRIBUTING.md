@@ -19,7 +19,7 @@ commit nothing it produces: no raw or `.prn` files, logs or timings
 
 ## Development checks
 
-Use Python 3.13 or newer and uv. Copy `.env.example` to `.env`, set local solver
+Use Python 3.11 or newer and uv. Copy `.env.example` to `.env`, set local solver
 paths if installed, and run checks as described in [docs/testing.md](docs/testing.md).
 Solver tests must skip cleanly when the corresponding solver is unavailable.
 

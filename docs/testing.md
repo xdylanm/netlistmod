@@ -2,7 +2,7 @@
 
 ## Environment
 
-Use Python 3.13 or newer and [uv](https://docs.astral.sh/uv/). From the
+Use Python 3.11 or newer and [uv](https://docs.astral.sh/uv/). From the
 repository root:
 
 ```powershell
@@ -49,8 +49,8 @@ executables; on Windows with Smart App Control the unsigned shims can be blocked
 
 | Job | Runs on | What it does |
 |---|---|---|
-| Lint and types | Ubuntu, Python 3.13 | `ruff check`, `ruff format --check`, `mypy`, `mypy --strict` on the named tests below and on `docs/usage/examples`, `lint-imports`, `pre-commit run --all-files` |
-| Test | Ubuntu and Windows, Python 3.13 and 3.14 | The whole suite with the 98% coverage gate, including strict grammar builds, spec coverage and link checks |
+| Lint and types | Ubuntu, Python 3.11 | `ruff check`, `ruff format --check`, `mypy`, `mypy --strict` on the named tests below and on `docs/usage/examples`, `lint-imports`, `pre-commit run --all-files` |
+| Test | Ubuntu and Windows, Python 3.11 to 3.14 | The whole suite with the 98% coverage gate, including strict grammar builds, spec coverage and link checks |
 
 The named test command, which runs locally too:
 

@@ -682,7 +682,7 @@ Removing a form from non-strict mode needs a major version ([decision 0041](deci
   - **Major:** refusing a form the reference allows, changing the node type of a correct reading, or removing an exception of §19 decision 21.
   - **Misreads:** fixing one is minor and listed.
 - **Deprecation:** a public name or behaviour to be removed raises `DeprecationWarning` for at least one minor release, with its replacement in the CHANGELOG, and is removed only in the next major.
-- **Python:** every CPython release from 3.13 in bugfix or security support, tested on Linux and Windows. A version is added in a minor release, and dropped only after its end of life, in a minor release, with `requires-python` raised.
+- **Python:** every CPython release from 3.11 in bugfix or security support, tested on Linux and Windows. A version is added in a minor release, and dropped only after its end of life, in a minor release, with `requires-python` raised.
 - **Solvers:** `validated_on` in each spec entry records where a behaviour was checked. It is evidence, not a support promise. A new solver version is re-validated by appending to it; a difference is a `discrepancies.md` row, and changes the grammar only under the rule above.
 
 ---
@@ -692,7 +692,7 @@ Removing a form from non-strict mode needs a major version ([decision 0041](deci
 | # | Issue | Decision |
 |---|---|---|
 | 1 | Package and import name | `netlistmod` |
-| 2 | Minimum Python version | 3.13 |
+| 2 | Minimum Python version | 3.11 ([decision 0045](decisions/0045-python-3-11.md)) |
 | 3 | Build backend / dev tooling | hatchling + uv |
 | 4 | Type checker | mypy `--strict` |
 | 5 | Grammar composition mechanism | implementer's choice (Lark `%import` vs. concatenation), subject to strict build per dialect |
