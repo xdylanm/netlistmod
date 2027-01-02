@@ -14,7 +14,9 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from types import MappingProxyType, TracebackType
-from typing import Any, Generic, Literal, Self, TypeVar
+from typing import Any, Generic, Literal, Self
+
+from typing_extensions import TypeVar
 
 from netlistmod.dialects import Dialect
 from netlistmod.document import Line, ScopePath, TopologySignature, TopologyView
@@ -1063,6 +1065,7 @@ def _one_section(section: Section) -> None:
 
 # The document a batch edits. Its default, so that ``Batch`` alone means a netlist's, needs the
 # class itself: mypy 1.18, the pre-commit hook's, does not resolve a default named ahead.
+# ``typing.TypeVar`` takes a default only from Python 3.13 (decision 0045).
 _B = TypeVar("_B", bound="_Editable[Any]", default=Netlist)
 
 

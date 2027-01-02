@@ -18,7 +18,7 @@ def test_xyce_is_the_third_member() -> None:
     assert list(Dialect.__members__) == ["NGSPICE", "LTSPICE", "XYCE"]
     assert Dialect.__members__["XYCE"] is Dialect.XYCE
     assert len(Dialect) == 3
-    assert "xyce" in Dialect
+    assert Dialect("xyce") is Dialect.XYCE
 
 
 def test_the_alias_is_the_member() -> None:
